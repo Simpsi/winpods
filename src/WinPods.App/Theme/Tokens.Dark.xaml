@@ -37,6 +37,12 @@
     <Color x:Key="FlyoutBorderColor">#33FFFFFF</Color>
     <Color x:Key="SegmentedThumbColor">#FF636366</Color>
     <Color x:Key="ToggleKnobColor">#FFFFFFFF</Color>
+    <Color x:Key="ToggleKnobOnColor">#FFFFFFFF</Color>
+    <!-- Outline of controls whose fill alone is below 3:1 (toggle off track): 3.05:1 on the light tile,
+         4.27:1 on the dark tile (WCAG 1.4.11). -->
+    <Color x:Key="ControlStrokeColor">#FF8E8E93</Color>
+    <!-- High Contrast only (WindowText there): borders for surfaces and fills that are otherwise invisible. -->
+    <Color x:Key="HighContrastStrokeColor">#00000000</Color>
     <Color x:Key="HoverOverlayColor">#14FFFFFF</Color>
     <Color x:Key="PressedOverlayColor">#29FFFFFF</Color>
     <Color x:Key="SidebarBackgroundColor">#FF1C1C1E</Color>
@@ -66,6 +72,10 @@
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}" />
     <SolidColorBrush x:Key="SegmentedThumbBrush" Color="{StaticResource SegmentedThumbColor}" />
     <SolidColorBrush x:Key="ToggleKnobBrush" Color="{StaticResource ToggleKnobColor}" />
+    <SolidColorBrush x:Key="ToggleKnobOnBrush" Color="{StaticResource ToggleKnobOnColor}" />
+    <SolidColorBrush x:Key="ControlStrokeBrush" Color="{StaticResource ControlStrokeColor}" />
+    <SolidColorBrush x:Key="HighContrastStrokeBrush" Color="{StaticResource HighContrastStrokeColor}" />
+    <Thickness x:Key="HighContrastBorderThickness">0</Thickness>
     <SolidColorBrush x:Key="HoverOverlayBrush" Color="{StaticResource HoverOverlayColor}" />
     <SolidColorBrush x:Key="PressedOverlayBrush" Color="{StaticResource PressedOverlayColor}" />
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using Microsoft.Win32;
 using WinPods.Core.Abstractions;
@@ -17,6 +18,11 @@ public enum AppTheme
 /// Follows <see cref="AppSettings.Theme"/> and, for <see cref="ThemePreference.System"/>, the Windows app theme
 /// (<c>AppsUseLightTheme</c>). Switching swaps the Tokens.Light/Dark dictionary in the application resources, so
 /// everything bound with DynamicResource restyles live. Also keeps framed windows' title bars in sync.
+/// <para>
+/// High Contrast (<see cref="SystemParameters.HighContrast"/>) wins over both: Tokens.HighContrast.xaml maps every
+/// token to the user's system colors. It is merged again on every color change while High Contrast is on, because
+/// switching between two High Contrast themes changes the colors without changing the mode.
+/// </para>
 /// </summary>
 public sealed class ThemeManager : IDisposable
 {
@@ -38,10 +44,15 @@ public sealed class ThemeManager : IDisposable
         Apply(notify: false);
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         _settings.Changed += OnSettingsChanged;
     }
 
+    /// <summary>Light or dark, from the settings or Windows. Still tracked while High Contrast overrides the colors.</summary>
     public AppTheme CurrentTheme { get; private set; }
+
+    /// <summary>Windows High Contrast is on: the tokens are the system colors (Tokens.HighContrast.xaml).</summary>
+    public bool IsHighContrast { get; private set; }
 
     /// <summary>
     /// Raised on the UI thread after the app theme or a Windows personalization setting changed (the taskbar theme
@@ -61,6 +72,7 @@ public sealed class ThemeManager : IDisposable
             return;
         _disposed = true;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         _settings.Changed -= OnSettingsChanged;
     }
 
@@ -73,12 +85,22 @@ public sealed class ThemeManager : IDisposable
             _ => AppsUseLightTheme() ? AppTheme.Light : AppTheme.Dark,
         };
 
-        if (theme != CurrentTheme)
+        var highContrast = SystemParameters.HighContrast;
+
+        if (highContrast)
         {
-            SwapTokens(theme);
-            CurrentTheme = theme;
+            SwapTokens("HighContrast");
+            if (!IsHighContrast)
+                Log.Info("High Contrast on: using system colors");
+        }
+        else if (theme != CurrentTheme || IsHighContrast)
+        {
+            SwapTokens(theme.ToString());
             Log.Info($"Theme switched to {theme}");
         }
+
+        CurrentTheme = theme;
+        IsHighContrast = highContrast;
 
         foreach (Window window in _app.Windows)
         {
@@ -90,11 +112,12 @@ public sealed class ThemeManager : IDisposable
             ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void SwapTokens(AppTheme theme)
+    /// <param name="name">Light, Dark or HighContrast (Theme/Tokens.{name}.xaml).</param>
+    private void SwapTokens(string name)
     {
         var tokens = new ResourceDictionary
         {
-            Source = new Uri($"pack://application:,,,/Theme/Tokens.{theme}.xaml", UriKind.Absolute),
+            Source = new Uri($"pack://application:,,,/Theme/Tokens.{name}.xaml", UriKind.Absolute),
         };
 
         var merged = _app.Resources.MergedDictionaries;
@@ -114,6 +137,18 @@ public sealed class ThemeManager : IDisposable
     {
         // Light/dark switches arrive as "ImmersiveColorSet", which SystemEvents reports as General.
         if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle))
+            return;
+
+        _app.Dispatcher.InvokeAsync(() =>
+        {
+            if (!_disposed)
+                Apply(notify: true);
+        });
+    }
+
+    private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SystemParameters.HighContrast))
             return;
 
         _app.Dispatcher.InvokeAsync(() =>

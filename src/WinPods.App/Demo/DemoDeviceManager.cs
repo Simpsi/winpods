@@ -20,16 +20,24 @@ public enum DemoScenario
 
 /// <summary>
 /// Fake <see cref="IDeviceManager"/> for screenshots and UI work without hardware. Start the app with
-/// <c>--demo</c>, <c>--demo=nodriver</c>, <c>--demo=disconnected</c> or <c>--demo=lowbattery</c>. Raises <see cref="StateChanged"/> on a
-/// thread-pool thread, like the real device manager, so the UI marshalling path gets exercised too.
+/// <c>--demo</c>, <c>--demo=nodriver</c>, <c>--demo=disconnected</c> or <c>--demo=lowbattery</c>. Raises noise-control changes on a
+/// thread-pool thread, like the real device manager, so the UI marshalling path gets exercised too. Like the real
+/// device manager it starts out disconnected (reporting the missing-driver reason in <c>nodriver</c>) and reports the
+/// device on <see cref="StartAsync"/>.
 /// </summary>
 public sealed class DemoDeviceManager : IDeviceManager
 {
     private const string NoDriverReason = "Noise control requires the WinPods Bluetooth driver (coming soon).";
 
+    private readonly DeviceState _scenarioState;
+
     public DemoDeviceManager(DemoScenario scenario)
     {
-        State = scenario switch
+        State = DeviceState.Disconnected with
+        {
+            NoiseControlUnavailableReason = scenario == DemoScenario.NoDriver ? NoDriverReason : null,
+        };
+        _scenarioState = scenario switch
         {
             DemoScenario.Disconnected => DeviceState.Disconnected,
             DemoScenario.LowBattery => ConnectedState with
@@ -84,7 +92,13 @@ public sealed class DemoDeviceManager : IDeviceManager
         return null;
     }
 
-    public Task StartAsync(CancellationToken ct = default) => Task.CompletedTask;
+    /// <summary>Reports the scenario's device. Synchronous, so the state is queued before the demo opens the flyout.</summary>
+    public Task StartAsync(CancellationToken ct = default)
+    {
+        State = _scenarioState;
+        StateChanged?.Invoke(this, State);
+        return Task.CompletedTask;
+    }
 
     public async Task<bool> SetNoiseControlAsync(NoiseControlMode mode, CancellationToken ct = default)
     {
