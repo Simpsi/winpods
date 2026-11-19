@@ -271,6 +271,7 @@ public sealed partial class WindowsDiagnostics
         try
         {
             devices = await FindAssociationEndpointsAsync(w, BluetoothDevice.GetDeviceSelectorFromPairingState(true)).ConfigureAwait(false);
+            w.Field("Classic devices", devices.Count);
         }
         catch (Exception ex)
         {
@@ -278,7 +279,6 @@ public sealed partial class WindowsDiagnostics
             devices = Array.Empty<DeviceInformation>();
         }
 
-        w.Field("Classic devices", devices.Count);
         using (w.Indent())
         {
             var index = 0;
@@ -562,7 +562,7 @@ public sealed partial class WindowsDiagnostics
     /// <summary>Value plus its runtime type, e.g. <c>80 (Byte)</c>; arrays are joined.</summary>
     private static string DescribeRaw(object value)
     {
-        var text = value is Array array && value is not string
+        var text = value is Array array
             ? string.Join(", ", array.Cast<object?>().Select(DiagnosticsReportWriter.FormatValue))
             : DiagnosticsReportWriter.FormatValue(value);
         return $"{text} ({value.GetType().Name})";
