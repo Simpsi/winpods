@@ -13,6 +13,11 @@ GitHub issues are the source of truth; this file is the high-level view.
 - CI build + downloadable artifact, tagged releases
 
 ## M2 — Noise control (AAP)
+
+> **Decision (2026-11-19, project owner):** the driver ships **test-signed only** (opt-in, Secure Boot off +
+> test mode). No EV certificate / attestation signing for now. Releases attach `WinPodsAap-<arch>-testsigned.zip`
+> with `install.ps1`.
+
 - KMDF L2CAP profile driver (BthEnum, PSM 0x1001) + device interface + IOCTLs
 - `DriverAapTransport` user-mode bridge
 - Noise control from flyout + global hotkey, default mode on connect
