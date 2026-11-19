@@ -145,11 +145,26 @@ public sealed class TrayIcon : IDisposable
         previous?.Dispose();
     }
 
-    /// <summary>Repaints the menu in the current light/dark tokens (call when the app theme changes).</summary>
+    /// <summary>
+    /// Repaints the menu in the current light/dark tokens (call when the app theme changes). In High Contrast it uses
+    /// the system's own menu colors and renderer instead, so the user's theme (and its highlight) is respected.
+    /// </summary>
     public void RefreshMenuTheme()
     {
         if (_disposed)
             return;
+
+        if (System.Windows.SystemParameters.HighContrast)
+        {
+            _menuPalette = null;
+            _menu.BackColor = System.Drawing.SystemColors.Menu;
+            _menu.ForeColor = System.Drawing.SystemColors.MenuText;
+            _menu.Renderer = new System.Windows.Forms.ToolStripSystemRenderer();
+            SizeMenuRows();
+            if (_menu.IsHandleCreated)
+                ApplyMenuChrome();
+            return;
+        }
 
         var palette = TrayMenuPalette.FromResources(System.Windows.Application.Current?.Resources);
         _menuPalette = palette;

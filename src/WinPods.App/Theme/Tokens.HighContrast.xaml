@@ -1,0 +1,89 @@
+<!--
+    High Contrast tokens: same keys as Tokens.Light.xaml / Tokens.Dark.xaml, mapped to the user's system colors.
+    ThemeManager merges this dictionary instead of Light/Dark while SystemParameters.HighContrast is on.
+
+    | Token                                         | System color   |
+    | Label, SecondaryLabel, separators, strokes    | WindowText     |
+    | Backgrounds, cards, tiles, fills              | Window         |
+    | Accent, AccentFill, status colors, toggle on  | Highlight      |
+    | Text on Accent fills                          | HighlightText  |
+    | AccentText (links, tinted buttons)            | HotTrack       |
+    | TertiaryLabel (decoration only)               | GrayText       |
+
+    SecondaryLabel is WindowText, not GrayText: in High Contrast themes GrayText means "disabled". Hover overlays are
+    transparent (keyboard focus rings stay, in Highlight). Brushes follow system color changes live (DynamicResource);
+    the Color keys are read when the dictionary is merged, which ThemeManager redoes on every color change.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <x:Static x:Key="AccentColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="AccentTextColor" Member="SystemColors.HotTrackColor" />
+    <x:Static x:Key="AccentFillColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="GreenColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="OrangeColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="RedColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="DestructiveTextColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="LabelColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="SecondaryLabelColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="TertiaryLabelColor" Member="SystemColors.GrayTextColor" />
+    <x:Static x:Key="SeparatorColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="GroupedBackgroundColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="SecondaryGroupedBackgroundColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="TertiaryFillColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="ControlCenterTileColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="GrayColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="PinkColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="IndigoColor" Member="SystemColors.HighlightColor" />
+    <x:Static x:Key="OnAccentColor" Member="SystemColors.HighlightTextColor" />
+    <x:Static x:Key="FlyoutBackgroundColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="FlyoutBorderColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="SegmentedThumbColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="ToggleKnobColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="ToggleKnobOnColor" Member="SystemColors.HighlightTextColor" />
+    <x:Static x:Key="ControlStrokeColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="HighContrastStrokeColor" Member="SystemColors.WindowTextColor" />
+    <Color x:Key="HoverOverlayColor">#00000000</Color>
+    <Color x:Key="PressedOverlayColor">#00000000</Color>
+    <x:Static x:Key="SidebarBackgroundColor" Member="SystemColors.WindowColor" />
+    <x:Static x:Key="MicaContentTintColor" Member="SystemColors.WindowColor" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="{DynamicResource {x:Static SystemColors.HotTrackColorKey}}" />
+    <SolidColorBrush x:Key="AccentFillBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="GreenBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="OrangeBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="RedBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="DestructiveTextBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="LabelBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="SecondaryLabelBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="TertiaryLabelBrush" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="GroupedBackgroundBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="SecondaryGroupedBackgroundBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="TertiaryFillBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="ControlCenterTileBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="GrayBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="PinkBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="IndigoBrush" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />
+    <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="SegmentedThumbBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="ToggleKnobBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="ToggleKnobOnBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />
+    <SolidColorBrush x:Key="ControlStrokeBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HighContrastStrokeBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HoverOverlayBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="PressedOverlayBrush" Color="#00000000" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="MicaContentTintBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetShellBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetShellEdgeBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetFrameBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetCanopyBrush" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetCushionBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HeadsetSheenBrush" Color="#00000000" />
+
+    <Thickness x:Key="HighContrastBorderThickness">1</Thickness>
+</ResourceDictionary>

@@ -28,6 +28,23 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 | `Gray` / `Pink` / `Indigo` (sidebar icon tiles) | `#8E8E93` / `#FF2D55` / `#5856D6` | `#8E8E93` / `#FF375F` / `#5E5CE6` |
 | `SidebarBackground` (settings sidebar without Mica) | `#F9F9FB` | `#1C1C1E` |
 | `MicaContentTint` (settings content pane over Mica) | `#B3F2F2F7` | `#99000000` |
+| `ControlStroke` (outline of fills below 3:1, e.g. the toggle off track) | `#8E8E93` | `#8E8E93` |
+| `HighContrastStroke` / `HighContrastBorderThickness` (High Contrast only) | transparent / 0 | transparent / 0 |
+
+Non-text contrast (WCAG 1.4.11, 3:1): `TertiaryFill` alone is ~1.2:1 on tiles, so a control whose shape is only that
+fill gets a `ControlStroke` outline (toggle off track: 3.05:1 on the light tile, 4.27:1 on the dark tile). Noise
+circles keep the pure Control Center look: their glyph (`Label`) and caption identify them.
+
+### High Contrast
+
+When `SystemParameters.HighContrast` is on, `ThemeManager` merges `Tokens.HighContrast.xaml` instead of Light/Dark
+(and again on every color change, since switching between High Contrast themes keeps the mode). Every token maps to
+a system color: text, separators and strokes → `WindowText`; backgrounds, cards, tiles and fills → `Window`; `Accent`,
+`AccentFill`, status colors and toggle on → `Highlight` with `HighlightText` on top; `AccentText` → `HotTrack`;
+`TertiaryLabel` → `GrayText`. `SecondaryLabel` is `WindowText`, because `GrayText` means "disabled" in High Contrast.
+Hover overlays are transparent (focus rings stay). `HighContrastStroke` (`WindowText`, 1 px) outlines cards, tiles,
+buttons, pop-up buttons, segmented and slider tracks, noise circles and the sidebar selection, which would otherwise
+vanish into `Window`. No Mica in High Contrast; the tray menu uses the system's menu renderer and colors.
 
 Status colors: battery ≤ 20 % → `Red` capsule fill, charging → `Green` fill + bolt, otherwise `Label`. The
 percentage always stays `Label`: `Red` text is below 4.5:1 on the light tile (iOS also keeps the number neutral).
@@ -74,9 +91,13 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 
 ## Components
 
-- **ToggleSwitch** — iOS pill, 44×26, knob 22, `Green` on, `TertiaryFill` off.
+- **ToggleSwitch** — iOS pill, 44×26, knob 22, `Green` on, `TertiaryFill` off with a 1 px `ControlStroke` outline.
+  Its explanation goes in a tooltip on the row and `AutomationProperties.HelpText`, so Narrator reads it with the switch.
 - **SegmentedControl** — rounded track `TertiaryFill`, sliding white (dark: `#636366`) thumb with shadow.
-- **NoiseControlButtons** — Control Center style: three 56 px circles with glyph + caption underneath
+- **NoiseControlButtons** — in a `RadioButtonGroup`: one Tab stop that lands on the selected mode, arrows and
+  Home/End move between modes, Space/Enter selects (arrows do not switch the device); UIA Group with the Selection
+  pattern. The focus ring circles the 56 px circle (`FocusRingNoiseButton`), not the whole cell.
+  Control Center style: three 56 px circles with glyph + caption underneath
   (Off / Noise Cancellation / Transparency), selected circle filled `Accent`, glyph white.
 - **Card / GroupedList** — inset grouped list like iOS Settings: rows 44 px, hairline separators inset 16 px.
 - **BatteryIndicator** — capsule battery glyph + percent, charging bolt in `Green`.
@@ -146,3 +167,11 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 
 UI changes get a review pass with the `ui-ux-designer` skill (hierarchy → spacing → density → states → motion → a11y →
 microcopy). Accessibility: every icon-only button has `AutomationProperties.Name`, visible focus rings, contrast ≥ 4.5:1.
+
+- Focus visuals are always the `Accent` ring, never the system's dotted rectangle (invisible in dark): `FocusRing`
+  (radius 11), `FocusRingPill`, `FocusRingCircle`, `FocusRingNoiseButton`, and `FocusRingLink` (radius 4, set by the
+  `TextLink` style for inline links).
+- Status text that changes while visible (microphone use, the noise-control failure note, searching → not connected)
+  is a live region: `AutomationProperties.LiveSetting="Polite"` plus `controls:LiveRegion.Announce` bound to the same
+  text, which raises `LiveRegionChanged` (WPF does not on its own).
+- Text that moves off a surface into a tooltip also goes into `AutomationProperties.HelpText` of its control.

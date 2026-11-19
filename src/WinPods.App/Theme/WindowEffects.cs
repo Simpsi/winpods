@@ -59,11 +59,12 @@ public static class WindowEffects
 
     /// <summary>
     /// Applies Mica/Acrylic behind the whole window. On success the caller should make its root background
-    /// transparent (or a translucent tint); on failure it keeps its solid background.
+    /// transparent (or a translucent tint); on failure it keeps its solid background. Never applied in High Contrast,
+    /// where every surface must be the user's Window color.
     /// </summary>
     public static bool TrySetBackdrop(Window window, SystemBackdrop backdrop)
     {
-        if (!SupportsSystemBackdrop || window.AllowsTransparency)
+        if (!SupportsSystemBackdrop || window.AllowsTransparency || SystemParameters.HighContrast)
             return false;
 
         var hwnd = new WindowInteropHelper(window).Handle;

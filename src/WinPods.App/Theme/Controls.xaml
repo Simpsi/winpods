@@ -6,6 +6,8 @@
     - StaticResource only for keys defined earlier in THIS file (styles, focus visuals, BasedOn).
     - Motion: 200 ms CubicEase EaseOut for toggles / selection, nothing above 300 ms. State animations run in the
       controls' code (Controls/Motion.cs), never in template storyboards, so "Show animations" off is honoured.
+    - High Contrast: surfaces and controls whose shape comes only from a fill carry a HighContrastStroke border
+      (HighContrastBorderThickness); both are invisible / zero outside High Contrast, so light and dark keep their look.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -37,6 +39,31 @@
         </Setter>
     </Style>
 
+    <!-- Inline links: hugs each line of the link text. -->
+    <Style x:Key="FocusRingLink">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-2" RadiusX="4" RadiusY="4" SnapsToDevicePixels="True"
+                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- NoiseControlButton: a circle 3 px outside the 56 px glyph circle, not a box around circle and caption. The
+         adorner spans the whole button, so the ring is sized and aligned like the circle in the template. -->
+    <Style x:Key="FocusRingNoiseButton">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Ellipse Width="62" Height="62" Margin="0,-3,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                             Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="FocusRingCircle">
         <Setter Property="Control.Template">
             <Setter.Value>
@@ -52,6 +79,8 @@
     <!-- iOS Settings card (SecondaryGroupedBackground on GroupedBackground). -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SecondaryGroupedBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HighContrastStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource HighContrastBorderThickness}" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="16" />
     </Style>
@@ -59,6 +88,8 @@
     <!-- Control Center tile: sits on the flyout material and is lighter than it, so it reads as raised. -->
     <Style x:Key="Tile" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource ControlCenterTileBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HighContrastStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource HighContrastBorderThickness}" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="16" />
     </Style>
@@ -66,6 +97,8 @@
     <!-- Inset grouped list container: rows supply their own padding, separators are inset 16. -->
     <Style x:Key="GroupedList" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SecondaryGroupedBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HighContrastStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource HighContrastBorderThickness}" />
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Padding" Value="0" />
     </Style>
@@ -114,7 +147,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" SnapsToDevicePixels="True">
-                        <Border x:Name="Fill" CornerRadius="8" Background="{TemplateBinding Background}" />
+                        <Border x:Name="Fill" CornerRadius="8" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -164,9 +199,10 @@
         <Setter Property="MinHeight" Value="0" />
     </Style>
 
-    <!-- Inline link inside running text. -->
+    <!-- Inline link inside running text. The app's focus ring, not the system's dotted one (invisible in dark). -->
     <Style x:Key="TextLink" TargetType="Hyperlink">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingLink}" />
         <Setter Property="TextDecorations" Value="{x:Null}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -176,6 +212,8 @@
     </Style>
 
     <!-- ───────────────────────── ToggleSwitch (iOS pill 44×26, knob 22) ───────────────────────── -->
+    <!-- The off track has a 1 px ControlStroke outline (≥ 3:1 on tiles and cards, WCAG 1.4.11): the TertiaryFill alone
+         is ~1.2:1, so an off switch barely read as a control. -->
 
     <Style TargetType="{x:Type controls:ToggleSwitch}">
         <Setter Property="Width" Value="44" />
@@ -187,7 +225,8 @@
                 <ControlTemplate TargetType="{x:Type controls:ToggleSwitch}">
                     <!-- PART_Knob slides and PART_TrackOn fades in code (ToggleSwitch.cs) so reduced motion is honoured. -->
                     <Grid x:Name="Root" Background="Transparent" SnapsToDevicePixels="True">
-                        <Border x:Name="TrackOff" CornerRadius="13" Background="{DynamicResource TertiaryFillBrush}" />
+                        <Border x:Name="TrackOff" CornerRadius="13" Background="{DynamicResource TertiaryFillBrush}"
+                                BorderBrush="{DynamicResource ControlStrokeBrush}" BorderThickness="1" />
                         <Border x:Name="PART_TrackOn" CornerRadius="13" Opacity="0" Background="{DynamicResource GreenBrush}" />
                         <Border x:Name="PART_Knob" Width="22" Height="22" Margin="2,0" CornerRadius="11"
                                 HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -198,6 +237,10 @@
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- Same white in light and dark; High Contrast needs HighlightText on the Highlight track. -->
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="PART_Knob" Property="Background" Value="{DynamicResource ToggleKnobOnBrush}" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Root" Property="Opacity" Value="0.4" />
                         </Trigger>
@@ -252,11 +295,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:SegmentedControl}">
                     <Border x:Name="Track" CornerRadius="8" SnapsToDevicePixels="True"
-                            Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                            BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                            BorderThickness="{DynamicResource HighContrastBorderThickness}">
                         <Grid>
                             <!-- Positioned and animated by SegmentedControl.UpdateThumb. -->
                             <Border x:Name="PART_Thumb" HorizontalAlignment="Left" CornerRadius="6" Visibility="Hidden"
-                                    Background="{DynamicResource SegmentedThumbBrush}">
+                                    Background="{DynamicResource SegmentedThumbBrush}"
+                                    BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                    BorderThickness="{DynamicResource HighContrastBorderThickness}">
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="4" ShadowDepth="1" Direction="270" Opacity="0.12" Color="Black" />
                                 </Border.Effect>
@@ -281,14 +328,15 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Top" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingNoiseButton}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:NoiseControlButton}">
                     <!-- PART_Selected, PART_Glyph and PART_SelectedGlyph fade together in code (NoiseControlButton.cs). -->
                     <StackPanel x:Name="Root" Background="Transparent">
                         <Grid Width="56" Height="56" HorizontalAlignment="Center">
-                            <Ellipse x:Name="Circle" Fill="{DynamicResource TertiaryFillBrush}" />
+                            <Ellipse x:Name="Circle" Fill="{DynamicResource TertiaryFillBrush}"
+                                     Stroke="{DynamicResource HighContrastStrokeBrush}" StrokeThickness="1" />
                             <Ellipse x:Name="PART_Selected" Opacity="0" Fill="{DynamicResource AccentBrush}" />
                             <Ellipse x:Name="Overlay" Opacity="0" Fill="{DynamicResource HoverOverlayBrush}" />
                             <Path x:Name="PART_Glyph" Width="24" Height="24" Stretch="None"
@@ -469,7 +517,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:SidebarItem}">
                     <Grid x:Name="Root" Background="Transparent" SnapsToDevicePixels="True">
-                        <Border x:Name="Selection" CornerRadius="8" Opacity="0" Background="{DynamicResource TertiaryFillBrush}" />
+                        <Border x:Name="Selection" CornerRadius="8" Opacity="0" Background="{DynamicResource TertiaryFillBrush}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
                         <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}">
                             <Grid Width="24" Height="24" VerticalAlignment="Center">
@@ -521,7 +571,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid SnapsToDevicePixels="True">
-                        <Border CornerRadius="8" Background="{TemplateBinding Background}" />
+                        <Border CornerRadius="8" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
                         <!-- Up/down chevrons, 9×12 -->
                         <Path Width="9" Height="12" Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -704,7 +756,9 @@
                 <ControlTemplate TargetType="Slider">
                     <Grid x:Name="Root" Background="Transparent" SnapsToDevicePixels="True">
                         <Border Height="4" Margin="11,0" VerticalAlignment="Center" CornerRadius="2"
-                                Background="{DynamicResource TertiaryFillBrush}" />
+                                Background="{DynamicResource TertiaryFillBrush}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Track x:Name="PART_Track" Orientation="Horizontal">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Style="{StaticResource SliderFillButton}" Command="{x:Static Slider.DecreaseLarge}" />
@@ -743,7 +797,9 @@
                 <ControlTemplate TargetType="ProgressBar">
                     <!-- ProgressBar sizes PART_Indicator from PART_Track's width. -->
                     <Grid SnapsToDevicePixels="True">
-                        <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left"
                                 Background="{TemplateBinding Foreground}" />
                     </Grid>
