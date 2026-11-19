@@ -17,8 +17,15 @@ namespace WinPods.Core.Services;
 /// </para>
 /// <para>
 /// BLE matching (no AAP): broadcasts seen within <see cref="BleExpiry"/> with RSSI ≥ <see cref="AppSettings.RssiThreshold"/>
-/// whose model family matches the connected device's name (when the name reveals it); the strongest one wins.
+/// whose model equals <see cref="ConnectedDevice.ModelHint"/> (when known) or whose model family matches the connected
+/// device's name (when the name reveals it); the strongest one wins.
 /// AAP data (exact battery, ear detection, listening mode) overrides BLE data while the AAP channel is up.
+/// </para>
+/// <para>
+/// Model priority: <see cref="ConnectedDevice.ModelHint"/> (from the PnP product id), then the model of a matched
+/// broadcast, then the device name. Battery fallback: when no broadcast provides the headset level of a single-battery
+/// model, Windows' own reading (<see cref="ConnectedDevice.BatteryPercent"/>) is used; buds stay unknown because that
+/// single value cannot be attributed to the left or right bud.
 /// </para>
 /// </remarks>
 public sealed class DeviceManager : IDeviceManager
@@ -533,8 +540,13 @@ public sealed class DeviceManager : IDeviceManager
     private bool CanSetNoiseControl_NoLock(NoiseControlMode mode) =>
         !_disposed && _device is not null && _aapLink == AapLink.Ready && IsModeSupported(CurrentModel_NoLock(), mode);
 
-    private AirPodsModel CurrentModel_NoLock() =>
-        _identifiedModel != AirPodsModel.Unknown ? _identifiedModel : ModelFromName(_device?.Name);
+    private AirPodsModel CurrentModel_NoLock()
+    {
+        var hint = ModelHint(_device);
+        if (hint != AirPodsModel.Unknown)
+            return hint;
+        return _identifiedModel != AirPodsModel.Unknown ? _identifiedModel : ModelFromName(_device?.Name);
+    }
 
     private void ApplySettings_NoLock(AppSettings settings)
     {
@@ -585,6 +597,8 @@ public sealed class DeviceManager : IDeviceManager
         var capabilities = AirPodsModelInfo.GetCapabilities(model);
 
         var battery = broadcast?.Message.Battery ?? BatteryStatus.Unknown;
+        if (capabilities.HasSingleBattery && !battery.Headset.IsKnown && WindowsBatteryPercent(_device) is { } windowsPercent)
+            battery = battery with { Headset = new BatteryLevel(windowsPercent, false) };
         if (_aapBattery is { } components)
             battery = MergeAapBattery(battery, components, capabilities.HasSingleBattery);
 
@@ -631,11 +645,15 @@ public sealed class DeviceManager : IDeviceManager
 
     private BleEntry? SelectBroadcast_NoLock(DateTimeOffset now)
     {
-        var family = FamilyFromName(_device?.Name);
+        // The PnP model hint is exact, so it filters by model; the name only reveals the family.
+        var hint = ModelHint(_device);
+        var family = hint == AirPodsModel.Unknown ? FamilyFromName(_device?.Name) : ModelFamily.Unknown;
         BleEntry? best = null;
         foreach (var entry in _broadcasts.Values)
         {
             if (now - entry.SeenAt > BleExpiry || entry.Rssi < _rssiThreshold)
+                continue;
+            if (hint != AirPodsModel.Unknown && entry.Message.Model != hint)
                 continue;
             if (family != ModelFamily.Unknown && FamilyOf(entry.Message.Model) != family)
                 continue;
@@ -781,6 +799,12 @@ public sealed class DeviceManager : IDeviceManager
         || (a.InUse == b.InUse
             && a.HeadsetMicrophoneInUse == b.HeadsetMicrophoneInUse
             && (a.Applications ?? Array.Empty<string>()).SequenceEqual(b.Applications ?? Array.Empty<string>()));
+
+    private static AirPodsModel ModelHint(ConnectedDevice? device) =>
+        device is not null && Enum.IsDefined(device.ModelHint) ? device.ModelHint : AirPodsModel.Unknown;
+
+    private static int? WindowsBatteryPercent(ConnectedDevice? device) =>
+        device?.BatteryPercent is int percent and >= 0 and <= 100 ? percent : null;
 
     /// <summary>Only "AirPods Max" is unambiguous enough to derive a model from the device name.</summary>
     private static AirPodsModel ModelFromName(string? name) =>

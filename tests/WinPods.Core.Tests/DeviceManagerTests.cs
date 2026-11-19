@@ -16,6 +16,7 @@ public class DeviceManagerTests
     private const string MaxWorn80 = "07 19 01 0A 20 22 F8 0F 05 02 00";
     private const string MaxNotWorn60 = "07 19 01 0A 20 20 F6 0F 05 02 00";
     private const string MaxWorn90 = "07 19 01 0A 20 22 F9 0F 05 02 00";
+    private const string MaxUsbCWorn70 = "07 19 01 1F 20 22 F7 0F 05 02 00";
     private const string Pro2InEar = "07 19 01 14 20 2B 99 08 0C 00 00";
     private const string AirPods3InEar = "07 19 01 13 20 2B 88 08 01 00 00";
 
@@ -400,6 +401,156 @@ public class DeviceManagerTests
         Assert.False(state.NoiseControlAvailable);
         Assert.Equal("AirPods 3 does not support noise control.", state.NoiseControlUnavailableReason);
         Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation));
+    }
+
+    [Fact]
+    public async Task ModelHint_FiltersBroadcastsByExactModel()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Renamed with { ModelHint = AirPodsModel.AirPodsMax });
+
+        h.Advertise(1, -40, Pro2InEar);      // stronger, but another model
+        h.Advertise(2, -45, MaxUsbCWorn70);  // same family, different model
+        h.Advertise(3, -70, MaxWorn80);
+
+        var state = h.Manager.State;
+        Assert.Equal(AirPodsModel.AirPodsMax, state.Model);
+        Assert.Equal(new BatteryLevel(80, false), state.Battery.Headset);
+        Assert.Equal(WearState.Worn, state.Wear);
+    }
+
+    [Fact]
+    public async Task ModelHint_WinsOverNameAndBroadcasts()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+        // Named like an AirPods Pro, but the PnP product id says AirPods 3.
+        h.Connection.Connect(new ConnectedDevice(@"BTHENUM\a3", "AirPods Pro", 0x0012_3456_789A, ModelHint: AirPodsModel.AirPods3));
+
+        h.Advertise(1, -40, Pro2InEar);
+        h.Advertise(2, -60, AirPods3InEar);
+
+        var state = h.Manager.State;
+        Assert.Equal(AirPodsModel.AirPods3, state.Model);
+        Assert.Equal(80, state.Battery.Left.Percent); // from the AirPods 3 broadcast, not the stronger Pro 2 one
+        Assert.False(state.NoiseControlAvailable);
+    }
+
+    [Fact]
+    public async Task ModelHint_GivesModelWithoutAnyBroadcast()
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Renamed with { ModelHint = AirPodsModel.AirPods4 });
+
+        var state = h.Manager.State;
+        Assert.Equal(AirPodsModel.AirPods4, state.Model);
+        Assert.False(state.NoiseControlAvailable);
+        Assert.Equal("AirPods 4 does not support noise control.", state.NoiseControlUnavailableReason);
+    }
+
+    [Fact]
+    public async Task UndefinedModelHint_IsIgnored()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max with { ModelHint = (AirPodsModel)99 });
+
+        h.Advertise(1, -50, MaxWorn80);
+
+        Assert.Equal(AirPodsModel.AirPodsMax, h.Manager.State.Model);
+        Assert.Equal(80, h.Manager.State.Battery.Headset.Percent);
+    }
+
+    [Fact]
+    public async Task WindowsBattery_IsHeadsetFallbackForSingleBatteryModels()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max with { BatteryPercent = 55 });
+
+        var state = h.Manager.State;
+        Assert.Equal(new BatteryLevel(55, false), state.Battery.Headset);
+        Assert.Null(state.LastAdvertisement);
+        Assert.Same(state, h.LastEvent);
+
+        h.Advertise(1, -50, MaxWorn80); // a matching broadcast wins
+        Assert.Equal(80, h.Manager.State.Battery.Headset.Percent);
+
+        h.Time.Advance(TimeSpan.FromSeconds(35)); // broadcast expired
+        Assert.Equal(new BatteryLevel(55, false), h.Manager.State.Battery.Headset);
+    }
+
+    [Fact]
+    public async Task WindowsBattery_UpdatesForSameDevice()
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max with { BatteryPercent = 55 });
+        var events = h.EventCount;
+
+        h.Connection.Connect(Max with { BatteryPercent = 50 });
+
+        Assert.Equal(50, h.Manager.State.Battery.Headset.Percent);
+        Assert.Equal(events + 1, h.EventCount);
+        Assert.Single(h.Aap.ConnectCalls); // not treated as a new connection
+        Assert.Equal(0, h.Aap.DisconnectCalls);
+    }
+
+    [Fact]
+    public async Task WindowsBattery_UsesModelHintForRenamedMax()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Renamed with { BatteryPercent = 40, ModelHint = AirPodsModel.AirPodsMaxUsbC });
+
+        Assert.Equal(AirPodsModel.AirPodsMaxUsbC, h.Manager.State.Model);
+        Assert.Equal(40, h.Manager.State.Battery.Headset.Percent);
+    }
+
+    [Theory]
+    [InlineData(AirPodsModel.AirPodsPro2)] // buds: one value cannot be attributed to left or right
+    [InlineData(AirPodsModel.Unknown)]     // unknown model: may be buds
+    public async Task WindowsBattery_LeavesBudsUnknown(AirPodsModel hint)
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Renamed with { BatteryPercent = 70, ModelHint = hint });
+
+        Assert.Equal(BatteryStatus.Unknown, h.Manager.State.Battery);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(101)]
+    public async Task WindowsBattery_OutOfRange_IsIgnored(int percent)
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max with { BatteryPercent = percent });
+
+        Assert.Equal(BatteryLevel.Unknown, h.Manager.State.Battery.Headset);
+    }
+
+    [Fact]
+    public async Task AapBattery_WinsOverWindowsBattery()
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max with { BatteryPercent = 55 });
+
+        h.Aap.Receive(Hex.Bytes("04 00 04 00 04 00 01 01 01 53 02 01")); // single battery, 83 %
+
+        Assert.Equal(new BatteryLevel(83, false), h.Manager.State.Battery.Headset);
+
+        h.Aap.Drop();
+        Assert.Equal(new BatteryLevel(55, false), h.Manager.State.Battery.Headset);
     }
 
     [Fact]
