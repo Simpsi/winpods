@@ -38,6 +38,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // --diagnose: save a diagnostics report without any other UI and exit. Runs before the single-instance check,
+        // so it works next to a running WinPods (the diagnostics use their own Platform instances).
+        if (e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase)))
+        {
+            await RunDiagnoseAsync();
+            return;
+        }
+
         // --demo[=nodriver|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
         var demo = DemoDeviceManager.ParseScenario(e.Args);
 
@@ -233,6 +241,44 @@ public partial class App : Application
 
         window.Show();
         window.Activate();
+    }
+
+    /// <summary>
+    /// <c>WinPods.exe --diagnose</c>: collects the report (about 15 s, no window meanwhile), saves it like the About
+    /// page does, copies the path to the clipboard and reports it in a message box, then exits (code 1 on failure).
+    /// Logs to the debugger only: the running instance owns winpods.log.
+    /// </summary>
+    private async Task RunDiagnoseAsync()
+    {
+        string? path = null;
+        Exception? failure = null;
+        try
+        {
+            path = await new DiagnosticsExporter().ExportAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        if (path is not null)
+        {
+            var copied = DiagnosticsExporter.TryCopyToClipboard(path);
+            var message = $"Diagnostics saved to:\n{path}\n\n"
+                          + (copied ? "The path is copied to the clipboard. " : string.Empty)
+                          + "Show the file in File Explorer?";
+            var answer = MessageBox.Show(message, "WinPods Diagnostics", MessageBoxButton.YesNo, MessageBoxImage.Information,
+                MessageBoxResult.Yes);
+            if (answer == MessageBoxResult.Yes)
+                DiagnosticsExporter.RevealInExplorer(path);
+        }
+        else
+        {
+            MessageBox.Show($"WinPods couldn't save the diagnostics report.\n\n{failure?.Message}", "WinPods Diagnostics",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        Shutdown(path is null ? 1 : 0);
     }
 
     private void Quit()
