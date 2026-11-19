@@ -1,0 +1,68 @@
+<!--
+    Typography (docs/DESIGN.md): Segoe UI Variable with Apple's type scale. SF Pro is licensed for Apple platforms only.
+
+    | Style      | Size / weight            |
+    | LargeTitle | 26 / SemiBold            |
+    | Title2     | 20 / SemiBold            |
+    | Headline   | 14 / SemiBold            |
+    | Body       | 14 / Regular             |
+    | Callout    | 13 / Regular             |
+    | Footnote   | 12 / Regular, secondary  |
+    | Caption    | 11 / Regular, secondary  |
+
+    Colors are DynamicResource because the token dictionary is swapped at runtime.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <FontFamily x:Key="FontText">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
+
+    <Style x:Key="TextBase" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FontText}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style x:Key="LargeTitleText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontFamily" Value="{StaticResource FontDisplay}" />
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="Title2Text" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontFamily" Value="{StaticResource FontDisplay}" />
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="HeadlineText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="BodyText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <Style x:Key="CalloutText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <Style x:Key="FootnoteText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+    </Style>
+
+    <Style x:Key="CaptionText" TargetType="TextBlock" BasedOn="{StaticResource TextBase}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+    </Style>
+
+    <!-- Inset grouped list section header (iOS Settings): Footnote, secondary, aligned with the row content. -->
+    <Style x:Key="SectionHeaderText" TargetType="TextBlock" BasedOn="{StaticResource FootnoteText}">
+        <Setter Property="Margin" Value="16,0,16,8" />
+    </Style>
+</ResourceDictionary>

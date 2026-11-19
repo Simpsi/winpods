@@ -1,0 +1,51 @@
+<!--
+    Our own vector over-ear headset (front view), drawn on a 120×120 grid: steel headband frame, mesh canopy,
+    two rounded ear cups with cushions facing inward, and a crown + button on the right cup.
+    Not Apple artwork. Finish (silver / space gray) comes from the Headset* tokens, so it follows light/dark.
+-->
+<UserControl x:Class="WinPods.App.Controls.HeadsetIllustration"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False"
+             IsTabStop="False"
+             IsHitTestVisible="False">
+    <Viewbox Stretch="Uniform">
+        <Canvas Width="120" Height="120">
+            <!-- Headband frame -->
+            <Path Data="M22,66 L22,50 C22,24 40,9 60,9 C80,9 98,24 98,50 L98,66"
+                  Stroke="{DynamicResource HeadsetFrameBrush}" StrokeThickness="4"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+
+            <!-- Canopy -->
+            <Path Data="M29,50 C30,30 44,17 60,17 C76,17 90,30 91,50"
+                  Stroke="{DynamicResource HeadsetCanopyBrush}" StrokeThickness="9"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+
+            <!-- Crown and button on the right cup -->
+            <Rectangle Canvas.Left="99" Canvas.Top="59" Width="7" Height="6" RadiusX="1.5" RadiusY="1.5"
+                       Fill="{DynamicResource HeadsetFrameBrush}" />
+            <Rectangle Canvas.Left="89" Canvas.Top="61" Width="6" Height="4" RadiusX="1.5" RadiusY="1.5"
+                       Fill="{DynamicResource HeadsetFrameBrush}" />
+
+            <!-- Cushions (behind the cups, facing inward) -->
+            <Rectangle Canvas.Left="32" Canvas.Top="68" Width="11" Height="40" RadiusX="5" RadiusY="5"
+                       Fill="{DynamicResource HeadsetCushionBrush}" />
+            <Rectangle Canvas.Left="77" Canvas.Top="68" Width="11" Height="40" RadiusX="5" RadiusY="5"
+                       Fill="{DynamicResource HeadsetCushionBrush}" />
+
+            <!-- Ear cups -->
+            <Rectangle Canvas.Left="8" Canvas.Top="63" Width="28" Height="49" RadiusX="12" RadiusY="12"
+                       Fill="{DynamicResource HeadsetShellBrush}"
+                       Stroke="{DynamicResource HeadsetShellEdgeBrush}" StrokeThickness="0.75" />
+            <Rectangle Canvas.Left="84" Canvas.Top="63" Width="28" Height="49" RadiusX="12" RadiusY="12"
+                       Fill="{DynamicResource HeadsetShellBrush}"
+                       Stroke="{DynamicResource HeadsetShellEdgeBrush}" StrokeThickness="0.75" />
+
+            <!-- Specular sheen -->
+            <Rectangle Canvas.Left="12" Canvas.Top="69" Width="5" Height="34" RadiusX="2.5" RadiusY="2.5"
+                       Fill="{DynamicResource HeadsetSheenBrush}" />
+            <Rectangle Canvas.Left="88" Canvas.Top="69" Width="5" Height="34" RadiusX="2.5" RadiusY="2.5"
+                       Fill="{DynamicResource HeadsetSheenBrush}" />
+        </Canvas>
+    </Viewbox>
+</UserControl>

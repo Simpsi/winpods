@@ -1,0 +1,39 @@
+<!--
+    Vector glyphs drawn for WinPods (no SF Symbols / Apple artwork). All noise-control glyphs share a 24×24 grid:
+    a centre dot ("you") and an outer ring that is absent (Off), solid (Noise Cancellation), dashed (Transparency)
+    or half/half (Adaptive). Render with Stretch="None" on a 24×24 Path so their relative sizes are preserved.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <PathGeometry x:Key="NoiseOffGlyph" FillRule="EvenOdd"
+                  Figures="M7.5,12 A4.5,4.5 0 1 1 16.5,12 A4.5,4.5 0 1 1 7.5,12 Z" />
+
+    <PathGeometry x:Key="NoiseCancellationGlyph" FillRule="EvenOdd"
+                  Figures="M8.25,12 A3.75,3.75 0 1 1 15.75,12 A3.75,3.75 0 1 1 8.25,12 Z
+                           M2,12 A10,10 0 1 1 22,12 A10,10 0 1 1 2,12 Z
+                           M4.75,12 A7.25,7.25 0 1 1 19.25,12 A7.25,7.25 0 1 1 4.75,12 Z" />
+
+    <PathGeometry x:Key="TransparencyGlyph" FillRule="EvenOdd"
+                  Figures="M8.25,12 A3.75,3.75 0 1 1 15.75,12 A3.75,3.75 0 1 1 8.25,12 Z
+                           M13.56,2.12 A10,10 0 0 1 17.88,3.91 L16.26,6.13 A7.25,7.25 0 0 0 13.13,4.84 Z
+                           M20.09,6.12 A10,10 0 0 1 21.88,10.44 L19.16,10.87 A7.25,7.25 0 0 0 17.87,7.74 Z
+                           M21.88,13.56 A10,10 0 0 1 20.09,17.88 L17.87,16.26 A7.25,7.25 0 0 0 19.16,13.13 Z
+                           M17.88,20.09 A10,10 0 0 1 13.56,21.88 L13.13,19.16 A7.25,7.25 0 0 0 16.26,17.87 Z
+                           M10.44,21.88 A10,10 0 0 1 6.12,20.09 L7.74,17.87 A7.25,7.25 0 0 0 10.87,19.16 Z
+                           M3.91,17.88 A10,10 0 0 1 2.12,13.56 L4.84,13.13 A7.25,7.25 0 0 0 6.13,16.26 Z
+                           M2.12,10.44 A10,10 0 0 1 3.91,6.12 L6.13,7.74 A7.25,7.25 0 0 0 4.84,10.87 Z
+                           M6.12,3.91 A10,10 0 0 1 10.44,2.12 L10.87,4.84 A7.25,7.25 0 0 0 7.74,6.13 Z" />
+
+    <PathGeometry x:Key="AdaptiveGlyph" FillRule="EvenOdd"
+                  Figures="M8.25,12 A3.75,3.75 0 1 1 15.75,12 A3.75,3.75 0 1 1 8.25,12 Z
+                           M12,22 A10,10 0 0 1 12,2 L12,4.75 A7.25,7.25 0 0 0 12,19.25 Z
+                           M13.56,2.12 A10,10 0 0 1 17.88,3.91 L16.26,6.13 A7.25,7.25 0 0 0 13.13,4.84 Z
+                           M20.09,6.12 A10,10 0 0 1 21.88,10.44 L19.16,10.87 A7.25,7.25 0 0 0 17.87,7.74 Z
+                           M21.88,13.56 A10,10 0 0 1 20.09,17.88 L17.87,16.26 A7.25,7.25 0 0 0 19.16,13.13 Z
+                           M17.88,20.09 A10,10 0 0 1 13.56,21.88 L13.13,19.16 A7.25,7.25 0 0 0 16.26,17.87 Z" />
+
+    <!-- Charging bolt, 8×12. -->
+    <PathGeometry x:Key="BoltGlyph" FillRule="Nonzero"
+                  Figures="M5,0 L0.5,6.8 L3.6,6.8 L3,12 L7.5,5.2 L4.4,5.2 Z" />
+</ResourceDictionary>
