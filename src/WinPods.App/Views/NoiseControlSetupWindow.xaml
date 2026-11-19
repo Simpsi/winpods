@@ -1,0 +1,145 @@
+<!--
+    "Set Up Noise Control" sheet, modal over the settings window (docs/DESIGN.md → Components → Setup sheet).
+
+    Hierarchy: title + honest intro → what to know before you start → the steps, where only the next step's button
+    is filled blue. Nothing runs as administrator without a click on a button that says what happens; a disabled
+    step says why in its description. The outcome of the last action sits next to Done (live region).
+-->
+<Window x:Class="WinPods.App.Views.NoiseControlSetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:WinPods.App.Controls"
+        Title="Set Up Noise Control"
+        Width="600"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True"
+        Background="{DynamicResource GroupedBackgroundBrush}"
+        FontFamily="{DynamicResource FontText}"
+        FontSize="14"
+        Foreground="{DynamicResource LabelBrush}">
+
+    <Window.Resources>
+        <!-- Step button: gray, or filled blue (the sheet's one primary action) while Tag is true. -->
+        <Style x:Key="StepButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinWidth" Value="140" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentFillBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ── Footer: outcome of the last action + Done (Esc) ─────────────────────────────────────────── -->
+        <Grid DockPanel.Dock="Bottom" Margin="24,12,24,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <controls:StatusIndicator x:Name="ResultText" VerticalAlignment="Center" FontSize="12"
+                                      AutomationProperties.LiveSetting="Polite"
+                                      Level="{Binding ResultLevel}" Text="{Binding ResultMessage}"
+                                      Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}" />
+            <!-- IsCancel closes the modal sheet on click and on Esc. -->
+            <Button x:Name="DoneButton" Grid.Column="1" Margin="16,0,0,0" MinWidth="88"
+                    Style="{StaticResource SecondaryButton}" Content="Done" IsCancel="True" />
+        </Grid>
+
+        <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,24,24,0">
+                <!-- ── Header ─────────────────────────────────────────────────────────────────────────── -->
+                <Grid Margin="0,0,0,24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="48" Height="48" CornerRadius="12" VerticalAlignment="Top"
+                            Background="{DynamicResource AccentBrush}">
+                        <Path Width="28" Height="28" Stretch="Uniform" Fill="{DynamicResource OnAccentBrush}"
+                              Data="{StaticResource NoiseCancellationGlyph}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                        <TextBlock Style="{StaticResource Title2Text}" Text="Set Up Noise Control" />
+                        <TextBlock Style="{StaticResource CalloutText}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                   Foreground="{DynamicResource SecondaryLabelBrush}"
+                                   Text="Switching between Noise Cancellation and Transparency from Windows needs the WinPods Bluetooth driver. The driver is test-signed, so Windows only loads it in test mode." />
+                    </StackPanel>
+                </Grid>
+
+                <!-- ── Before you start ──────────────────────────────────────────────────────────────── -->
+                <StackPanel Style="{StaticResource SettingsSection}">
+                    <TextBlock Style="{StaticResource SectionHeaderText}" Text="Before you start" />
+                    <Border Style="{StaticResource GroupedList}">
+                        <StackPanel>
+                            <controls:SettingsRow Title="Secure Boot must be off"
+                                                  Description="Windows refuses test mode while Secure Boot is on. Turn it off in your PC's firmware (UEFI) settings, and keep your BitLocker recovery key at hand.">
+                                <controls:StatusIndicator Level="{Binding SecureBootLevel}" Text="{Binding SecureBootText}" />
+                            </controls:SettingsRow>
+                            <Border Style="{StaticResource GroupedListSeparator}" />
+                            <controls:SettingsRow Title="Windows shows a watermark"
+                                                  Description="“Test Mode” stays in the corner of the desktop for as long as test mode is on." />
+                            <Border Style="{StaticResource GroupedListSeparator}" />
+                            <controls:SettingsRow Title="For personal use"
+                                                  Description="Test mode lowers system security, and some games' anti-cheat won't run with it. Use it on a PC you're comfortable experimenting with." />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource SectionFooterText}">
+                        <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenGuideCommand}">Read the full driver guide on GitHub</Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- ── Steps ─────────────────────────────────────────────────────────────────────────── -->
+                <StackPanel Style="{StaticResource SettingsSection}">
+                    <TextBlock Style="{StaticResource SectionHeaderText}" Text="Steps" />
+                    <Border Style="{StaticResource GroupedList}">
+                        <StackPanel>
+                            <controls:SettingsRow Title="Driver package" Description="{Binding PackageText}">
+                                <Button Style="{StaticResource SecondaryButton}" MinWidth="140" Content="Choose Folder…"
+                                        AutomationProperties.Name="Choose the driver package folder"
+                                        IsEnabled="{Binding IsIdle}"
+                                        Click="OnChooseFolderClick" />
+                            </controls:SettingsRow>
+                            <Border Style="{StaticResource GroupedListSeparator}" />
+                            <controls:SettingsRow Title="1. Turn on test mode" Description="{Binding EnableTestModeHint}">
+                                <Grid>
+                                    <Button Style="{StaticResource StepButton}" Content="Enable Test Mode"
+                                            Tag="{Binding IsTestModeNext}"
+                                            AutomationProperties.HelpText="{Binding EnableTestModeHint}"
+                                            Command="{Binding EnableTestModeCommand}"
+                                            Visibility="{Binding ShowEnableTestModeButton, Converter={StaticResource BoolToVisibility}}" />
+                                    <controls:StatusIndicator VerticalAlignment="Center"
+                                                              Level="{Binding TestModeLevel}" Text="{Binding TestModeText}"
+                                                              Visibility="{Binding IsTestModeStepDone, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                            </controls:SettingsRow>
+                            <Border Style="{StaticResource GroupedListSeparator}" />
+                            <controls:SettingsRow Title="2. Install the driver" Description="{Binding InstallDriverHint}">
+                                <Button Style="{StaticResource StepButton}" Content="Install Driver"
+                                        Tag="{Binding IsInstallNext}"
+                                        AutomationProperties.HelpText="{Binding InstallDriverHint}"
+                                        Command="{Binding InstallDriverCommand}" />
+                            </controls:SettingsRow>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource SectionFooterText}"><Run Text="Get " /><Run Text="{Binding PackageName, Mode=OneWay}" /><Run Text=".zip from the " /><Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenReleasesCommand}">WinPods releases</Hyperlink><Run Text=" and extract it, unless WinPods came with a driver folder." /></TextBlock>
+                </StackPanel>
+
+                <!-- ── Remove (destructive, kept apart from the steps) ────────────────────────────────── -->
+                <StackPanel Style="{StaticResource SettingsSection}">
+                    <Border Style="{StaticResource GroupedList}">
+                        <controls:SettingsRow Title="Remove the driver" Description="{Binding RemoveDriverHint}">
+                            <Button Style="{StaticResource DestructiveButton}" MinWidth="140" Content="Remove Driver"
+                                    AutomationProperties.HelpText="{Binding RemoveDriverHint}"
+                                    Command="{Binding RemoveDriverCommand}" />
+                        </controls:SettingsRow>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

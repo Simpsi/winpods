@@ -7,6 +7,13 @@ using WinPods.App.ViewModels;
 
 namespace WinPods.App.Views;
 
+/// <summary>Sidebar pages that other surfaces open directly (e.g. the flyout's noise-control "Learn more").</summary>
+public enum SettingsPage
+{
+    NoiseControl,
+    About,
+}
+
 /// <summary>
 /// System Settings style window. Windows 11 chrome comes from <see cref="WindowEffects"/>: immersive dark title bar
 /// (kept in sync by <see cref="ThemeManager"/>), rounded corners and a Mica backdrop behind the sidebar; on Windows 10
@@ -15,13 +22,48 @@ namespace WinPods.App.Views;
 /// </summary>
 public partial class SettingsWindow : Window
 {
+    private static readonly TimeSpan StatusRefreshInterval = TimeSpan.FromSeconds(2);
+
+    private readonly SettingsViewModel _viewModel;
     private readonly ThemeManager _themeManager;
+    private DateTime _lastStatusRefresh = DateTime.MinValue;
 
     public SettingsWindow(SettingsViewModel viewModel, ThemeManager themeManager)
     {
         InitializeComponent();
+        _viewModel = viewModel;
         _themeManager = themeManager;
         DataContext = viewModel;
+
+        viewModel.Setup.SheetRequested += OnSetupSheetRequested;
+        Closed += (_, _) => viewModel.Setup.SheetRequested -= OnSetupSheetRequested;
+    }
+
+    /// <summary>Shows <paramref name="page"/> and gives its sidebar item keyboard focus.</summary>
+    public void SelectPage(SettingsPage page)
+    {
+        var item = page switch
+        {
+            SettingsPage.NoiseControl => NoiseControlPage,
+            _ => AboutPage,
+        };
+        Pages.SelectedItem = item;
+        // The XAML focuses General on first show, and a focused tab selects itself: point that at the page too.
+        FocusManager.SetFocusedElement(this, item);
+        if (IsLoaded)
+            item.Focus();
+    }
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+
+        // Coming back from an installer or a PowerShell window: re-read the driver facts (cheap, throttled).
+        var now = DateTime.UtcNow;
+        if (now - _lastStatusRefresh < StatusRefreshInterval)
+            return;
+        _lastStatusRefresh = now;
+        _ = _viewModel.Setup.RefreshAsync();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -44,6 +86,12 @@ public partial class SettingsWindow : Window
             e.Handled = true;
             Close();
         }
+    }
+
+    private void OnSetupSheetRequested(object? sender, EventArgs e)
+    {
+        var sheet = new NoiseControlSetupWindow(_viewModel.Setup, _themeManager) { Owner = this };
+        sheet.ShowDialog();
     }
 
     /// <summary>

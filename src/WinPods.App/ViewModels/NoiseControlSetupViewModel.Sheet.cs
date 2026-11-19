@@ -19,7 +19,9 @@ public sealed partial class NoiseControlSetupViewModel
     [NotifyPropertyChangedFor(nameof(HasPackage), nameof(PackageText))]
     private string? _packageFolder;
 
+    /// <summary>An elevated install.ps1 is running; every action waits for it.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -30,6 +32,7 @@ public sealed partial class NoiseControlSetupViewModel
 
     /// <summary>Step 1 shows its status instead of the button once test mode is on (or waits for the restart).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEnableTestModeButton))]
     private bool _isTestModeStepDone;
 
     [ObservableProperty]
@@ -56,6 +59,10 @@ public sealed partial class NoiseControlSetupViewModel
     private StatusLevel _resultLevel;
 
     public bool HasPackage => !string.IsNullOrEmpty(PackageFolder);
+
+    public bool IsIdle => !IsBusy;
+
+    public bool ShowEnableTestModeButton => !IsTestModeStepDone;
 
     public string PackageText => PackageFolder ?? "Not chosen yet";
 

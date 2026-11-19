@@ -150,6 +150,12 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
 
+    <!-- Gray button with red text: actions that remove something (e.g. "Remove Driver"). -->
+    <Style x:Key="DestructiveButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DestructiveTextBrush}" />
+    </Style>
+
     <!-- Borderless text button (e.g. "Settings…"); hover shows a soft pill so pointer users get feedback. -->
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
