@@ -14,6 +14,8 @@
     <Color x:Key="GreenColor">#FF30D158</Color>
     <Color x:Key="OrangeColor">#FFFF9F0A</Color>
     <Color x:Key="RedColor">#FFFF453A</Color>
+    <!-- Red for text (destructive buttons): systemRed itself is below 4.5:1 as text on our surfaces. -->
+    <Color x:Key="DestructiveTextColor">#FFFF6961</Color>
     <Color x:Key="LabelColor">#FFFFFFFF</Color>
     <!-- Opaque so secondary text keeps >= 4.5:1 on every grouped background (Apple's 60 % alpha does not). -->
     <Color x:Key="SecondaryLabelColor">#FF98989D</Color>
@@ -47,6 +49,7 @@
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
     <SolidColorBrush x:Key="OrangeBrush" Color="{StaticResource OrangeColor}" />
     <SolidColorBrush x:Key="RedBrush" Color="{StaticResource RedColor}" />
+    <SolidColorBrush x:Key="DestructiveTextBrush" Color="{StaticResource DestructiveTextColor}" />
     <SolidColorBrush x:Key="LabelBrush" Color="{StaticResource LabelColor}" />
     <SolidColorBrush x:Key="SecondaryLabelBrush" Color="{StaticResource SecondaryLabelColor}" />
     <SolidColorBrush x:Key="TertiaryLabelBrush" Color="{StaticResource TertiaryLabelColor}" />

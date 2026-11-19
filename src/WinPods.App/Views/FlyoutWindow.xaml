@@ -104,7 +104,7 @@
                         <TextBlock Style="{StaticResource FootnoteText}" Margin="0,12,0,0" TextWrapping="Wrap" TextTrimming="None"
                                    Visibility="{Binding IsNoiseControlUnavailable, Converter={StaticResource BoolToVisibility}}">
                             <Run Text="{Binding NoiseControlUnavailableReason, Mode=OneWay}" />
-                            <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNoiseControlHelpCommand}">Learn more</Hyperlink>
+                            <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNoiseControlSettingsCommand}">Learn more</Hyperlink>
                         </TextBlock>
                     </StackPanel>
                 </Border>

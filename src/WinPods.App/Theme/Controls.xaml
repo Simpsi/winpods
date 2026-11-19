@@ -150,6 +150,12 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
 
+    <!-- Gray button with red text: actions that remove something (e.g. "Remove Driver"). -->
+    <Style x:Key="DestructiveButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
+        <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DestructiveTextBrush}" />
+    </Style>
+
     <!-- Borderless text button (e.g. "Settings…"); hover shows a soft pill so pointer users get feedback. -->
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
@@ -391,6 +397,35 @@
                         </Trigger>
                         <Trigger Property="Description" Value="">
                             <Setter TargetName="DescriptionText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ───────────────────────── StatusIndicator (8 px dot + Callout label) ───────────────────────── -->
+
+    <Style TargetType="{x:Type controls:StatusIndicator}">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:StatusIndicator}">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Ellipse x:Name="Dot" Width="8" Height="8" VerticalAlignment="Center"
+                                 Fill="{DynamicResource TertiaryLabelBrush}" />
+                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   Text="{TemplateBinding Text}" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Level" Value="Positive">
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource GreenBrush}" />
+                        </Trigger>
+                        <Trigger Property="Level" Value="Warning">
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource OrangeBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -665,6 +700,31 @@
                             <Setter TargetName="Root" Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ───────────────────────── ProgressBar (4 px TertiaryFill track, Accent fill; determinate only) ───────────────────────── -->
+
+    <Style TargetType="ProgressBar">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Height" Value="4" />
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <!-- ProgressBar sizes PART_Indicator from PART_Track's width. -->
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

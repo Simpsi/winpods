@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using WinPods.App.Demo;
+using WinPods.App.Services;
 using WinPods.App.Theme;
 using WinPods.App.Tray;
 using WinPods.App.ViewModels;
@@ -28,6 +29,8 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private IAutostartService _autostart = null!;
     private IAudioEndpointService _audio = null!;
+    private IDiagnosticsExporter _diagnosticsExporter = null!;
+    private IDriverSetupService _driverSetup = null!;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -35,6 +38,14 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // --diagnose: save a diagnostics report without any other UI and exit. Runs before the single-instance check,
+        // so it works next to a running WinPods (the diagnostics use their own Platform instances).
+        if (e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase)))
+        {
+            await RunDiagnoseAsync();
+            return;
+        }
 
         // --demo[=nodriver|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
         var demo = DemoDeviceManager.ParseScenario(e.Args);
@@ -61,6 +72,8 @@ public partial class App : Application
             Settings = new JsonSettingsService(Path.Combine(Path.GetTempPath(), "WinPods", "demo-settings.json"));
             DeviceManager = new DemoDeviceManager(scenario);
             _autostart = new DemoAutostartService();
+            _diagnosticsExporter = new DemoDiagnosticsExporter();
+            _driverSetup = new DemoDriverSetup(scenario);
             var demoAudio = new DemoAudioEndpointService();
             _audio = demoAudio;
             _disposables.AddRange(new IDisposable[] { DeviceManager, demoAudio });
@@ -80,6 +93,8 @@ public partial class App : Application
             var media = new WindowsMediaController();
             _audio = audio;
             _autostart = new WindowsAutostartService();
+            _diagnosticsExporter = new DiagnosticsExporter();
+            _driverSetup = new WindowsDriverSetup(aap);
 
             if (isFirstRun)
                 ApplyFirstRunAutostart();
@@ -137,6 +152,7 @@ public partial class App : Application
 
         var flyoutViewModel = new FlyoutViewModel(DeviceManager, Settings, Dispatcher);
         flyoutViewModel.SettingsRequested += (_, _) => ShowSettings();
+        flyoutViewModel.NoiseControlSettingsRequested += (_, _) => ShowSettings(SettingsPage.NoiseControl);
         _flyoutViewModel = flyoutViewModel;
 
         var flyout = new FlyoutWindow(flyoutViewModel);
@@ -201,8 +217,11 @@ public partial class App : Application
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>
         Dispatcher.InvokeAsync(() => _trayIcon?.Update(state));
 
-    /// <summary>Opens the settings window, or brings the open one to the front (there is only ever one).</summary>
-    private void ShowSettings()
+    /// <summary>
+    /// Opens the settings window, or brings the open one to the front (there is only ever one). With a
+    /// <paramref name="page"/> it switches to that page; otherwise an open window keeps its page.
+    /// </summary>
+    private void ShowSettings(SettingsPage? page = null)
     {
         _flyout?.HideFlyout();
 
@@ -210,6 +229,8 @@ public partial class App : Application
         {
             if (open.WindowState == WindowState.Minimized)
                 open.WindowState = WindowState.Normal;
+            if (page is { } requested)
+                open.SelectPage(requested);
             open.Activate();
             return;
         }
@@ -217,7 +238,7 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {
@@ -226,9 +247,49 @@ public partial class App : Application
                 _settingsWindow = null;
         };
         _settingsWindow = window;
+        if (page is { } initial)
+            window.SelectPage(initial);
 
         window.Show();
         window.Activate();
+    }
+
+    /// <summary>
+    /// <c>WinPods.exe --diagnose</c>: collects the report (about 15 s, no window meanwhile), saves it like the About
+    /// page does, copies the path to the clipboard and reports it in a message box, then exits (code 1 on failure).
+    /// Logs to the debugger only: the running instance owns winpods.log.
+    /// </summary>
+    private async Task RunDiagnoseAsync()
+    {
+        string? path = null;
+        Exception? failure = null;
+        try
+        {
+            path = await new DiagnosticsExporter().ExportAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        if (path is not null)
+        {
+            var copied = DiagnosticsExporter.TryCopyToClipboard(path);
+            var message = $"Diagnostics saved to:\n{path}\n\n"
+                          + (copied ? "The path is copied to the clipboard. " : string.Empty)
+                          + "Show the file in File Explorer?";
+            var answer = MessageBox.Show(message, "WinPods Diagnostics", MessageBoxButton.YesNo, MessageBoxImage.Information,
+                MessageBoxResult.Yes);
+            if (answer == MessageBoxResult.Yes)
+                DiagnosticsExporter.RevealInExplorer(path);
+        }
+        else
+        {
+            MessageBox.Show($"WinPods couldn't save the diagnostics report.\n\n{failure?.Message}", "WinPods Diagnostics",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        Shutdown(path is null ? 1 : 0);
     }
 
     private void Quit()
