@@ -91,5 +91,8 @@ public sealed record DeviceState
     public MicrophoneUsage Microphone { get; init; } = MicrophoneUsage.Idle;
     public DateTimeOffset? LastAdvertisement { get; init; }
 
+    /// <summary>PnP container id of the connected device (from <see cref="Abstractions.ConnectedDevice.ContainerId"/>); matches its audio endpoints.</summary>
+    public string? ContainerId { get; init; }
+
     public static DeviceState Disconnected { get; } = new();
 }
