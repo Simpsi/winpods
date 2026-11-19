@@ -152,6 +152,7 @@ public partial class App : Application
 
         var flyoutViewModel = new FlyoutViewModel(DeviceManager, Settings, Dispatcher);
         flyoutViewModel.SettingsRequested += (_, _) => ShowSettings();
+        flyoutViewModel.NoiseControlSettingsRequested += (_, _) => ShowSettings(SettingsPage.NoiseControl);
         _flyoutViewModel = flyoutViewModel;
 
         var flyout = new FlyoutWindow(flyoutViewModel);
@@ -216,8 +217,11 @@ public partial class App : Application
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>
         Dispatcher.InvokeAsync(() => _trayIcon?.Update(state));
 
-    /// <summary>Opens the settings window, or brings the open one to the front (there is only ever one).</summary>
-    private void ShowSettings()
+    /// <summary>
+    /// Opens the settings window, or brings the open one to the front (there is only ever one). With a
+    /// <paramref name="page"/> it switches to that page; otherwise an open window keeps its page.
+    /// </summary>
+    private void ShowSettings(SettingsPage? page = null)
     {
         _flyout?.HideFlyout();
 
@@ -225,6 +229,8 @@ public partial class App : Application
         {
             if (open.WindowState == WindowState.Minimized)
                 open.WindowState = WindowState.Normal;
+            if (page is { } requested)
+                open.SelectPage(requested);
             open.Activate();
             return;
         }
@@ -241,6 +247,8 @@ public partial class App : Application
                 _settingsWindow = null;
         };
         _settingsWindow = window;
+        if (page is { } initial)
+            window.SelectPage(initial);
 
         window.Show();
         window.Activate();

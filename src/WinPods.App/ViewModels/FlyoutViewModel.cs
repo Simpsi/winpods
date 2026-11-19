@@ -15,7 +15,6 @@ namespace WinPods.App.ViewModels;
 public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 {
     private const string BluetoothSettingsUri = "ms-settings:bluetooth";
-    private const string NoiseControlHelpUri = "https://github.com/Simpsi/winpods#readme";
     private static readonly TimeSpan SearchGracePeriod = TimeSpan.FromSeconds(6);
 
     private readonly IDeviceManager _deviceManager;
@@ -135,6 +134,9 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the user asks for the settings window.</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Raised by noise control's "Learn more": open the settings window on the Noise Control page.</summary>
+    public event EventHandler? NoiseControlSettingsRequested;
+
     public bool IsDisconnected => !IsConnected;
 
     public bool IsNoiseControlUnavailable => !IsNoiseControlAvailable;
@@ -177,7 +179,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private void OpenBluetoothSettings() => ShellLauncher.Open(BluetoothSettingsUri);
 
     [RelayCommand]
-    private void OpenNoiseControlHelp() => ShellLauncher.Open(NoiseControlHelpUri);
+    private void OpenNoiseControlSettings() => NoiseControlSettingsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);

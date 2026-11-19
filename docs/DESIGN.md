@@ -15,6 +15,7 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 | `Green` (toggle on, charging) | `#34C759` | `#30D158` |
 | `Orange` (mic indicator) | `#FF9500` | `#FF9F0A` |
 | `Red` (low battery) | `#FF3B30` | `#FF453A` |
+| `DestructiveText` (red button text, e.g. "Remove Driver") | `#D70015` | `#FF6961` |
 | `Label` | `#000000` | `#FFFFFF` |
 | `SecondaryLabel` (footnotes, captions, hints) | `#6E6E73` | `#98989D` |
 | `TertiaryLabel` (decoration only, never text) | `#4D3C3C43` (30 %) | `#4DEBEBF5` |
@@ -83,6 +84,17 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `AccentFill`
   with white text, the selected row carries a checkmark.
 - **Slider** — 4 px `TertiaryFill` track, `Accent` fill, 22 px white knob with the toggle-knob shadow.
+- **ProgressBar** — same 4 px `TertiaryFill` track with an `Accent` fill, determinate only, not focusable. Used
+  under a grouped-list row while it works (diagnostics export: time-based, held at 90 % until done).
+- **StatusIndicator** — 8 px dot + Callout label in `SecondaryLabel` ("● Installed"): `TertiaryLabel` dot for
+  neutral/off, `Green` for done/on, `Orange` for needs attention. The label always carries the meaning; UIA sees
+  one Text element named after the label, so it can be a live region.
+- **DestructiveButton** — `SecondaryButton` shape with `DestructiveText` (systemRed is below 4.5:1 as text). Keep
+  destructive rows in their own group, apart from the steps that add things.
+- **Setup sheet** — modal dialog over the settings window (600 wide, height to content, scrolls on small
+  screens): 48 px `Accent` icon tile + Title2 + Callout intro, then grouped lists. Only the next step's button
+  is filled (`AccentFill`); the rest are gray. A disabled step says why in its description. The outcome of the
+  last action sits next to **Done** (`IsCancel`, Esc) as a live `StatusIndicator`; initial focus is on Done.
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
 - **Tray menu** — WinForms `ContextMenuStrip` painted from the live tokens (`Tray/TrayMenuRenderer.cs`):
   `FlyoutBackground`, `Label` text, `HoverOverlay` rounded highlight inset 4 px, `Separator` hairline, Segoe UI 9 pt,
@@ -99,6 +111,14 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
    Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. Windows 11:
    Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
    `SidebarBackground` / `GroupedBackground`. One window at a time; Esc closes it.
+   - **Noise Control page** — "Status" group: WinPods driver / Test mode / AirPods noise-control service, each a
+     `StatusIndicator`. Below it a Footnote summary with the next step and **Set Up Noise Control…** (the page's
+     primary button until all three are good, then gray), which opens the setup sheet. The flyout's noise-control
+     "Learn more" opens this page. Anything that runs as administrator (`install.ps1` via UAC) starts only from a
+     sheet button whose label says what happens.
+   - **About page** — "Diagnostics" row: **Export Diagnostics…** toggles to **Cancel** while collecting (same
+     button, so focus stays), with a progress bar and "about N seconds left"; when done, File Explorer shows the
+     file and the path is on the clipboard.
 3. **Disconnected state** — hero greyed, "AirPods Max not connected", button "Open Bluetooth settings"
    (`ms-settings:bluetooth`).
 
