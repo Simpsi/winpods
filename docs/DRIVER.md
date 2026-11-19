@@ -1,0 +1,383 @@
+# WinPods AAP driver (KMDF L2CAP profile driver)
+
+Status: **spike** (issue #14). The driver in `driver/WinPodsAap/` builds in CI, but nobody has run it on
+hardware yet. The user-mode bridge (`DriverAapTransport`) is issue #15.
+
+## TL;DR: go / no-go
+
+**Go, as an opt-in, test-signed "experimental" feature. No-go as a default end-user feature until we have
+a signing path.**
+
+- **Technically feasible.** AirPods publish an SDP record named "AAP Server" with UUID
+  `74ec2172-0bad-4d01-8f77-997b2be0722a` on L2CAP PSM `0x1001` [6]. Windows' Bluetooth enumerator creates a
+  devnode for that record, and a client profile driver can bind to it [2]. That driver can open PSM
+  `0x1001` with `BRB_L2CA_OPEN_CHANNEL` [1][3]. Three independent open-source Windows projects use this
+  approach, and two of them report it working on real AirPods [8][9][10]. MagicPods ships a closed-source
+  driver for the same purpose [11].
+- **Blocker for normal users: signing.** A test-signed driver needs test mode, and test mode needs Secure
+  Boot turned off [13]. Signing for retail machines needs either an EV certificate plus attestation signing
+  (which Microsoft now describes as "for testing purposes only" [14][15]) or WHCP/HLK certification.
+  Microsoft is tightening kernel trust: cross-signed drivers lost default trust from the April 2026 update
+  onwards [16], and that change broke MagicPods' community-signed driver [11].
+
+## 1. Research findings
+
+### 1.1 Why a kernel driver
+
+Windows exposes RFCOMM to user mode through Winsock and WinRT, but it has no user-mode API for raw L2CAP.
+Microsoft's sample says it plainly: L2CAP profiles are kernel-mode profile drivers that use the BRB DDIs,
+and "RFCOMM based profiles must be developed and accessed using user-mode socket APIs" [1]. AAP runs
+directly on L2CAP PSM `0x1001` (4097) [6][7], so it needs a kernel-mode profile driver.
+
+### 1.2 Is the AAP service in SDP? Yes
+
+An `sdptool browse` dump of AirPods on Linux [6] shows:
+
+```
+Service Name: AAP Server
+Service Class ID List:   UUID 128: 74ec2172-0bad-4d01-8f77-997b2be0722a
+Protocol Descriptor List: "L2CAP" (0x0100)  PSM: 4097
+Profile Descriptor List:  4b6f7c74-07f4-49de-b0b9-ab4304728f29  Version: 0x0100
+```
+
+LibrePods and several Linux/Android tools use the same UUID to find the service [7]. One Windows proof of
+concept reports that its SDP parser did not find the PSM on its AirPods Pro [9]. **The driver therefore
+hardcodes PSM `0x1001`** and does not parse SDP.
+
+**Not yet verified:** that the record exists on the AirPods Max specifically. MagicAAP lists noise control
+for the AirPods Max [11], which suggests it does. This is validation gate 1 in §8.
+
+### 1.3 How a profile driver gets loaded for a remote service
+
+For every service class UUID in a paired device's SDP records, the Bluetooth stack generates PnP IDs [2]:
+
+- hardware IDs `BTHENUM\{ServiceGUID}_VID&nnnnnnnn_PID&nnnn` (VID/PID come from the remote's PnP Information
+  record; for Apple this is `_VID&0001004c_PID&<model>`, e.g. `PID&200a` for AirPods Max) and
+  `BTHENUM\{ServiceGUID}_LOCALMFG&nnnn`
+- the compatible ID `BTHENUM\{ServiceGUID}`, which is the most generic match.
+
+All three Windows projects observed that Windows creates this devnode for paired AirPods without any
+driver installed, typically shown as an unknown Bluetooth device [8][9][10]. Our INF matches the
+**compatible ID** `BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}`, so one INF covers every AirPods and
+Beats model that publishes the record. The driver becomes the function driver above the BthEnum PDO, which
+gives us:
+
+- the remote address, via `IOCTL_INTERNAL_BTHENUM_GET_DEVINFO`;
+- the profile driver DDI, via `GUID_BTHDDI_PROFILE_DRIVER_INTERFACE`;
+- one devnode per paired AirPods, which appears and disappears with pairing.
+
+Other load mechanisms we looked at:
+
+| Option | When to use | Notes |
+|---|---|---|
+| **A. Client profile driver on the remote's SDP devnode (chosen)** | Default | No filter driver and no extra user step. This is the same setup as the `bthecho` client [1]. |
+| B. `BluetoothSetServiceState(..., &AAP_UUID, BLUETOOTH_SERVICE_ENABLE)` | If a model does not get the devnode automatically | Asks BthEnum to enumerate the service [5]. The docs warn that unsupported GUIDs return `ERROR_SERVICE_DOES_NOT_EXIST`, so this needs testing. |
+| C. Local service (`BluetoothSetLocalServiceInfo` creates a `BTHENUM\{guid}` devnode for the local radio) | If the remote record is missing entirely | The same driver could open the channel to the address passed in `CONNECT`, and the IOCTL contract already carries it. Needs an installer step with `SE_LOAD_DRIVER_NAME` [2]. |
+| D. Lower filter on the radio (BthPS3PSM style [12]) | Never for AAP | Only needed to intercept *incoming* connections on reserved PSMs (the PS3 controller case). Much more invasive. |
+
+### 1.4 How others do it
+
+| Project | Approach | State |
+|---|---|---|
+| **MagicPods** (closed source) [11] | Separate "MagicAAP" driver for noise control, conversation awareness and accurate battery | The official build is unsigned and "requires Windows to be in Test Mode". A community-signed build "works on Windows versions prior to the April 2026 update". |
+| **ntpods** (GPL-3.0) [8] | KMDF profile driver bound to `BTHENUM\{74ec2172-…}`, `BRB_L2CA_OPEN_CHANNEL` to `0x1001` | Reported working day to day: battery, ANC, ear detection. Findings: ERTM never reaches the wire, so use Basic mode. The inbound MTU in `ConfigIn` matters (1691, like Android). Opening an extra idle ATT channel stalled AAP. We use their findings only, no code (license). |
+| **mousepods** `aap-poc` (MS-PL + Apache-2.0) [9] | Modified Microsoft `bthecho` client: INF bound to the same compatible ID, PSM fixed to `0x1001`, Basic mode | Tested on AirPods Pro in a Windows 11 VM with a USB dongle (motion stream at about 83 packets/s). Builds with VS 2022 and WDK NuGet 10.0.26100. |
+| **librepods-windows** [10] | KMDF skeleton that matches `{74ec2172-…}` (and a second Apple UUID, `4715650b-…`), real BRBs | Not validated on hardware. |
+| **BthPS3** (BSD-3) [12] | Profile driver plus lower filter on the radio; production-signed installer | A different problem: incoming L2CAP on reserved PSMs. It shows that a signed, community-maintained Bluetooth profile driver can be shipped. |
+
+## 2. Driver design
+
+```
+ WinPods.App ── DriverAapTransport ──(DeviceIoControl, GUID_DEVINTERFACE_WINPODS_AAP)──┐
+                                                                                      v
+                                       ┌───────────────────────────────────────────────────┐
+                                       │ WinPodsAap.sys (KMDF FDO, exclusive handle)       │
+                                       │  default queue (parallel, PASSIVE) -> BRBs        │
+                                       └──────────────────────┬────────────────────────────┘
+                                         IOCTL_INTERNAL_BTH_SUBMIT_BRB (default I/O target)
+                                       ┌──────────────────────v────────────────────────────┐
+                                       │ BthEnum PDO  BTHENUM\{74ec2172-…}_VID&0001004c_…  │
+                                       ├───────────────────────────────────────────────────┤
+                                       │ bthport.sys -> bthusb / radio ─── ACL ─── AirPods │
+                                       └───────────────────────────────────────────────────┘
+```
+
+### 2.1 Files
+
+| File | Content |
+|---|---|
+| `driver/WinPodsAap/Public.h` | **Shared contract:** interface GUID, IOCTL codes, structs (kernel and user mode) |
+| `driver/WinPodsAap/Driver.h` | Device context, prototypes |
+| `driver/WinPodsAap/Driver.c` | `DriverEntry`, `EvtDeviceAdd`, PnP/power/file callbacks |
+| `driver/WinPodsAap/Queue.c` | Queues, IOCTL dispatch with buffer validation, `EvtIoStop` |
+| `driver/WinPodsAap/L2cap.c` | Channel state machine, open/close/transfer BRBs, indication callback |
+| `driver/WinPodsAap/WinPodsAap.inf` | Binds to `BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}`, device SDDL, KMDF 1.15 |
+| `driver/WinPodsAap/WinPodsAap.vcxproj` | KMDF project, x64 + ARM64, Debug/Release, test-signed |
+| `driver/WinPodsAap/install.ps1` | Test-mode install and uninstall |
+
+### 2.2 Device interface and IOCTLs
+
+Device interface GUID: **`{a049fdf2-309e-496e-a914-5206f78f740c}`** (`GUID_DEVINTERFACE_WINPODS_AAP`).
+Each paired AirPods with the AAP record gets its own devnode and interface instance. The device is
+**exclusive**: only one handle can be open at a time. All IOCTLs use `METHOD_BUFFERED`.
+
+| IOCTL | Code | Access | Input | Output | Behaviour |
+|---|---|---|---|---|---|
+| `CONNECT` | `0x8A50E000` | R/W | `WINPODS_AAP_CONNECT_IN` (16 bytes, exact) | none | Opens the channel to PSM `0x1001` and pends until it is open. Cancel it with `CancelIoEx`. Succeeds immediately if this handle already holds an open channel. |
+| `SEND` | `0x8A50A004` | W | raw AAP packet, 1–2048 bytes and ≤ negotiated out MTU | none | Completes when the stack has accepted the packet. |
+| `RECEIVE` | `0x8A506008` | R | none | buffer **≥ 2048** bytes | Pends until one L2CAP packet arrives; `Information` = packet length. Fails when the channel closes. |
+| `DISCONNECT` | `0x8A50E00C` | R/W | none | none | Closes the channel and completes once it is closed. Succeeds if the channel is already closed. |
+| `GET_STATUS` | `0x8A506010` | R | none | `WINPODS_AAP_STATUS` (40 bytes) | Snapshot of state, remote address, MTUs and counters. |
+
+```c
+typedef struct _WINPODS_AAP_CONNECT_IN {   // 16 bytes
+    ULONG     Size;              // = 16
+    ULONG     Flags;             // WINPODS_AAP_CONNECT_FLAG_REQUIRE_ACL (0x1); other bits rejected
+    ULONGLONG BluetoothAddress;  // expected remote BTH_ADDR, 0 = this devnode's device
+} WINPODS_AAP_CONNECT_IN;
+
+typedef struct _WINPODS_AAP_STATUS {       // 40 bytes
+    ULONG     Size;              // = 40
+    ULONG     InterfaceVersion;  // 1
+    ULONG     State;             // 0 Disconnected, 1 Connecting, 2 Connected, 3 Disconnecting
+    LONG      LastStatus;        // NTSTATUS of the last channel event
+    ULONGLONG RemoteAddress;     // BTH_ADDR of this devnode's AirPods (0 = unknown)
+    USHORT    Psm;               // 0x1001
+    USHORT    InMtu, OutMtu;     // negotiated, 0 when not connected
+    USHORT    Reserved;
+    ULONG     PacketsSent, PacketsReceived;
+} WINPODS_AAP_STATUS;
+```
+
+`WINPODS_AAP_CONNECT_FLAG_REQUIRE_ACL` makes the driver check `BDIF_CONNECTED` first. If Windows has no
+ACL link to the AirPods, `CONNECT` fails with `STATUS_DEVICE_NOT_CONNECTED` instead of paging them. Paging
+could pull the AirPods away from a phone. The bridge should always set this flag.
+
+Errors (NTSTATUS, and the Win32 error that `DeviceIoControl` reports):
+
+| Situation | NTSTATUS | Win32 |
+|---|---|---|
+| Bad sizes, flags or address | `STATUS_INFO_LENGTH_MISMATCH` / `STATUS_INVALID_PARAMETER` / `STATUS_INVALID_BUFFER_SIZE` / `STATUS_BUFFER_TOO_SMALL` | 24 / 87 / 1784 / 122 |
+| Channel not open (SEND/RECEIVE), or no ACL link with `REQUIRE_ACL` | `STATUS_DEVICE_NOT_CONNECTED` | 1167 |
+| Channel busy (connecting/disconnecting, or owned by another handle) | `STATUS_INVALID_DEVICE_STATE` | 1 or 22, depending on mapping; treat as "retry later" |
+| Remote address unknown or BthEnum query failed | `STATUS_DEVICE_NOT_READY` | 21 |
+| Cancelled (CancelIoEx, power-down, removal) | `STATUS_CANCELLED` | 995 |
+| Channel closed under a pending RECEIVE | stack status, e.g. `STATUS_CONNECTION_DISCONNECTED` | various |
+
+Read `GET_STATUS.LastStatus` for the reason behind a disconnect: `STATUS_REMOTE_DISCONNECT` (`0xC000013C`)
+means the AirPods closed the channel, `STATUS_LOCAL_DISCONNECT` (`0xC000013B`) means we did.
+
+### 2.3 Channel lifecycle
+
+```
+Disconnected ──CONNECT──> Connecting ──open ok──> Connected
+     ^                        │                        │  DISCONNECT, handle cleanup, remote
+     │        open failed /   │                        │  disconnect, power-down, removal
+     │        cancelled       v                        v
+     └──────────────── Disconnected <──close done── Disconnecting
+```
+
+- **Open:** `BRB_L2CA_OPEN_CHANNEL` with the remote address from BthEnum and PSM `0x1001`, in **Basic mode**
+  (no ERTM; see §1.4). `ConfigIn.Mtu` proposes an inbound MTU of 1691 and `ConfigOut.Mtu` accepts 48–672.
+  The BRB also sets `CALLBACK_DISCONNECT`, `ReferenceObject` = our WDM device object, and
+  `IncomingQueueDepth` = 32. The `CONNECT` request itself carries the BRB, so `CancelIoEx` cancels the
+  open inside bthport.
+- **Transfers:** each `SEND`/`RECEIVE` request carries a `BRB_L2CA_ACL_TRANSFER` in its request context
+  (no allocations on the I/O path) and is forwarded to bthport. A `RECEIVE` stays pending in bthport until
+  data arrives. While no `RECEIVE` is pending, bthport buffers up to 32 packets.
+- **Close:** `BRB_L2CA_CLOSE_CHANNEL` from a preallocated request. Five things trigger it: `DISCONNECT`;
+  cleanup of the owning handle (the app exits or crashes); `IndicationRemoteDisconnect` (the AirPods went
+  to sleep, switched host, or lost the link); `EvtDeviceSelfManagedIoSuspend` (sleep or disable); and
+  `EvtDeviceSelfManagedIoCleanup` (removal, where the driver waits until the channel is closed).
+  A close requested while the channel is still `Connecting` sets `CloseOnConnect`, so the open completion
+  closes it straight away.
+
+### 2.4 Safety measures
+
+- **Buffer validation:** exact input size for `CONNECT` (`Size` and `Flags` are re-checked on a private
+  copy), 1–2048 bytes and ≤ out MTU for `SEND`, ≥ 2048 bytes for `RECEIVE` (packets are never truncated),
+  and ≥ 40 bytes for `GET_STATUS`. Unknown IOCTLs get `STATUS_INVALID_DEVICE_REQUEST`.
+- **No stale `Information`:** every completion sets `Information` explicitly (`0`, the packet length, or
+  `sizeof(STATUS)`). With `METHOD_BUFFERED`, a value inherited from the lower driver would make the I/O
+  manager copy too many bytes back to user mode. A received length larger than the buffer passed down is
+  rejected.
+- **IRQL:** queue callbacks run at `PASSIVE_LEVEL` (`CONNECT` may query BthEnum synchronously, with a 5 s
+  timeout). Completion routines and the indication callback are DISPATCH-safe: spinlock only, no waits,
+  no paged code. Waiting for the close happens only in PnP/power callbacks at PASSIVE.
+- **Surprise removal and power:** `EvtIoStop` cancels sent requests, so removal and sleep never wait for
+  the AirPods. The pattern comes from `bthecho`, whose comment says that without it "Queue stop would wait
+  indefinitely … during surprise remove" [1]. `DISCONNECT` waiters sit in a non-power-managed manual queue.
+  If a send fails because the target is already stopped, the close completes inline.
+- **Access control:** the INF sets the device SDDL `D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)`: SYSTEM and
+  admins get full access, interactive users get read/write (the tray app runs unelevated), nobody else
+  gets anything. The device also uses `FILE_DEVICE_SECURE_OPEN`, an exclusive handle, and IOCTL access
+  bits (`SEND` needs write access, `RECEIVE`/`GET_STATUS` need read access). The driver can only reach
+  PSM `0x1001` on the one device it is bound to.
+- **Compatibility:** KMDF 1.15 on x64 (Windows 10 1507+) and 1.23 on ARM64. No pool allocations, which
+  keeps the driver compatible with Memory Integrity (HVCI); still to be verified with HVCI on.
+
+## 3. User-mode bridge: `DriverAapTransport` (issue #15)
+
+This section is the plan only. `src/WinPods.Platform.Windows` is unchanged in this PR.
+
+1. **Discovery.** Watch the interface class with the WinRT `DeviceWatcher` (already used by
+   `WindowsConnectionMonitor`), using the AQS filter
+   `System.Devices.InterfaceClassGuid:="{a049fdf2-309e-496e-a914-5206f78f740c}" AND System.Devices.InterfaceEnabled:=System.StructuredQueryType.Boolean#True`.
+   As a fallback, call `CM_Get_Device_Interface_List` plus `CM_Register_Notification` (cfgmgr32).
+   Interface arrival and removal drive `IsAvailable`.
+2. **Unavailable reasons**, checked in this order:
+   - service key `HKLM\SYSTEM\CurrentControlSet\Services\WinPodsAap` missing → "WinPods Bluetooth driver
+     is not installed";
+   - `SystemStartOptions` lacks `TESTSIGNING` → "Driver installed but Windows test mode is off";
+   - no interface instance → "Connect your AirPods (the AAP service was not found)".
+3. **ConnectAsync(address).** For each interface path: `CreateFile(GENERIC_READ|GENERIC_WRITE, share 0,
+   FILE_FLAG_OVERLAPPED)`, then `GET_STATUS`, and keep the handle whose `RemoteAddress == address`. Close
+   the others; the device is exclusive. Bind the handle with `ThreadPoolBoundHandle`. Send `CONNECT`
+   `{16, REQUIRE_ACL, address}` and map a `CancellationToken` to `CancelIoEx`. On success, start the read
+   loop, raise `ConnectionChanged(true)` and return `true`.
+   The AAP handshake and notification requests from PROTOCOL.md §2 are sent by Core through `SendAsync`.
+   The transport stays a raw pipe.
+4. **Read loop.** Keep **two** `RECEIVE` requests pending, each with a 2048-byte buffer. For each
+   completion, raise `PacketReceived(copy of Information bytes)` and re-issue the request. On
+   `ERROR_OPERATION_ABORTED` after our own cancel, stop quietly. On any other error, read `GET_STATUS`,
+   close the handle and raise `ConnectionChanged(false)`. Core reconnects when `IConnectionMonitor`
+   reports the AirPods again.
+5. **SendAsync.** Validate 1–2048 bytes, issue `SEND`, and await completion.
+   **DisconnectAsync.** Cancel the reads, issue `DISCONNECT`, close the handle and raise
+   `ConnectionChanged(false)`. **DisposeAsync** calls `DisconnectAsync` and stops the watcher.
+6. Events fire on thread-pool threads, which matches the contract in `Abstractions.cs`.
+
+C# mirrors of the structs: use `[StructLayout(LayoutKind.Sequential)]` with the same field order
+(`uint, uint, ulong` and `uint, uint, uint, int, ulong, ushort×4, uint, uint`). The driver's `C_ASSERT`s
+pin the sizes (16/40) and IOCTL codes.
+
+## 4. Build
+
+- **CI:** `.github/workflows/driver.yml`, on `windows-2022`. Build matrix: Release/Debug × x64/ARM64. The
+  runner image ships Visual Studio 2022 17.14 with the Spectre-mitigated libraries, **Windows Driver Kit
+  10.1.26100.4202, the WDK VS extension 10.0.26100.16** and SDK 10.0.26100.0 [17], so no WDK download is
+  needed. The workflow builds `driver\WinPodsAap\WinPodsAap.vcxproj` with `msbuild` and uploads the
+  test-signed package (`.sys`, `.inf`, `.cat`, `.cer`, `.pdb`, `install.ps1`) as an artifact. It runs only
+  when `driver/**` or the workflow changes. The .NET workflow (`ci.yml`) is untouched, and the driver
+  project is not part of `WinPods.slnx`.
+- **WDK tooling quirks on this image:**
+  - The MSBuild InfVerif task cannot load `x86\InfVerif.dll`. It logs an error without failing the
+    build, so the workflow runs the standalone `infverif.exe /w` (Windows Driver rules) on the stamped
+    INF as a separate step.
+  - ApiValidator fails for ARM64 binaries on an x64 host (`aitstatic` exit 193). It is disabled for
+    ARM64 in the vcxproj; x64 keeps the WDK default.
+- **If the WDK disappears from the image:** restore the NuGet packages `Microsoft.Windows.SDK.CPP`,
+  `Microsoft.Windows.SDK.CPP.x64` and `Microsoft.Windows.WDK.x64` (10.0.26100.x; 10.0.28000 needs VS 2026)
+  with `nuget restore`, as Microsoft's own samples CI and [9] do, and point msbuild at them.
+- **Local build:** VS 2022 with "Desktop development with C++", the Spectre-mitigated libraries, the
+  Windows SDK 10.0.26100 and the WDK 10.0.26100 (installer or NuGet). Then run
+  `msbuild driver\WinPodsAap\WinPodsAap.vcxproj /p:Configuration=Release /p:Platform=x64`. The output goes
+  to `driver\WinPodsAap\build\x64\Release\WinPodsAap\`, and the test certificate to `...\Release\WinPodsAap.cer`.
+
+## 5. Install (test signing, development machines only)
+
+> Test mode lowers system security. Use a spare machine or VM with Bluetooth passthrough. Before you
+> disable Secure Boot, back up the BitLocker recovery key. Some anti-cheat software refuses to run in
+> test mode.
+
+1. Disable **Secure Boot** in the firmware settings. Otherwise `bcdedit` answers "The value is protected
+   by Secure Boot policy" [13].
+2. In an elevated prompt, run `bcdedit /set testsigning on`, then reboot. A "Test Mode" watermark appears.
+3. Pair the AirPods in Settings and connect them once. Device Manager then shows a devnode
+   `BTHENUM\{74EC2172-0BAD-4D01-8F77-997B2BE0722A}_VID&0001004C_PID&…` without a driver.
+4. From the CI artifact (or your build output), run in an elevated PowerShell `.\install.ps1`. The script
+   trusts `WinPodsAap.cer` in `LocalMachine\Root` and `TrustedPublisher`, then runs
+   `pnputil /add-driver WinPodsAap.inf /install`. You can also do these steps by hand.
+   `.\install.ps1 -EnableTestSigning` performs step 2 for you.
+5. Check that Device Manager shows "WinPods AAP (AirPods accessory protocol)" under *Bluetooth* without an
+   error. The debug output (DebugView, IHVDRIVER filter) shows `WinPodsAap: started for <address>`.
+
+**Uninstall:** run `.\install.ps1 -Uninstall`. It finds `oemNN.inf` through `Get-WindowsDriver`, runs
+`pnputil /delete-driver oemNN.inf /uninstall /force` and removes the certificate. Afterwards run
+`bcdedit /set testsigning off`, reboot, and re-enable Secure Boot.
+
+The CI test certificate is generated per build and its private key dies with the runner. Trusting it as a
+root on a dev machine is acceptable for testing. **It is not a distribution mechanism.**
+
+## 6. Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| **Signing / distribution** | Test mode requires Secure Boot off [13]. That is unacceptable for normal users and breaks some anti-cheat software and Windows security features. Attestation signing needs an EV certificate and a Partner Center account, and is now labelled "for testing purposes only" (it still loads on Windows 10/11 desktop) [14][15]. Retail/Windows Update distribution needs WHCP/HLK. From April 2026, Windows 11 24H2+ only trusts WHCP-signed and allow-listed kernel drivers by default; how this treats attestation signatures is unclear [16]. | Ship the driver as an **optional, clearly labelled experimental** add-on. Keep everything in M1 working without it (it already does). Decide on an EV certificate plus attestation signing before any public release, and re-check the kernel trust policy at that point. |
+| **Windows updates** | Microsoft could stop enumerating the vendor UUID (for example by adding it to `bth.inf`'s unsupported list [2]), change bthport behaviour (ERTM handling, MTU negotiation), or tighten driver policy (see the MagicPods breakage [11]). | Use only documented DDIs (BRB, KMDF). Make the bridge degrade to "driver unavailable" instead of failing. Keep load mechanisms B and C (§1.3) as fallbacks. Run a CI build against each new WDK. |
+| **HFP/A2DP coexistence** | AAP is one more L2CAP channel on the existing ACL link, next to A2DP/AVRCP/HFP, just as on iOS, macOS and Linux [7]. Three risks remain. Opening the channel *pages* the AirPods when no link exists, which could steal them from a phone. Apple uses AAP for automatic switching, so holding the channel may change the AirPods' switching decisions. A second idle channel has been seen to stall AAP [8]. | `REQUIRE_ACL` (connect only while Windows is already connected). Exactly one channel, and no other L2CAP/ATT channels. The handle closes when the app exits. Test switching between the PC and an iPhone. |
+| **Model / firmware variance** | The AirPods Max (H1) SDP record is unverified. The PSM is missing from SDP on some models [9]. MTU requirements differ between models [8][9]. | PSM hardcoded to `0x1001`. Inbound MTU 1691. Validation gate 1 below. |
+| **Kernel bugs** | Any crash is a bugcheck. | Small surface: about 900 lines, no pool allocations, every length validated. Before shipping: Driver Verifier plus KMDF Verifier, CodeQL/SDV, and stress testing (sleep/resume, Bluetooth off/on, unpair while connected, app crash). |
+| **Exclusive handle** | A second tool (diagnostics) cannot open the device while WinPods runs. | Intended for now. Revisit if needed (multi-handle would need per-file ownership, which the state machine already tracks). |
+| **Non-Microsoft Bluetooth stacks** | Legacy vendor stacks (Widcomm/Toshiba) don't implement the BRB DDIs. | Unsupported. Current Intel, Realtek, MediaTek and Qualcomm radios use the in-box Microsoft stack. |
+
+Known gaps in the skeleton (all deliberate for a spike):
+
+- `CONNECT` cannot be cancelled by the driver itself, only through the caller's `CancelIoEx` or `EvtIoStop`.
+- A pending `CONNECT` that succeeds during power-down is closed best-effort.
+- No WPP tracing (only `DbgPrintEx`).
+- Not yet built with `/analyze`.
+
+## 7. Recommendation
+
+**Go**, with the scope limited as follows:
+
+1. Do #15 (`DriverAapTransport`) against this IOCTL contract.
+2. Run the hardware validation gates below on a test-mode machine with AirPods Max. If gate 1 or 2 fails,
+   try fallback B or C (§1.3) before giving up.
+3. In parallel, the project owner decides whether to buy an EV code-signing certificate for attestation
+   signing (yearly cost plus Partner Center registration). Without it, noise control remains a
+   developer/enthusiast feature that needs test mode. That is what MagicPods' official MagicAAP build does
+   today [11].
+
+## 8. Hardware validation gates (for #15)
+
+1. The paired **AirPods Max** show a devnode `BTHENUM\{74ec2172-…}` (check with
+   `Get-PnpDevice | ? InstanceId -like 'BTHENUM\{74EC2172*'`).
+2. The driver starts, `GET_STATUS.RemoteAddress` is correct, and `CONNECT` succeeds while the AirPods are
+   connected. It fails with 1167 when they are not.
+3. The handshake gets a response. Battery (`0x0004`), ear detection (`0x0006`) and listening mode
+   (`0x0009/0x0D`) arrive, and setting ANC / Transparency works.
+4. The driver survives sleep/resume, Bluetooth off/on, AirPods into the case/sleep, unpair while
+   connected, and the app being killed. Driver Verifier stays clean throughout.
+5. Music playback (A2DP) and a call (HFP) are not disturbed. Automatic switching to and from an iPhone
+   still works.
+
+## Sources
+
+1. Microsoft, *Bluetooth Echo L2CAP Profile Driver* (`bthecho`) sample, Windows-driver-samples:
+   <https://github.com/microsoft/Windows-driver-samples/tree/main/bluetooth/bthecho>
+2. Microsoft Learn, *Installing a Bluetooth Device* (PnP IDs, client- and server-side installation):
+   <https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/installing-a-bluetooth-device>
+3. Microsoft Learn, `_BRB_L2CA_OPEN_CHANNEL`:
+   <https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_l2ca_open_channel>;
+   `PFNBTHPORT_INDICATION_CALLBACK`:
+   <https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/nc-bthddi-pfnbthport_indication_callback>
+4. Microsoft Learn, `_BRB_L2CA_REGISTER_SERVER` (server-side, for contrast):
+   <https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/bthddi/ns-bthddi-_brb_l2ca_register_server>
+5. Microsoft Learn, `BluetoothSetServiceState`:
+   <https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/nf-bluetoothapis-bluetoothsetservicestate>
+6. AirPods SDP record dump (`sdptool browse`, Linux), Hoamail/Earphone:
+   <https://github.com/Hoamail/Earphone/blob/HEAD/data/sdp-linux.txt>
+7. LibrePods (AAP definitions; Android service uses the AAP UUID):
+   <https://github.com/librepods-org/librepods>
+8. arctumn/ntpods, `windows/drivers/aap` (NTPodsAAP KMDF driver, GPL-3.0; findings cited, no code used):
+   <https://github.com/arctumn/ntpods/tree/HEAD/windows/drivers/aap>
+9. starman-tech/mousepods, `windows/aap-poc` (bthecho-based AAP proof of concept):
+   <https://github.com/starman-tech/mousepods/tree/HEAD/windows/aap-poc>
+10. ivLis-Studio/librepods-windows, `native/driver/kmdf`:
+    <https://github.com/ivLis-Studio/librepods-windows/tree/HEAD/native/driver/kmdf>
+11. MagicPods for Windows: <https://github.com/steam3d/MagicPods-Windows>; MagicAAP driver page:
+    <https://magicpods.app/magicaap/>
+12. nefarius/BthPS3 (Bluetooth profile + filter drivers): <https://github.com/nefarius/BthPS3>
+13. Microsoft Learn, *Loading Test Signed Code* (TESTSIGNING, Secure Boot note):
+    <https://learn.microsoft.com/en-us/windows-hardware/drivers/install/the-testsigning-boot-configuration-option>
+14. Microsoft Learn, *Driver Signing Options* (2026-03):
+    <https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings>
+15. Microsoft Learn, *Attestation Sign Windows Drivers*:
+    <https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/code-signing-attestation>
+16. Microsoft Windows IT Pro Blog, *Advancing Windows driver security: removing trust for the cross-signed
+    driver program* (2026-03):
+    <https://techcommunity.microsoft.com/blog/windows-itpro-blog/advancing-windows-driver-security-removing-trust-for-the-cross-signed-driver-pro/4504818>
+17. GitHub Actions runner image, Windows Server 2022 (installed software):
+    <https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md>
