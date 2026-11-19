@@ -166,6 +166,7 @@ internal sealed class FakeAudioEndpointService : IAudioEndpointService
 
 internal sealed class FakeMediaController : IMediaController
 {
+    private int _isPlayingCalls;
     private int _pauseCalls;
     private int _playCalls;
 
@@ -174,19 +175,30 @@ internal sealed class FakeMediaController : IMediaController
     /// <summary>When false, <see cref="PauseAsync"/> fails like an app that ignores the command.</summary>
     public bool AcceptsPause { get; set; } = true;
 
-    /// <summary>When set, media commands complete only when this task completes.</summary>
-    public TaskCompletionSource? Gate { get; set; }
+    /// <summary>When set, <see cref="IsPlayingAsync"/> fails with this exception (a broken media session).</summary>
+    public Exception? IsPlayingFailure { get; set; }
 
+    /// <summary>When set, <see cref="PauseAsync"/> completes only when the gate is opened (and then checks the state).</summary>
+    public TestGate? PauseGate { get; set; }
+
+    /// <summary>When set, <see cref="PlayAsync"/> completes only when the gate is opened.</summary>
+    public TestGate? PlayGate { get; set; }
+
+    public int IsPlayingCalls => Volatile.Read(ref _isPlayingCalls);
     public int PauseCalls => Volatile.Read(ref _pauseCalls);
     public int PlayCalls => Volatile.Read(ref _playCalls);
 
-    public Task<bool> IsPlayingAsync() => Task.FromResult(IsPlaying);
+    public Task<bool> IsPlayingAsync()
+    {
+        Interlocked.Increment(ref _isPlayingCalls);
+        return IsPlayingFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(IsPlaying);
+    }
 
     public async Task<bool> PauseAsync()
     {
         Interlocked.Increment(ref _pauseCalls);
-        if (Gate is { } gate)
-            await gate.Task;
+        if (PauseGate is { } gate)
+            await gate.Task.ConfigureAwait(false);
         if (!AcceptsPause || !IsPlaying)
             return false;
         IsPlaying = false;
@@ -196,8 +208,8 @@ internal sealed class FakeMediaController : IMediaController
     public async Task<bool> PlayAsync()
     {
         Interlocked.Increment(ref _playCalls);
-        if (Gate is { } gate)
-            await gate.Task;
+        if (PlayGate is { } gate)
+            await gate.Task.ConfigureAwait(false);
         IsPlaying = true;
         return true;
     }

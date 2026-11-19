@@ -1,7 +1,4 @@
-using WinPods.Core.Models;
-using WinPods.Core.Services;
-using WinPods.Core.Tests.Fakes;
-using Xunit.Abstractions;
+using System.Reflection;
 
 namespace WinPods.Core.Tests;
 
@@ -13,62 +10,48 @@ public sealed class FlakinessProbe
 }
 
 /// <summary>
-/// Reproduces the CI failure of <c>WearDetectionAutomationTests.PutBackOnWhilePauseIsInFlight_ResumesAfterwards</c>
-/// (PlayCalls still 0 after the 5 s spin) by starving the thread pool, as a busy CI runner does at the start of a test
-/// run. Runs alone (non-parallel collection) so the starvation does not affect other tests.
+/// The tests that hold async fakes with gates must pass while the thread pool is completely starved: they never wait
+/// for it. (The previous commit showed that the original test pattern does not resume under the same starvation.)
+/// Runs alone (non-parallel collection) so the starvation does not affect other tests.
 /// </summary>
 [Collection(nameof(FlakinessProbe))]
 public class FlakinessProbeTests
 {
-    private static readonly TimeSpan PastDebounce = WearDetectionAutomation.Debounce + TimeSpan.FromMilliseconds(100);
-
-    private readonly ITestOutputHelper _output;
-
-    public FlakinessProbeTests(ITestOutputHelper output) => _output = output;
+    private static readonly string[] GatedTests =
+    {
+        nameof(WearDetectionAutomationTests.PutBackOnWhilePauseIsInFlight_ResumesAfterwards),
+        nameof(WearDetectionAutomationTests.FlapWhilePauseIsInFlight_OnlyTheLatestTransitionRuns),
+        nameof(WearDetectionAutomationTests.TakenOffWhileResumeIsInFlight_PausesAfterwards),
+        nameof(WearDetectionAutomationTests.DisconnectWhilePauseIsInFlight_DropsWaitingResumeAndForgetsPause),
+        nameof(WearDetectionAutomationTests.DisposeWhilePauseIsInFlight_DoesNotResume),
+        nameof(WearDetectionAutomationTests.FailingPauseInFlight_StillRunsTheWaitingTransition),
+        nameof(DeviceManagerTests.Aap_WhileConnecting_ReportsReasonThenBecomesAvailable),
+        nameof(DeviceManagerTests.AapTransportReconnectingOnItsOwn_RunsSetupAgain),
+    };
 
     [Fact]
-    public void OriginalTestPattern_DoesNotResumeWhileThreadPoolIsStarved()
+    public void GatedTests_PassWhileThreadPoolIsStarved()
     {
-        var deviceManager = new FakeDeviceManager();
-        var media = new FakeMediaController { IsPlaying = true };
-        var time = new FakeTimeProvider();
-        using var automation = new WearDetectionAutomation(deviceManager, media, new FakeSettingsService(), time);
-        automation.Start();
-
-        // Exactly the original test up to the release of the gate.
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        media.Gate = gate;
-        Publish(deviceManager, WearState.Worn);
-        Publish(deviceManager, WearState.NotWorn);
-        time.Advance(PastDebounce); // pause starts and blocks
-        Publish(deviceManager, WearState.Worn);
-        time.Advance(PastDebounce); // resume waits for the pause
-
-        bool resumedWhileStarved;
         using (ThreadPoolStarvation.Start())
         {
-            gate.SetResult();
-            resumedWhileStarved = SpinWait.SpinUntil(() => media.PlayCalls == 1, TimeSpan.FromSeconds(3));
-            _output.WriteLine($"While starved: PauseCalls={media.PauseCalls}, IsPlaying={media.IsPlaying}, PlayCalls={media.PlayCalls}");
+            for (var run = 0; run < 100; run++)
+            {
+                foreach (var name in GatedTests)
+                {
+                    var method = typeof(WearDetectionAutomationTests).GetMethod(name)
+                        ?? typeof(DeviceManagerTests).GetMethod(name)
+                        ?? throw new InvalidOperationException(name);
+                    var result = method.Invoke(Activator.CreateInstance(method.DeclaringType!), null);
+                    if (result is Task task)
+                    {
+                        // Completed synchronously: nothing waited for the (starved) thread pool.
+                        Assert.True(task.IsCompleted, $"{name} did not complete synchronously");
+                        task.GetAwaiter().GetResult();
+                    }
+                }
+            }
         }
-
-        // Same symptom as CI: the resume never ran within the spin, because it waits for a thread-pool thread...
-        Assert.False(resumedWhileStarved);
-
-        // ...and it runs as soon as the pool has a free thread: the automation's logic itself is right.
-        Assert.True(SpinWait.SpinUntil(() => media.PlayCalls == 1 && media.IsPlaying, TimeSpan.FromSeconds(60)));
-        _output.WriteLine($"After the starvation: PauseCalls={media.PauseCalls}, IsPlaying={media.IsPlaying}, PlayCalls={media.PlayCalls}");
     }
-
-    private static void Publish(FakeDeviceManager deviceManager, WearState wear) =>
-        deviceManager.Publish(new DeviceState
-        {
-            IsConnected = true,
-            Name = "Simon’s AirPods Max",
-            Model = AirPodsModel.AirPodsMax,
-            Wear = wear,
-            Battery = new BatteryStatus { Headset = new BatteryLevel(80, false) },
-        });
 
     /// <summary>Queues many work items that occupy every thread-pool thread until disposed.</summary>
     private sealed class ThreadPoolStarvation : IDisposable
@@ -91,5 +74,46 @@ public class FlakinessProbeTests
         }
 
         public void Dispose() => Volatile.Write(ref _released, 1);
+    }
+}
+
+/// <summary>
+/// Runs every parameterless test of the automation and DeviceManager test classes 200 times, in parallel with the rest
+/// of the suite (default collection per class), to show they pass repeatedly under load.
+/// </summary>
+public class FlakinessRepeatTests
+{
+    public static TheoryData<int> Runs()
+    {
+        var data = new TheoryData<int>();
+        for (var i = 0; i < 200; i++)
+            data.Add(i);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Runs))]
+    public async Task AutomationAndDeviceManagerTests_PassRepeatedly(int run)
+    {
+        _ = run;
+        var types = new[]
+        {
+            typeof(WearDetectionAutomationTests),
+            typeof(DeviceManagerTests),
+            typeof(AudioAutomationTests),
+            typeof(LowBatteryNotifierTests),
+        };
+        foreach (var type in types)
+        {
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (method.GetCustomAttribute<FactAttribute>() is null || method.GetParameters().Length != 0)
+                    continue;
+
+                var result = method.Invoke(Activator.CreateInstance(type), null);
+                if (result is Task task)
+                    await task;
+            }
+        }
     }
 }

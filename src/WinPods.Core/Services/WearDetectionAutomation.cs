@@ -19,6 +19,11 @@ namespace WinPods.Core.Services;
 /// <see cref="AppSettings.AutoResumeOnWear"/> is on. Disconnecting forgets everything. State is guarded by one
 /// lock; media commands run outside it, one at a time.
 /// </para>
+/// <para>
+/// A transition committed while a media command is in flight waits for it (a resume must see the pause that is still
+/// running) and replaces an older waiting transition: only the latest state matters. The waiting command starts on the
+/// thread that completes the one in flight, as part of that completion, instead of being queued to the thread pool.
+/// </para>
 /// </remarks>
 public sealed class WearDetectionAutomation : IDisposable
 {
@@ -31,7 +36,6 @@ public sealed class WearDetectionAutomation : IDisposable
     private readonly TimeProvider _time;
 
     private readonly object _gate = new();
-    private readonly SemaphoreSlim _mediaGate = new(1, 1);
 
     // ── Guarded by _gate ─────────────────────────────────────────────────────
     private ITimer? _timer;
@@ -39,11 +43,12 @@ public sealed class WearDetectionAutomation : IDisposable
     private bool _disposed;
     private bool _connected;
     private int _session;               // incremented on every disconnect
-    private int _transition;            // incremented on every committed transition
     private WearState? _stable;         // last debounced Worn/NotWorn of this connection
     private WearState? _candidate;      // pending transition target
     private DateTimeOffset _candidateSince;
     private bool _pausedByUs;
+    private WearState? _command;        // committed transition whose media command has not started yet
+    private bool _commandsRunning;      // RunCommandsAsync is active; it picks up _command
     // ─────────────────────────────────────────────────────────────────────────
 
     public WearDetectionAutomation(IDeviceManager deviceManager, IMediaController media, ISettingsService settings)
@@ -99,6 +104,7 @@ public sealed class WearDetectionAutomation : IDisposable
                 return;
             _disposed = true;
             _candidate = null;
+            _command = null;
             timer = _timer;
             _timer = null;
             started = _started;
@@ -127,6 +133,7 @@ public sealed class WearDetectionAutomation : IDisposable
                     _session++;
                     _stable = null;
                     _pausedByUs = false;
+                    _command = null; // A transition of the old connection that is still waiting is dropped.
                     CancelCandidate_NoLock();
                 }
                 return;
@@ -161,8 +168,7 @@ public sealed class WearDetectionAutomation : IDisposable
     private void OnDebounceElapsed()
     {
         WearState target;
-        int session;
-        int transition;
+        bool startCommands;
         lock (_gate)
         {
             if (_disposed || _timer is null || _candidate is not { } candidate)
@@ -178,42 +184,56 @@ public sealed class WearDetectionAutomation : IDisposable
             _stable = candidate;
             _candidate = null;
             target = candidate;
-            session = _session;
-            transition = ++_transition;
+            _command = candidate; // Replaces a transition that is still waiting for the command in flight.
+            startCommands = !_commandsRunning;
+            _commandsRunning = true;
         }
 
         Log.Info(target == WearState.NotWorn ? "Wear detection: headset taken off" : "Wear detection: headset put on");
-        _ = HandleTransitionAsync(target, session, transition);
+        if (startCommands)
+            _ = RunCommandsAsync();
     }
 
-    private async Task HandleTransitionAsync(WearState target, int session, int transition)
+    /// <summary>
+    /// Runs the media command of <see cref="_command"/> until none is waiting. Only one instance runs at a time
+    /// (<see cref="_commandsRunning"/>); it runs synchronously up to the first incomplete media call and then continues
+    /// on the thread that completes it.
+    /// </summary>
+    private async Task RunCommandsAsync()
     {
-        try
+        while (TryTakeCommand(out var target, out var session))
         {
-            await _mediaGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                lock (_gate)
-                {
-                    // Superseded by a newer transition or a disconnect while waiting for the previous command.
-                    if (_disposed || session != _session || transition != _transition)
-                        return;
-                }
-
                 var settings = _settings.Current;
                 if (target == WearState.NotWorn)
                     await PauseAsync(settings.AutoPauseOnRemoval, session).ConfigureAwait(false);
                 else
                     await ResumeAsync(settings.AutoResumeOnWear).ConfigureAwait(false);
             }
-            finally
+            catch (Exception ex)
             {
-                _mediaGate.Release();
+                Log.Error("Wear detection media command failed", ex);
             }
         }
-        catch (Exception ex)
+    }
+
+    private bool TryTakeCommand(out WearState target, out int session)
+    {
+        lock (_gate)
         {
-            Log.Error("Wear detection media command failed", ex);
+            session = _session;
+            if (_disposed || _command is not { } command)
+            {
+                target = default;
+                _command = null;
+                _commandsRunning = false;
+                return false;
+            }
+
+            target = command;
+            _command = null;
+            return true;
         }
     }
 
@@ -231,6 +251,7 @@ public sealed class WearDetectionAutomation : IDisposable
         lock (_gate)
         {
             // Remembered even if the headset was put back on meanwhile: that transition waits for us and resumes.
+            // Not after a disconnect: that forgets everything, including this pause.
             if (!_disposed && session == _session)
                 _pausedByUs = true;
         }
