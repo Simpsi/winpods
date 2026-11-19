@@ -50,6 +50,20 @@ jobs:
           /m /nologo /v:minimal
           /bl:msbuild-${{ matrix.configuration }}-${{ matrix.platform }}.binlog
 
+      # The WDK's MSBuild InfVerif task cannot load x86\InfVerif.dll on this image (it logs an error but
+      # does not fail the build), so verify the stamped INF with the standalone tool instead.
+      - name: Verify INF (infverif /w)
+        shell: pwsh
+        run: |
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          $tool = Get-ChildItem "$kits\Tools\*\x64\infverif.exe", "$kits\bin\*\x64\infverif.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $tool) { throw "infverif.exe not found under $kits" }
+          $inf = "driver\WinPodsAap\build\${{ matrix.platform }}\${{ matrix.configuration }}\WinPodsAap\WinPodsAap.inf"
+          Write-Host "$($tool.FullName) /w /v $inf"
+          & $tool.FullName /w /v $inf
+          if ($LASTEXITCODE -ne 0) { throw "infverif failed with exit code $LASTEXITCODE" }
+
       - name: Collect driver package
         shell: pwsh
         run: |

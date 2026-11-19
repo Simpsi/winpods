@@ -65,6 +65,11 @@
     <IntDir>$(MSBuildThisFileDirectory)build\obj\$(Platform)\$(Configuration)\</IntDir>
     <DebuggerFlavor>DbgengKernelDebugger</DebuggerFlavor>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)' == 'ARM64'">
+    <!-- WDK 10.0.26100 on x64 hosts: ApiValidator's aitstatic helper fails for ARM64 binaries (exit 193,
+         wrong image format). The x64 build runs ApiValidator on the same sources. -->
+    <ApiValidator_Enable>false</ApiValidator_Enable>
+  </PropertyGroup>
 
   <ItemDefinitionGroup>
     <ClCompile>

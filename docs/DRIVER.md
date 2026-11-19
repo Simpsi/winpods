@@ -260,6 +260,12 @@ pin the sizes (16/40) and IOCTL codes.
   test-signed package (`.sys`, `.inf`, `.cat`, `.cer`, `.pdb`, `install.ps1`) as an artifact. It runs only
   when `driver/**` or the workflow changes. The .NET workflow (`ci.yml`) is untouched, and the driver
   project is not part of `WinPods.slnx`.
+- **WDK tooling quirks on this image:**
+  - The MSBuild InfVerif task cannot load `x86\InfVerif.dll`. It logs an error without failing the
+    build, so the workflow runs the standalone `infverif.exe /w` (Windows Driver rules) on the stamped
+    INF as a separate step.
+  - ApiValidator fails for ARM64 binaries on an x64 host (`aitstatic` exit 193). It is disabled for
+    ARM64 in the vcxproj and still runs for x64.
 - **If the WDK disappears from the image:** restore the NuGet packages `Microsoft.Windows.SDK.CPP`,
   `Microsoft.Windows.SDK.CPP.x64` and `Microsoft.Windows.WDK.x64` (10.0.26100.x; 10.0.28000 needs VS 2026)
   with `nuget restore`, as Microsoft's own samples CI and [9] do, and point msbuild at them.
