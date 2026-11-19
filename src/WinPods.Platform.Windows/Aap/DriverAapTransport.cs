@@ -101,19 +101,33 @@ public sealed partial class DriverAapTransport : IAapTransport
         }
     }
 
-    // ── Channel (implemented in the next step) ───────────────────────────────
+    // The channel (ConnectAsync, SendAsync, DisconnectAsync, DisposeAsync, reader thread) lives in
+    // DriverAapTransport.Channel.cs.
 
-    public bool IsConnected => false;
-
-    public Task<bool> ConnectAsync(ulong bluetoothAddress, CancellationToken ct = default) => Task.FromResult(false);
-
-    public Task SendAsync(ReadOnlyMemory<byte> packet, CancellationToken ct = default) => Task.CompletedTask;
-
-    public Task DisconnectAsync() => Task.CompletedTask;
-
-    public ValueTask DisposeAsync()
+    private void RaiseConnectionChanged(bool connected)
     {
-        _availabilityTimer.Dispose();
-        return ValueTask.CompletedTask;
+        try
+        {
+            ConnectionChanged?.Invoke(this, connected);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AAP ConnectionChanged handler failed", ex);
+        }
     }
+
+    private void RaisePacketReceived(byte[] packet)
+    {
+        try
+        {
+            PacketReceived?.Invoke(this, packet);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AAP PacketReceived handler failed", ex);
+        }
+    }
+
+    private static string FormatAddress(ulong address) =>
+        address == 0 ? "(any)" : string.Join(':', Enumerable.Range(0, 6).Select(i => ((byte)(address >> (8 * (5 - i)))).ToString("X2")));
 }
