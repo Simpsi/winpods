@@ -2,11 +2,6 @@ using WinPods.Core.Abstractions;
 
 namespace WinPods.Platform.Windows;
 
-// SKELETON — owned by the windows developer. Parameterless public constructors are part of the contract
-// (the App composition root depends on them). Replace bodies freely; move each class into its own file when
-// implementing it (already done for the BLE watcher, connection monitor, media controller, autostart service,
-// audio endpoint service and microphone usage monitor).
-
 /// <summary>AAP over L2CAP via the WinPods kernel driver. Reports unavailable until the driver is installed.</summary>
 public sealed class DriverAapTransport : IAapTransport
 {
