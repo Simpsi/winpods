@@ -5,30 +5,7 @@ namespace WinPods.Core.Services;
 
 // SKELETON — owned by the core developer. Public constructor signatures are part of the contract
 // (the App composition root depends on them). Replace bodies freely; split into separate files when implementing.
-
-/// <summary>Merges classic connection, BLE advertisements, AAP notifications and mic usage into one <see cref="DeviceState"/>.</summary>
-public sealed class DeviceManager : IDeviceManager
-{
-    public DeviceManager(
-        IConnectionMonitor connectionMonitor,
-        IAdvertisementSource advertisementSource,
-        IAapTransport aapTransport,
-        IMicrophoneUsageMonitor microphoneMonitor,
-        ISettingsService settings)
-    {
-    }
-
-    public DeviceState State { get; private set; } = DeviceState.Disconnected;
-    public event EventHandler<DeviceState>? StateChanged;
-
-    public Task StartAsync(CancellationToken ct = default) => Task.CompletedTask;
-
-    public Task<bool> SetNoiseControlAsync(NoiseControlMode mode, CancellationToken ct = default) => Task.FromResult(false);
-
-    public void Dispose()
-    {
-    }
-}
+// DeviceManager lives in DeviceManager.cs.
 
 /// <summary>Pauses media when the headset is taken off and resumes it when put back on (if we paused it).</summary>
 public sealed class WearDetectionAutomation : IDisposable
