@@ -1,7 +1,8 @@
 # WinPods AAP driver (KMDF L2CAP profile driver)
 
 Status: **spike** (issue #14). The driver in `driver/WinPodsAap/` builds in CI, but nobody has run it on
-hardware yet. The user-mode bridge (`DriverAapTransport`) is issue #15.
+hardware yet. The user-mode bridge (`DriverAapTransport`, issue #15) is implemented against the IOCTL
+contract below (§3) and is equally untested on hardware.
 
 ## TL;DR: go / no-go
 
@@ -218,38 +219,44 @@ Disconnected ──CONNECT──> Connecting ──open ok──> Connected
 
 ## 3. User-mode bridge: `DriverAapTransport` (issue #15)
 
-This section is the plan only. `src/WinPods.Platform.Windows` is unchanged in this PR.
+Implemented in `src/WinPods.Platform.Windows/Aap/`. `DriverAapTransport` implements Core's `IAapTransport`
+and stays a raw pipe: Core sends the handshake and notification requests from PROTOCOL.md §2 through
+`SendAsync` and parses what `PacketReceived` delivers.
 
-1. **Discovery.** Watch the interface class with the WinRT `DeviceWatcher` (already used by
-   `WindowsConnectionMonitor`), using the AQS filter
-   `System.Devices.InterfaceClassGuid:="{a049fdf2-309e-496e-a914-5206f78f740c}" AND System.Devices.InterfaceEnabled:=System.StructuredQueryType.Boolean#True`.
-   As a fallback, call `CM_Get_Device_Interface_List` plus `CM_Register_Notification` (cfgmgr32).
-   Interface arrival and removal drive `IsAvailable`.
-2. **Unavailable reasons**, checked in this order:
-   - service key `HKLM\SYSTEM\CurrentControlSet\Services\WinPodsAap` missing → "WinPods Bluetooth driver
-     is not installed";
-   - `SystemStartOptions` lacks `TESTSIGNING` → "Driver installed but Windows test mode is off";
-   - no interface instance → "Connect your AirPods (the AAP service was not found)".
-3. **ConnectAsync(address).** For each interface path: `CreateFile(GENERIC_READ|GENERIC_WRITE, share 0,
-   FILE_FLAG_OVERLAPPED)`, then `GET_STATUS`, and keep the handle whose `RemoteAddress == address`. Close
-   the others; the device is exclusive. Bind the handle with `ThreadPoolBoundHandle`. Send `CONNECT`
-   `{16, REQUIRE_ACL, address}` and map a `CancellationToken` to `CancelIoEx`. On success, start the read
-   loop, raise `ConnectionChanged(true)` and return `true`.
-   The AAP handshake and notification requests from PROTOCOL.md §2 are sent by Core through `SendAsync`.
-   The transport stays a raw pipe.
-4. **Read loop.** Keep **two** `RECEIVE` requests pending, each with a 2048-byte buffer. For each
-   completion, raise `PacketReceived(copy of Information bytes)` and re-issue the request. On
-   `ERROR_OPERATION_ABORTED` after our own cancel, stop quietly. On any other error, read `GET_STATUS`,
-   close the handle and raise `ConnectionChanged(false)`. Core reconnects when `IConnectionMonitor`
-   reports the AirPods again.
-5. **SendAsync.** Validate 1–2048 bytes, issue `SEND`, and await completion.
-   **DisconnectAsync.** Cancel the reads, issue `DISCONNECT`, close the handle and raise
-   `ConnectionChanged(false)`. **DisposeAsync** calls `DisconnectAsync` and stops the watcher.
-6. Events fire on thread-pool threads, which matches the contract in `Abstractions.cs`.
+| File | Content |
+|---|---|
+| `AapDriverInterop.cs` | C# mirror of `Public.h`: interface GUID, IOCTL codes, `AapConnectIn` (16 bytes) and `AapStatus` (40 bytes) with `LayoutKind.Explicit` and an offset table, cfgmgr32 `CM_Get_Device_Interface_List(_Size)W`, kernel32 `CreateFileW`/`DeviceIoControl`/`GetOverlappedResult`/`CancelIoEx`, and a blocking overlapped IOCTL helper |
+| `DriverAapTransport.cs` | Availability probe, event raising |
+| `DriverAapTransport.Channel.cs` | Connect, send, disconnect, dispose, reader thread |
 
-C# mirrors of the structs: use `[StructLayout(LayoutKind.Sequential)]` with the same field order
-(`uint, uint, ulong` and `uint, uint, uint, int, ulong, ushort×4, uint, uint`). The driver's `C_ASSERT`s
-pin the sizes (16/40) and IOCTL codes.
+- **Availability.** `IsAvailable` is true when `CM_Get_Device_Interface_List` returns at least one present
+  instance of `{a049fdf2-…}`. Otherwise `UnavailableReason` is "WinPods Bluetooth driver not installed —
+  see docs/DRIVER.md" (no `HKLM\SYSTEM\CurrentControlSet\Services\WinPodsAap` key) or "Driver installed,
+  but the AirPods AAP service was not found". The probe runs in the constructor and every 10 s on a
+  timer; Core's `DeviceManager` re-reads the properties on its own 5 s refresh.
+- **ConnectAsync(address).** Opens every interface instance with `CreateFile(GENERIC_READ|GENERIC_WRITE,
+  share 0, FILE_FLAG_OVERLAPPED)`, reads `GET_STATUS` (interface version must be 1) and keeps the handle
+  whose `RemoteAddress` equals the address; a devnode that reports address 0 is the fallback. Then
+  `CONNECT {16, REQUIRE_ACL, address}` with a 15 s timeout; the `CancellationToken` maps to `CancelIoEx`.
+  Failures are logged (1167 means Windows has no ACL link, so the driver refused to page the AirPods) and
+  return `false`. On success: `ConnectionChanged(true)`, then the reader thread starts.
+- **Overlapped I/O, blocking waits.** The handle must be overlapped: on a synchronous handle the I/O
+  manager serializes all requests, so a pending `RECEIVE` would block every `SEND`. Each IOCTL waits on its
+  own event. Buffers and the `OVERLAPPED` live in native memory and are freed only after the request has
+  completed; a request that ignores `CancelIoEx` for 5 s has its memory leaked on purpose instead of freed
+  under the kernel. The `SafeFileHandle` is ref-counted for the duration of each request.
+- **Reader.** One background thread issues one blocking `RECEIVE` (2048-byte buffer) at a time and raises
+  `PacketReceived` with a copy of the bytes. When `RECEIVE` fails without us stopping it, the driver has
+  closed the channel (remote disconnect, link loss, sleep, removal): the reader logs `GET_STATUS.LastStatus`,
+  sends `DISCONNECT`, closes the handle and raises `ConnectionChanged(false)`. Core reconnects on the next
+  `IConnectionMonitor` connect.
+- **SendAsync.** 1–2048 bytes, `SEND` with a 5 s timeout. Throws `InvalidOperationException` when no channel
+  is open and `IOException` when the driver rejects the packet; Core catches and logs both.
+- **DisconnectAsync / DisposeAsync.** `CancelIoEx`, `DISCONNECT` (3 s), join the reader for up to 2 s while
+  repeating `CancelIoEx` (it only cancels requests that were already issued), close the handle and raise
+  `ConnectionChanged(false)`. Never throws. `DisposeAsync` also stops the availability timer.
+- **Events** fire on thread-pool threads or the reader thread, never under a lock, and handler exceptions are
+  logged and swallowed. `ConnectionChanged(false)` is raised exactly once per channel, whichever side closed it.
 
 ## 4. Build
 
