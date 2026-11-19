@@ -56,7 +56,7 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - Toggles, segmented selection: 200 ms, `CubicEase EaseOut` (or a spring-like `BackEase Amplitude .3`).
 - Flyout open: fade + 8 px slide up, 220 ms. Close: 150 ms fade.
 - Nothing above 300 ms. Honour `SystemParameters.ClientAreaAnimation` (reduce motion): ToggleSwitch,
-  NoiseControlButton and SegmentedControl animate from code (`Controls/Motion.cs`), never from template
+  NoiseControlButton (both via `Controls/Motion.cs`) and SegmentedControl animate from code, never from template
   storyboards, and jump straight to the end state when Windows animations are off.
 - Noise-control selection: fill and white glyph fade in together (200 ms), so the glyph never turns white early.
 
