@@ -67,7 +67,7 @@
   </PropertyGroup>
   <PropertyGroup Condition="'$(Platform)' == 'ARM64'">
     <!-- WDK 10.0.26100 on x64 hosts: ApiValidator's aitstatic helper fails for ARM64 binaries (exit 193,
-         wrong image format). The x64 build runs ApiValidator on the same sources. -->
+         wrong image format). x64 keeps the WDK default. -->
     <ApiValidator_Enable>false</ApiValidator_Enable>
   </PropertyGroup>
 
