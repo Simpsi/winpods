@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using WinPods.App.Demo;
+using WinPods.App.Services;
 using WinPods.App.Theme;
 using WinPods.App.Tray;
 using WinPods.App.ViewModels;
@@ -28,6 +29,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private IAutostartService _autostart = null!;
     private IAudioEndpointService _audio = null!;
+    private IDiagnosticsExporter _diagnosticsExporter = null!;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -61,6 +63,7 @@ public partial class App : Application
             Settings = new JsonSettingsService(Path.Combine(Path.GetTempPath(), "WinPods", "demo-settings.json"));
             DeviceManager = new DemoDeviceManager(scenario);
             _autostart = new DemoAutostartService();
+            _diagnosticsExporter = new DemoDiagnosticsExporter();
             var demoAudio = new DemoAudioEndpointService();
             _audio = demoAudio;
             _disposables.AddRange(new IDisposable[] { DeviceManager, demoAudio });
@@ -80,6 +83,7 @@ public partial class App : Application
             var media = new WindowsMediaController();
             _audio = audio;
             _autostart = new WindowsAutostartService();
+            _diagnosticsExporter = new DiagnosticsExporter();
 
             if (isFirstRun)
                 ApplyFirstRunAutostart();
@@ -217,7 +221,7 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {

@@ -365,6 +365,17 @@
                                             Command="{Binding OpenLogFolderCommand}" />
                                 </controls:SettingsRow>
                                 <Border Style="{StaticResource GroupedListSeparator}" />
+                                <!-- One button toggles Export / Cancel, so keyboard focus stays put while collecting. -->
+                                <controls:SettingsRow Title="Diagnostics" Description="{Binding Diagnostics.StatusText}">
+                                    <Button Style="{StaticResource SecondaryButton}" MinWidth="148"
+                                            Content="{Binding Diagnostics.ButtonText}"
+                                            AutomationProperties.HelpText="{Binding Diagnostics.StatusText}"
+                                            Command="{Binding Diagnostics.ExportOrCancelCommand}" />
+                                </controls:SettingsRow>
+                                <ProgressBar Margin="16,0,16,12" AutomationProperties.Name="Diagnostics progress"
+                                             Value="{Binding Diagnostics.Progress, Mode=OneWay}"
+                                             Visibility="{Binding Diagnostics.IsExporting, Converter={StaticResource BoolToVisibility}}" />
+                                <Border Style="{StaticResource GroupedListSeparator}" />
                                 <controls:SettingsRow Title="Source code" Description="github.com/Simpsi/winpods">
                                     <Button Style="{StaticResource SecondaryButton}" Content="View on GitHub"
                                             Command="{Binding OpenRepositoryCommand}" />

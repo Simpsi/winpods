@@ -670,6 +670,31 @@
         </Setter>
     </Style>
 
+    <!-- ───────────────────────── ProgressBar (4 px TertiaryFill track, Accent fill; determinate only) ───────────────────────── -->
+
+    <Style TargetType="ProgressBar">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Height" Value="4" />
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <!-- ProgressBar sizes PART_Indicator from PART_Track's width. -->
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ───────────────────────── ScrollBar (thin thumb, no arrows) ───────────────────────── -->
 
     <Style x:Key="ScrollBarPageButton" TargetType="RepeatButton">

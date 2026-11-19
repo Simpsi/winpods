@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinPods.App.Services;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Diagnostics;
 using WinPods.Core.Models;
@@ -162,6 +163,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IAutostartService autostart,
         IAudioEndpointService audio,
         INotificationService notifications,
+        IDiagnosticsExporter diagnosticsExporter,
         Dispatcher dispatcher)
     {
         _deviceManager = deviceManager;
@@ -170,6 +172,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _audio = audio;
         _notifications = notifications;
         _dispatcher = dispatcher;
+        Diagnostics = new DiagnosticsViewModel(diagnosticsExporter, dispatcher);
 
         NoiseModeOptions = new NoiseModeOption[]
         {
@@ -206,6 +209,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public string LogFolder { get; }
 
+    /// <summary>About page: "Export Diagnostics…".</summary>
+    public DiagnosticsViewModel Diagnostics { get; }
+
     public void Dispose()
     {
         if (_disposed)
@@ -214,6 +220,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _deviceManager.StateChanged -= OnDeviceStateChanged;
         _settings.Changed -= OnSettingsChanged;
         _audio.EndpointsChanged -= OnEndpointsChanged;
+        Diagnostics.Dispose();
     }
 
     // ── Commands ──────────────────────────────────────────────────────────────────────────────────────────────
