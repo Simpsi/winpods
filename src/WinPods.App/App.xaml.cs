@@ -147,8 +147,13 @@ public partial class App : Application
         _trayIcon = trayIcon;
         _notifications = new TrayNotificationService(trayIcon, Dispatcher);
 
-        // The taskbar can switch light/dark independently of apps: re-render the glyph on any theme change.
-        _themeManager.ThemeChanged += (_, _) => trayIcon.RefreshIcon();
+        // The taskbar can switch light/dark independently of apps: re-render the glyph on any theme change. The menu
+        // follows the app theme, like the flyout it opens.
+        _themeManager.ThemeChanged += (_, _) =>
+        {
+            trayIcon.RefreshIcon();
+            trayIcon.RefreshMenuTheme();
+        };
         DeviceManager.StateChanged += OnDeviceStateChanged;
     }
 

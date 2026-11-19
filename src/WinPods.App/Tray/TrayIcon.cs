@@ -9,7 +9,8 @@ namespace WinPods.App.Tray;
 /// <summary>
 /// Notification-area icon. Left click toggles the flyout; Enter/Space on the keyboard-focused icon opens it; right
 /// click (or Shift+F10) opens a menu whose bold default item, "Open WinPods", is the keyboard path to the flyout.
-/// Also shows WinPods' notifications as balloon tips, which Windows 10/11 present as toasts.
+/// The menu is painted in the app's light/dark tokens (<see cref="TrayMenuRenderer"/>), with rounded corners on
+/// Windows 11. Also shows WinPods' notifications as balloon tips, which Windows 10/11 present as toasts.
 /// WinForms <see cref="System.Windows.Forms.NotifyIcon"/> is used only here and is fully qualified on purpose.
 /// Create, update and dispose on the UI thread.
 /// </summary>
@@ -25,11 +26,15 @@ public sealed class TrayIcon : IDisposable
     // Ignored since Windows Vista (the system decides how long a notification stays), but must be positive.
     private const int BalloonTimeoutMs = 5000;
 
+    // Menu rows: WinForms' own row is 20 logical px for 9 pt text; this padding brings it to 32 (Windows 11 menus).
+    private const int MenuRowPadding = 6;
+
     private readonly System.Windows.Forms.NotifyIcon _notifyIcon;
     private readonly System.Windows.Forms.ContextMenuStrip _menu;
     private readonly System.Drawing.Font _menuFont;
     private readonly System.Drawing.Font _defaultItemFont;
     private System.Drawing.Icon? _icon;
+    private TrayMenuPalette? _menuPalette;
     private bool _connected;
     private bool _keyboardActivation;
     private bool _disposed;
@@ -39,7 +44,12 @@ public sealed class TrayIcon : IDisposable
         _menuFont = new System.Drawing.Font("Segoe UI", 9f);
         _defaultItemFont = new System.Drawing.Font(_menuFont, System.Drawing.FontStyle.Bold);
 
-        _menu = new System.Windows.Forms.ContextMenuStrip { Font = _menuFont };
+        _menu = new System.Windows.Forms.ContextMenuStrip
+        {
+            Font = _menuFont,
+            ShowImageMargin = false,
+            ShowCheckMargin = false,
+        };
         // Bold first item = the default action (Windows convention), and the keyboard path to the flyout.
         _menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Open WinPods", null,
             (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty)) { Font = _defaultItemFont });
@@ -47,6 +57,8 @@ public sealed class TrayIcon : IDisposable
         _menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         _menu.Items.Add("Quit WinPods", null, (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty));
         _menu.Opening += OnMenuOpening;
+        _menu.HandleCreated += OnMenuHandleCreated;
+        RefreshMenuTheme();
 
         _notifyIcon = new System.Windows.Forms.NotifyIcon
         {
@@ -133,6 +145,21 @@ public sealed class TrayIcon : IDisposable
         previous?.Dispose();
     }
 
+    /// <summary>Repaints the menu in the current light/dark tokens (call when the app theme changes).</summary>
+    public void RefreshMenuTheme()
+    {
+        if (_disposed)
+            return;
+
+        var palette = TrayMenuPalette.FromResources(System.Windows.Application.Current?.Resources);
+        _menuPalette = palette;
+        _menu.BackColor = palette.Background;
+        _menu.ForeColor = palette.Text;
+        _menu.Renderer = new TrayMenuRenderer(palette, drawBorder: !WindowEffects.IsWindows11);
+        if (_menu.IsHandleCreated)
+            ApplyMenuChrome();
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -143,6 +170,7 @@ public sealed class TrayIcon : IDisposable
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.BalloonTipClicked -= OnBalloonTipClicked;
         _menu.Opening -= OnMenuOpening;
+        _menu.HandleCreated -= OnMenuHandleCreated;
         _notifyIcon.Visible = false; // removes the icon now instead of leaving a ghost until hover
         _notifyIcon.Dispose();
         _menu.Dispose();
@@ -186,10 +214,40 @@ public sealed class TrayIcon : IDisposable
         var keyboard = _keyboardActivation || IsKeyboardActivation();
         _keyboardActivation = false;
         if (!keyboard)
+        {
+            SizeMenuRows();
             return;
+        }
 
         e.Cancel = true;
         OpenRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>32 px rows at the menu's current DPI (WinForms adds item padding to its own row height).</summary>
+    private void SizeMenuRows()
+    {
+        var padding = (int)Math.Round(MenuRowPadding * _menu.DeviceDpi / 96.0);
+        foreach (System.Windows.Forms.ToolStripItem item in _menu.Items)
+        {
+            if (item is System.Windows.Forms.ToolStripMenuItem)
+                item.Padding = new System.Windows.Forms.Padding(0, padding, 0, padding);
+        }
+    }
+
+    private void OnMenuHandleCreated(object? sender, EventArgs e) => ApplyMenuChrome();
+
+    /// <summary>Windows 11: small rounded corners like native menus, with the DWM border in the token color.</summary>
+    private void ApplyMenuChrome()
+    {
+        if (!WindowEffects.IsWindows11)
+            return;
+
+        WindowEffects.SetCorners(_menu.Handle, WindowCorner.RoundSmall);
+        if (_menuPalette is { } palette)
+        {
+            WindowEffects.SetBorderColor(_menu.Handle,
+                System.Windows.Media.Color.FromRgb(palette.Border.R, palette.Border.G, palette.Border.B));
+        }
     }
 
     private void OnBalloonTipClicked(object? sender, EventArgs e) => NotificationClicked?.Invoke(this, EventArgs.Empty);

@@ -84,6 +84,11 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
   with white text, the selected row carries a checkmark.
 - **Slider** — 4 px `TertiaryFill` track, `Accent` fill, 22 px white knob with the toggle-knob shadow.
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
+- **Tray menu** — WinForms `ContextMenuStrip` painted from the live tokens (`Tray/TrayMenuRenderer.cs`):
+  `FlyoutBackground`, `Label` text, `HoverOverlay` rounded highlight inset 4 px, `Separator` hairline, Segoe UI 9 pt,
+  32 px rows, no image margin; small rounded corners and a `FlyoutBorder` DWM border on Windows 11. Items: **Open
+  WinPods** (bold default), Settings…, separator, Quit WinPods. Enter/Space on the focused tray icon opens the flyout
+  directly; focus moves to the flyout's first control and returns on Esc.
 
 ## Surfaces
 

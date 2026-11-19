@@ -34,6 +34,7 @@ public static class WindowEffects
 {
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
 
     /// <summary>Windows 11 (rounded corners, immersive dark mode attribute 20).</summary>
@@ -47,6 +48,14 @@ public static class WindowEffects
 
     public static bool SetCorners(Window window, WindowCorner corner) =>
         IsWindows11 && TrySetAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, (int)corner);
+
+    /// <summary>Rounded corners for a non-WPF window, e.g. the tray menu's dropdown.</summary>
+    public static bool SetCorners(IntPtr hwnd, WindowCorner corner) =>
+        IsWindows11 && TrySetAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (int)corner);
+
+    /// <summary>Color of the 1 px border Windows 11 draws around rounded windows.</summary>
+    public static bool SetBorderColor(IntPtr hwnd, Color color) =>
+        IsWindows11 && TrySetAttribute(hwnd, DWMWA_BORDER_COLOR, color.R | (color.G << 8) | (color.B << 16)); // COLORREF
 
     /// <summary>
     /// Applies Mica/Acrylic behind the whole window. On success the caller should make its root background
@@ -79,9 +88,11 @@ public static class WindowEffects
         }
     }
 
-    private static bool TrySetAttribute(Window window, int attribute, int value)
+    private static bool TrySetAttribute(Window window, int attribute, int value) =>
+        TrySetAttribute(new WindowInteropHelper(window).Handle, attribute, value);
+
+    private static bool TrySetAttribute(IntPtr hwnd, int attribute, int value)
     {
-        var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
             return false;
 
