@@ -1,32 +1,11 @@
 using WinPods.Core.Abstractions;
-using WinPods.Core.Models;
 
 namespace WinPods.Platform.Windows;
 
 // SKELETON — owned by the windows developer. Parameterless public constructors are part of the contract
 // (the App composition root depends on them). Replace bodies freely; move each class into its own file when
-// implementing it (already done for the BLE watcher, connection monitor, media controller and autostart service).
-
-/// <summary>Core Audio (MMDevice API + IPolicyConfig) endpoint enumeration and default-device switching.</summary>
-public sealed class WindowsAudioEndpointService : IAudioEndpointService
-{
-    public event EventHandler? EndpointsChanged;
-    public IReadOnlyList<AudioEndpoint> GetEndpoints(AudioFlow flow) => Array.Empty<AudioEndpoint>();
-    public AudioEndpoint? GetDefault(AudioFlow flow, AudioRole role) => null;
-    public bool TrySetDefault(string endpointId, AudioRole role) => false;
-    public bool TrySetEnabled(string endpointId, bool enabled) => false;
-    public void Dispose() { }
-}
-
-/// <summary>Detects which apps use the microphone (CapabilityAccessManager consent store + capture sessions).</summary>
-public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
-{
-    public event EventHandler<MicrophoneUsage>? UsageChanged;
-    public MicrophoneUsage Current => MicrophoneUsage.Idle;
-    public void Start() { }
-    public void Stop() { }
-    public void Dispose() { }
-}
+// implementing it (already done for the BLE watcher, connection monitor, media controller, autostart service,
+// audio endpoint service and microphone usage monitor).
 
 /// <summary>AAP over L2CAP via the WinPods kernel driver. Reports unavailable until the driver is installed.</summary>
 public sealed class DriverAapTransport : IAapTransport
