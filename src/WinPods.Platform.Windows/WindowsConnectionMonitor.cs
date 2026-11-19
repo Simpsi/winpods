@@ -25,28 +25,28 @@ namespace WinPods.Platform.Windows;
 /// </summary>
 public sealed class WindowsConnectionMonitor : IConnectionMonitor
 {
-    private const string IsConnectedProperty = "System.Devices.Aep.IsConnected";
-    private const string DeviceAddressProperty = "System.Devices.Aep.DeviceAddress";
-    private const string ContainerIdProperty = "System.Devices.Aep.ContainerId";
-    private const string ManufacturerProperty = "System.Devices.Aep.Manufacturer";
-    private const string MajorClassProperty = "System.Devices.Aep.Bluetooth.Cod.Major";
+    internal const string IsConnectedProperty = "System.Devices.Aep.IsConnected";
+    internal const string DeviceAddressProperty = "System.Devices.Aep.DeviceAddress";
+    internal const string ContainerIdProperty = "System.Devices.Aep.ContainerId";
+    internal const string ManufacturerProperty = "System.Devices.Aep.Manufacturer";
+    internal const string MajorClassProperty = "System.Devices.Aep.Bluetooth.Cod.Major";
 
     /// <summary>Battery level (byte, percent) Windows stores on the hands-free devnode; shown in Settings → Bluetooth.</summary>
-    private const string BatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    internal const string BatteryProperty = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
 
     /// <summary>DEVPKEY_Device_HardwareIds (string[]), e.g. <c>BTHENUM\{0000111e-…}_VID&amp;0001004C_PID&amp;200A</c>.</summary>
-    private const string HardwareIdsProperty = "System.Devices.HardwareIds";
+    internal const string HardwareIdsProperty = "System.Devices.HardwareIds";
 
     private const string DefaultName = "AirPods";
 
-    private static readonly string[] FullProperties =
+    internal static readonly string[] FullProperties =
         { IsConnectedProperty, DeviceAddressProperty, ContainerIdProperty, ManufacturerProperty, MajorClassProperty };
 
     /// <summary>Fallback set in case the optional vendor/class properties are rejected on this Windows build.</summary>
-    private static readonly string[] BasicProperties = { IsConnectedProperty, DeviceAddressProperty, ContainerIdProperty };
+    internal static readonly string[] BasicProperties = { IsConnectedProperty, DeviceAddressProperty, ContainerIdProperty };
 
     /// <summary>Properties read from the devnodes (DeviceInformationKind.Device) in the AirPods' container.</summary>
-    private static readonly string[] PnpProperties = { BatteryProperty, HardwareIdsProperty };
+    internal static readonly string[] PnpProperties = { BatteryProperty, HardwareIdsProperty };
 
     /// <summary>
     /// Bluetooth Device ID profile in a hardware/instance id: vendor id source + Apple's vendor id 0x004C, then the
@@ -331,12 +331,16 @@ public sealed class WindowsConnectionMonitor : IConnectionMonitor
         return device;
     }
 
-    private static bool LooksLikeAirPods(TrackedDevice device)
-    {
-        if (device.Name.Contains("AirPods", StringComparison.OrdinalIgnoreCase)) return true;
+    private static bool LooksLikeAirPods(TrackedDevice device) =>
+        LooksLikeAirPods(device.Name, device.Manufacturer, device.MajorClass);
 
-        var isApple = device.Manufacturer?.Contains("Apple", StringComparison.OrdinalIgnoreCase) == true;
-        var isAudio = device.MajorClass == (int)BluetoothMajorClass.AudioVideo;
+    /// <summary>Name contains "AirPods", or Apple manufacturer + Audio/Video major class (renamed AirPods).</summary>
+    internal static bool LooksLikeAirPods(string? name, string? manufacturer, int? majorClass)
+    {
+        if (name?.Contains("AirPods", StringComparison.OrdinalIgnoreCase) == true) return true;
+
+        var isApple = manufacturer?.Contains("Apple", StringComparison.OrdinalIgnoreCase) == true;
+        var isAudio = majorClass == (int)BluetoothMajorClass.AudioVideo;
         return isApple && isAudio;
     }
 
@@ -604,7 +608,7 @@ public sealed class WindowsConnectionMonitor : IConnectionMonitor
     }
 
     /// <summary>Looks for the Apple product id in the devnode's instance id, then in its hardware ids.</summary>
-    private static bool TryFindAppleProductId(DeviceInformation node, out ushort productId, out string? source)
+    internal static bool TryFindAppleProductId(DeviceInformation node, out ushort productId, out string? source)
     {
         string? instanceId = null;
         try
@@ -648,12 +652,12 @@ public sealed class WindowsConnectionMonitor : IConnectionMonitor
             && ushort.TryParse(match.Groups["pid"].Value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out productId);
     }
 
-    private static int? ToPercent(object? value) =>
+    internal static int? ToPercent(object? value) =>
         ToInt(value) is int percent && percent is >= 0 and <= 100 ? (int?)percent : null;
 
     // ── property helpers ────────────────────────────────────────────────────────
 
-    private static object? GetProperty(DeviceInformation info, string key)
+    internal static object? GetProperty(DeviceInformation info, string key)
     {
         try
         {
@@ -665,7 +669,7 @@ public sealed class WindowsConnectionMonitor : IConnectionMonitor
         }
     }
 
-    private static int? ToInt(object? value)
+    internal static int? ToInt(object? value)
     {
         if (value is not IConvertible) return null;
         try
@@ -686,7 +690,7 @@ public sealed class WindowsConnectionMonitor : IConnectionMonitor
             && ulong.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out address);
     }
 
-    private static string FormatAddress(ulong address)
+    internal static string FormatAddress(ulong address)
     {
         var hex = address.ToString("X12", CultureInfo.InvariantCulture);
         return string.Join(":", Enumerable.Range(0, 6).Select(i => hex.Substring(i * 2, 2)));

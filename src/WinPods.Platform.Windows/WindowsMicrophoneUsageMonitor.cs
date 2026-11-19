@@ -23,8 +23,8 @@ namespace WinPods.Platform.Windows;
 /// </summary>
 public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
 {
-    private const string ConsentStorePath = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
-    private const string NonPackagedKeyName = "NonPackaged";
+    internal const string ConsentStorePath = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+    internal const string NonPackagedKeyName = "NonPackaged";
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 
@@ -233,7 +233,7 @@ public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
     }
 
     /// <summary>True when the app's entry says "started, not stopped" (LastUsedTimeStart &gt; 0, LastUsedTimeStop == 0).</summary>
-    private static bool TryGetActiveStart(RegistryKey parent, string keyName, out long started)
+    internal static bool TryGetActiveStart(RegistryKey parent, string keyName, out long started)
     {
         started = 0;
         try
@@ -254,14 +254,14 @@ public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
         }
     }
 
-    private static long? ReadQword(RegistryKey key, string name) => key.GetValue(name) switch
+    internal static long? ReadQword(RegistryKey key, string name) => key.GetValue(name) switch
     {
         long value => value,
         int value => value,
         _ => null,
     };
 
-    private static bool IsProcessRunning(string exePath)
+    internal static bool IsProcessRunning(string exePath)
     {
         var name = Path.GetFileNameWithoutExtension(exePath);
         if (string.IsNullOrEmpty(name)) return true; // Cannot tell; trust the consent store.
@@ -347,7 +347,7 @@ public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
         return isBluetooth;
     }
 
-    private static bool HasActiveSession(IMMDevice device, List<int> processIds)
+    internal static bool HasActiveSession(IMMDevice device, List<int> processIds)
     {
         object? managerObject = null;
         IAudioSessionEnumerator? sessions = null;
