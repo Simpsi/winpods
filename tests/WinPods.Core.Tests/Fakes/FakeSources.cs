@@ -67,6 +67,9 @@ internal sealed class FakeAapTransport : IAapTransport
 
     public int DisconnectCalls { get; private set; }
 
+    /// <summary>Decides how each sent packet completes, see <see cref="SendAsync"/>.</summary>
+    public Func<byte[], Task?>? SendHook { get; set; }
+
     public event EventHandler<byte[]>? PacketReceived;
     public event EventHandler<bool>? ConnectionChanged;
 
@@ -106,11 +109,20 @@ internal sealed class FakeAapTransport : IAapTransport
         return Task.FromResult(CompleteConnect(ConnectResult));
     }
 
+    /// <summary>
+    /// Like the driver bridge: fails with <see cref="InvalidOperationException"/> when no channel is open. Otherwise the
+    /// packet is recorded in <see cref="Sent"/> and the send completes with the task <see cref="SendHook"/> returns for
+    /// it (a gate's task holds it, a faulted task makes it fail), or immediately when the hook is null or returns null.
+    /// </summary>
     public Task SendAsync(ReadOnlyMemory<byte> packet, CancellationToken ct = default)
     {
+        if (!IsConnected)
+            return Task.FromException(new InvalidOperationException("The AAP channel is not connected."));
+
+        var bytes = packet.ToArray();
         lock (_gate)
-            _sent.Add(packet.ToArray());
-        return Task.CompletedTask;
+            _sent.Add(bytes);
+        return SendHook?.Invoke(bytes) ?? Task.CompletedTask;
     }
 
     public Task DisconnectAsync()

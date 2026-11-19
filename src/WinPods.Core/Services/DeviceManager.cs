@@ -273,6 +273,7 @@ public sealed class DeviceManager : IDeviceManager
     {
         var transport = ReadTransport();
         ConnectedDevice? previous;
+        ConnectedDevice? lateSession = null;
         int generation;
         bool deviceChanged;
         lock (_gate)
@@ -280,7 +281,6 @@ public sealed class DeviceManager : IDeviceManager
             if (_disposed)
                 return;
 
-            ApplyTransport_NoLock(transport);
             previous = _device;
             deviceChanged = !IsSameDevice(previous, device);
             _device = device; // Same device: only the name may have changed.
@@ -289,11 +289,13 @@ public sealed class DeviceManager : IDeviceManager
                 generation = ++_generation;
                 _identifiedModel = AirPodsModel.Unknown;
                 ResetAapData_NoLock();
+                ApplyTransport_NoLock(transport);
                 _aapLink = device is not null && _transportAvailable ? AapLink.Connecting : AapLink.None;
             }
             else
             {
                 generation = _generation;
+                lateSession = UpdateTransport_NoLock(transport);
             }
             Recompute_NoLock();
         }
@@ -303,6 +305,10 @@ public sealed class DeviceManager : IDeviceManager
         {
             Log.Info(device is null ? "AirPods disconnected" : $"AirPods connected: {device.Name}");
             _ = RunAapSessionAsync(device, previous, generation);
+        }
+        else if (lateSession is not null)
+        {
+            StartLateSession(lateSession, generation);
         }
     }
 
@@ -418,14 +424,20 @@ public sealed class DeviceManager : IDeviceManager
         try
         {
             var transport = ReadTransport();
+            ConnectedDevice? lateSession;
+            int generation;
             lock (_gate)
             {
                 if (_disposed)
                     return;
-                ApplyTransport_NoLock(transport);
+                lateSession = UpdateTransport_NoLock(transport);
+                generation = _generation;
                 Recompute_NoLock();
             }
             DispatchPending();
+
+            if (lateSession is not null)
+                StartLateSession(lateSession, generation);
         }
         catch (Exception ex)
         {
@@ -452,17 +464,8 @@ public sealed class DeviceManager : IDeviceManager
             if (previous is not null && _aap.IsConnected)
                 await _aap.DisconnectAsync().ConfigureAwait(false);
 
-            if (device is null || !IsCurrent(generation))
+            if (device is null || !TryClaimSession(generation, ReadTransport()))
                 return;
-
-            if (!_aap.IsAvailable)
-            {
-                SetAapLink(generation, AapLink.None);
-                return;
-            }
-
-            // Usually already set by the caller; makes a ConnectionChanged(true) raised by ConnectAsync a no-op.
-            SetAapLink(generation, AapLink.Connecting);
 
             if (!_aap.IsConnected && !await _aap.ConnectAsync(device.BluetoothAddress, ct).ConfigureAwait(false))
             {
@@ -534,10 +537,50 @@ public sealed class DeviceManager : IDeviceManager
         }
     }
 
-    private bool IsCurrent(int generation)
+    /// <summary>
+    /// Starts a session for the connected device after the transport became available while no session was active or
+    /// starting (<see cref="UpdateTransport_NoLock"/> already set the link to <see cref="AapLink.Connecting"/>).
+    /// </summary>
+    private void StartLateSession(ConnectedDevice device, int generation)
     {
+        Log.Info($"AAP transport available: starting a session for {device.Name}");
+        _ = RunAapSessionAsync(device, previous: null, generation);
+    }
+
+    /// <summary>
+    /// Called by a session that holds <see cref="_aapSession"/>, right before it connects. Applies a fresh transport
+    /// reading and marks the link <see cref="AapLink.Connecting"/>, which makes a <c>ConnectionChanged(true)</c> raised by
+    /// <see cref="IAapTransport.ConnectAsync"/> a no-op. Returns false when the device changed, the transport is
+    /// unavailable or an earlier session already set this device up.
+    /// </summary>
+    private bool TryClaimSession(int generation, TransportInfo transport)
+    {
+        bool claimed;
         lock (_gate)
-            return !_disposed && generation == _generation;
+        {
+            if (_disposed || generation != _generation)
+                return false;
+
+            ApplyTransport_NoLock(transport);
+            if (!_transportAvailable)
+            {
+                if (_aapLink == AapLink.Connecting)
+                    _aapLink = AapLink.None; // The next refresh that sees the transport available starts a session.
+                claimed = false;
+            }
+            else if (_aapLink == AapLink.Ready)
+            {
+                claimed = false;
+            }
+            else
+            {
+                _aapLink = AapLink.Connecting;
+                claimed = true;
+            }
+            Recompute_NoLock();
+        }
+        DispatchPending();
+        return claimed;
     }
 
     private void SetAapLink(int generation, AapLink link)
@@ -575,6 +618,21 @@ public sealed class DeviceManager : IDeviceManager
     {
         _transportAvailable = transport.Available;
         _transportUnavailableReason = transport.UnavailableReason;
+    }
+
+    /// <summary>
+    /// Applies a fresh transport reading for the current device. When the transport is available, a device is connected
+    /// and no session is active or starting (the driver appeared while the AirPods were already connected), marks the
+    /// link <see cref="AapLink.Connecting"/> and returns the device: the caller starts the session outside the lock.
+    /// </summary>
+    private ConnectedDevice? UpdateTransport_NoLock(TransportInfo transport)
+    {
+        ApplyTransport_NoLock(transport);
+        if (!_transportAvailable || _device is null || _aapLink != AapLink.None)
+            return null;
+
+        _aapLink = AapLink.Connecting;
+        return _device;
     }
 
     private void ResetAapData_NoLock()

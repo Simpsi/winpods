@@ -6,7 +6,7 @@ using WinPods.Core.Tests.Fakes;
 
 namespace WinPods.Core.Tests;
 
-public class DeviceManagerTests
+public partial class DeviceManagerTests
 {
     private const ulong MaxAddress = 0x0011_2233_4455;
     private static readonly ConnectedDevice Max = new(@"BTHENUM\max", "Simon’s AirPods Max", MaxAddress);
@@ -794,8 +794,7 @@ public class DeviceManagerTests
 
         public Harness(bool aapAvailable = true)
         {
-            Aap.IsAvailable = aapAvailable;
-            Aap.UnavailableReason = aapAvailable ? null : DriverMissing;
+            SetTransportAvailable(aapAvailable);
             Manager = new DeviceManager(Connection, Advertisements, Aap, Microphone, Settings, Time, Background);
             Manager.StateChanged += (_, state) =>
             {
@@ -829,6 +828,13 @@ public class DeviceManagerTests
                 lock (_eventsGate)
                     return _events.Count == 0 ? null : _events[^1];
             }
+        }
+
+        /// <summary>What the transport reports; the manager re-reads it on its refresh timer and on device events.</summary>
+        public void SetTransportAvailable(bool available)
+        {
+            Aap.IsAvailable = available;
+            Aap.UnavailableReason = available ? null : DriverMissing;
         }
 
         public void Advertise(ulong address, short rssi, string header) =>
