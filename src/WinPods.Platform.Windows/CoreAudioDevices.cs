@@ -63,7 +63,7 @@ internal static class CoreAudioDevices
         return null;
     }
 
-    /// <summary>Reads the naming and enumerator properties; null when the property store cannot be opened.</summary>
+    /// <summary>Reads the naming, enumerator and container properties; null when the property store cannot be opened.</summary>
     public static EndpointProperties? ReadProperties(IMMDevice device)
     {
         IPropertyStore? store = null;
@@ -75,7 +75,8 @@ internal static class CoreAudioDevices
                 ReadString(store, PropertyKeys.DeviceDescription),
                 ReadString(store, PropertyKeys.DeviceInterfaceFriendlyName),
                 ReadString(store, PropertyKeys.DeviceEnumeratorName),
-                ReadString(store, PropertyKeys.AudioEndpointControllerId));
+                ReadString(store, PropertyKeys.AudioEndpointControllerId),
+                ReadContainerId(store));
         }
         catch (Exception ex)
         {
@@ -100,7 +101,8 @@ internal static class CoreAudioDevices
             flow,
             isBluetooth,
             isHandsFree,
-            IsEnabled: state == DeviceStates.Active);
+            IsEnabled: state == DeviceStates.Active,
+            ContainerId: properties.ContainerId);
         return new EndpointDetails(endpoint, properties.EnumeratorName, state);
     }
 
@@ -178,6 +180,43 @@ internal static class CoreAudioDevices
         }
     }
 
+    /// <summary>PKEY_Device_ContainerId, normalized by <see cref="ContainerIds"/>; null when missing or unreadable.</summary>
+    private static string? ReadContainerId(IPropertyStore store)
+    {
+        var key = PropertyKeys.DeviceContainerId;
+        PropVariant value;
+        try
+        {
+            if (store.GetValue(ref key, out value) < 0) return null;
+        }
+        catch (Exception ex)
+        {
+            PropertyWarnings.Warn($"Audio: could not read an endpoint container id: {ex.Describe()}");
+            return null;
+        }
+
+        try
+        {
+            if (value.Pointer == IntPtr.Zero) return null;
+            return value.VarType switch
+            {
+                CoreAudioConstants.VtClsid => ContainerIds.FromGuid(Marshal.PtrToStructure<Guid>(value.Pointer)),
+                CoreAudioConstants.VtLpwstr => ContainerIds.FromValue(Marshal.PtrToStringUni(value.Pointer)),
+                CoreAudioConstants.VtBstr => ContainerIds.FromValue(Marshal.PtrToStringBSTR(value.Pointer)),
+                _ => null,
+            };
+        }
+        catch (Exception ex)
+        {
+            PropertyWarnings.Warn($"Audio: could not decode an endpoint container id: {ex.Describe()}");
+            return null;
+        }
+        finally
+        {
+            CoreAudioNative.PropVariantClear(ref value);
+        }
+    }
+
     /// <summary>"{1}.BTHHFENUM\BthHFPAudio\…" → "BTHHFENUM\BthHFPAudio\…".</summary>
     private static string StripControllerPrefix(string? controllerId)
     {
@@ -199,14 +238,16 @@ internal static class CoreAudioDevices
 }
 
 /// <summary>String properties of an endpoint's property store (any of them may be missing).</summary>
+/// <param name="ContainerId">PKEY_Device_ContainerId as a lowercase GUID without braces.</param>
 internal sealed record EndpointProperties(
     string? FriendlyName,
     string? Description,
     string? InterfaceName,
     string? EnumeratorName,
-    string? ControllerId)
+    string? ControllerId,
+    string? ContainerId)
 {
-    public static EndpointProperties Empty { get; } = new(null, null, null, null, null);
+    public static EndpointProperties Empty { get; } = new(null, null, null, null, null, null);
 
     /// <summary>"Headphones (AirPods Max)" — composed from description + adapter name when the friendly name is missing.</summary>
     public string? DisplayName
