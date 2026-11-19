@@ -32,7 +32,6 @@ public sealed record NoiseModeOption(NoiseControlMode? Mode, string Name)
 public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 {
     private const string RepositoryUri = "https://github.com/Simpsi/winpods";
-    private const string NoiseControlHelpUri = "https://github.com/Simpsi/winpods#readme";
     private const string NotificationSettingsUri = "ms-settings:notifications";
     private const int MinLowBatteryThreshold = 5;
     private const int MaxLowBatteryThreshold = 50;
@@ -130,19 +129,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private NoiseModeOption? _selectedDefaultNoiseMode;
 
-    /// <summary>Green dot: the device is connected and noise control works.</summary>
+    /// <summary>The device is connected and noise control works.</summary>
     [ObservableProperty]
     private bool _isNoiseControlReady;
-
-    /// <summary>Orange dot: something (usually the missing driver) blocks noise control.</summary>
-    [ObservableProperty]
-    private bool _isNoiseControlBlocked;
-
-    [ObservableProperty]
-    private string _noiseControlStatus = "Not connected";
-
-    [ObservableProperty]
-    private string _noiseControlDetail = string.Empty;
 
     [ObservableProperty]
     private string _defaultNoiseModeHint = string.Empty;
@@ -164,6 +153,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IAudioEndpointService audio,
         INotificationService notifications,
         IDiagnosticsExporter diagnosticsExporter,
+        IDriverSetupService driverSetup,
         Dispatcher dispatcher)
     {
         _deviceManager = deviceManager;
@@ -173,6 +163,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _notifications = notifications;
         _dispatcher = dispatcher;
         Diagnostics = new DiagnosticsViewModel(diagnosticsExporter, dispatcher);
+        Setup = new NoiseControlSetupViewModel(driverSetup);
 
         NoiseModeOptions = new NoiseModeOption[]
         {
@@ -195,6 +186,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _audio.EndpointsChanged += OnEndpointsChanged;
 
         _ = RefreshMicrophonesAsync();
+        _ = Setup.RefreshAsync();
     }
 
     public bool IsDisconnected => !IsConnected;
@@ -212,6 +204,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>About page: "Export Diagnostics…".</summary>
     public DiagnosticsViewModel Diagnostics { get; }
 
+    /// <summary>Noise Control page: driver status rows and the "Set Up Noise Control…" sheet.</summary>
+    public NoiseControlSetupViewModel Setup { get; }
+
     public void Dispose()
     {
         if (_disposed)
@@ -221,6 +216,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _settings.Changed -= OnSettingsChanged;
         _audio.EndpointsChanged -= OnEndpointsChanged;
         Diagnostics.Dispose();
+        Setup.Dispose();
     }
 
     // ── Commands ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -241,9 +237,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenRepository() => ShellLauncher.Open(RepositoryUri);
-
-    [RelayCommand]
-    private void OpenNoiseControlHelp() => ShellLauncher.Open(NoiseControlHelpUri);
 
     [RelayCommand]
     private void OpenNotificationSettings() => ShellLauncher.Open(NotificationSettingsUri);
@@ -275,27 +268,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AutoPauseTitle = isHeadset ? "Pause media when you take them off" : "Pause media when you take them out";
         AutoResumeTitle = isHeadset ? "Resume when you put them back on" : "Resume when you put them back in";
 
-        // The device manager reports a reason while disconnected too when the driver itself is missing.
-        var reason = string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
-            ? null
-            : state.NoiseControlUnavailableReason.Trim();
         IsNoiseControlReady = state.IsConnected && state.NoiseControlAvailable;
-        IsNoiseControlBlocked = !IsNoiseControlReady && (state.IsConnected || reason is not null);
-        if (IsNoiseControlReady)
-        {
-            NoiseControlStatus = "Available";
-            NoiseControlDetail = "Switch modes from the WinPods panel in the notification area.";
-        }
-        else if (IsNoiseControlBlocked)
-        {
-            NoiseControlStatus = "Unavailable";
-            NoiseControlDetail = reason ?? "Noise control isn't available right now.";
-        }
-        else
-        {
-            NoiseControlStatus = "Not connected";
-            NoiseControlDetail = $"Connect your {_modelName} to use noise control.";
-        }
+        Setup.UpdateDevice(state.IsConnected, state.NoiseControlAvailable, _modelName);
 
         DefaultNoiseModeHint = IsNoiseControlReady
             ? $"Applied each time your {_modelName} connect."

@@ -398,6 +398,35 @@
         </Setter>
     </Style>
 
+    <!-- ───────────────────────── StatusIndicator (8 px dot + Callout label) ───────────────────────── -->
+
+    <Style TargetType="{x:Type controls:StatusIndicator}">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:StatusIndicator}">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Ellipse x:Name="Dot" Width="8" Height="8" VerticalAlignment="Center"
+                                 Fill="{DynamicResource TertiaryLabelBrush}" />
+                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   Text="{TemplateBinding Text}" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Level" Value="Positive">
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource GreenBrush}" />
+                        </Trigger>
+                        <Trigger Property="Level" Value="Warning">
+                            <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource OrangeBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ───────────────────────── SidebarItem (System Settings sidebar page) ───────────────────────── -->
 
     <Style TargetType="{x:Type controls:SidebarItem}">

@@ -30,6 +30,7 @@ public partial class App : Application
     private IAutostartService _autostart = null!;
     private IAudioEndpointService _audio = null!;
     private IDiagnosticsExporter _diagnosticsExporter = null!;
+    private IDriverSetupService _driverSetup = null!;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -72,6 +73,7 @@ public partial class App : Application
             DeviceManager = new DemoDeviceManager(scenario);
             _autostart = new DemoAutostartService();
             _diagnosticsExporter = new DemoDiagnosticsExporter();
+            _driverSetup = new DemoDriverSetup(scenario);
             var demoAudio = new DemoAudioEndpointService();
             _audio = demoAudio;
             _disposables.AddRange(new IDisposable[] { DeviceManager, demoAudio });
@@ -92,6 +94,7 @@ public partial class App : Application
             _audio = audio;
             _autostart = new WindowsAutostartService();
             _diagnosticsExporter = new DiagnosticsExporter();
+            _driverSetup = new WindowsDriverSetup(aap);
 
             if (isFirstRun)
                 ApplyFirstRunAutostart();
@@ -229,7 +232,7 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {
