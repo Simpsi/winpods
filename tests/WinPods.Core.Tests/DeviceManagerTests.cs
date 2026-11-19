@@ -269,7 +269,7 @@ public partial class DeviceManagerTests
     }
 
     [Fact]
-    public async Task Aap_ConnectFailure_ReportsReason()
+    public async Task Aap_ConnectFailure_ReportsRetryPending()
     {
         using var h = new Harness();
         h.Aap.ConnectResult = false;
@@ -278,7 +278,7 @@ public partial class DeviceManagerTests
         h.Connection.Connect(Max);
 
         Assert.False(h.Manager.State.NoiseControlAvailable);
-        Assert.Equal(DeviceManager.ConnectFailedReason, h.Manager.State.NoiseControlUnavailableReason);
+        Assert.Equal(DeviceManager.RetryPendingReason, h.Manager.State.NoiseControlUnavailableReason);
         Assert.Empty(h.Aap.Sent);
         Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation));
     }
@@ -354,7 +354,7 @@ public partial class DeviceManagerTests
         Assert.Equal(80, state.Battery.Headset.Percent);
         Assert.Null(state.NoiseControl);
         Assert.False(state.NoiseControlAvailable);
-        Assert.Equal(DeviceManager.NotConnectedReason, state.NoiseControlUnavailableReason);
+        Assert.Equal(DeviceManager.RetryPendingReason, state.NoiseControlUnavailableReason);
         Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.Transparency));
     }
 

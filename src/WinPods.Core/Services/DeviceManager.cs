@@ -31,6 +31,15 @@ namespace WinPods.Core.Services;
 /// <see cref="DeviceState.ContainerId"/> is the connected device's <see cref="ConnectedDevice.ContainerId"/> normalized to a
 /// lowercase GUID without braces (null while disconnected), so automations can match the device's audio endpoints.
 /// </para>
+/// <para>
+/// AAP session (connect + setup packets), serialized so two connects never overlap. Started when a device connects,
+/// when the transport reconnects on its own, and when the transport becomes available (re-read every
+/// <see cref="RefreshInterval"/>) while a device is connected and no session is active or starting. A failed connect
+/// or setup, or a channel that closes while the device stays connected, is retried after <see cref="RetryDelay"/>
+/// (2 s, 4 s, 8 s … capped at 60 s) on the injected <see cref="TimeProvider"/>; the backoff restarts after a successful
+/// setup, a disconnect or a device change, and Dispose cancels a pending retry. While the transport is unavailable
+/// nothing is retried: its return starts a session right away.
+/// </para>
 /// </remarks>
 public sealed class DeviceManager : IDeviceManager
 {
@@ -43,9 +52,15 @@ public sealed class DeviceManager : IDeviceManager
     /// <summary>Minimum interval between publications that only refresh <see cref="DeviceState.LastAdvertisement"/>.</summary>
     internal static readonly TimeSpan LastSeenResolution = TimeSpan.FromSeconds(10);
 
+    /// <summary>Delay before the first retry of a failed AAP connect or a dropped channel; doubles per failure.</summary>
+    internal static readonly TimeSpan RetryInitialDelay = TimeSpan.FromSeconds(2);
+
+    /// <summary>Upper bound of the retry backoff.</summary>
+    internal static readonly TimeSpan RetryMaxDelay = TimeSpan.FromSeconds(60);
+
     internal const string DefaultTransportUnavailableReason = "Noise control is not available on this PC.";
     internal const string ConnectingReason = "Connecting to noise control...";
-    internal const string ConnectFailedReason = "Could not connect to the noise control channel.";
+    internal const string RetryPendingReason = "Still connecting to AirPods noise control…";
     internal const string NotConnectedReason = "Noise control is not connected.";
 
     private readonly IConnectionMonitor _connection;
@@ -79,6 +94,10 @@ public sealed class DeviceManager : IDeviceManager
     private int _generation;
     private AirPodsModel _identifiedModel;
     private AapLink _aapLink;
+    private ITimer? _retryTimer;   // armed while _aapLink == RetryPending
+    private int _retryId;          // identifies the armed retry; bumped whenever it is cancelled
+    private int _retryFailures;    // consecutive failed attempts for the current device
+    private int _channelEpoch;     // bumped on every ConnectionChanged(false)
     private IReadOnlyList<AapBatteryComponent>? _aapBattery;
     private AapEarDetectionNotification? _aapEar;
     private NoiseControlMode? _aapNoiseControl;
@@ -226,6 +245,7 @@ public sealed class DeviceManager : IDeviceManager
             timer = _timer;
             _timer = null;
             started = _started;
+            ResetRetry_NoLock();
         }
 
         timer?.Dispose();
@@ -289,6 +309,7 @@ public sealed class DeviceManager : IDeviceManager
                 generation = ++_generation;
                 _identifiedModel = AirPodsModel.Unknown;
                 ResetAapData_NoLock();
+                ResetRetry_NoLock();
                 ApplyTransport_NoLock(transport);
                 _aapLink = device is not null && _transportAvailable ? AapLink.Connecting : AapLink.None;
             }
@@ -378,35 +399,44 @@ public sealed class DeviceManager : IDeviceManager
 
     private void OnAapConnectionChanged(object? sender, bool connected)
     {
-        ConnectedDevice? device;
+        var transport = ReadTransport();
+        ConnectedDevice? device = null;
+        string? dropped = null;
+        TimeSpan? retryDelay = null;
         int generation;
         lock (_gate)
         {
             if (_disposed)
                 return;
 
+            ApplyTransport_NoLock(transport);
             if (!connected)
             {
-                if (_aapLink == AapLink.Ready)
-                    _aapLink = AapLink.None;
+                // A session that is still setting up compares the epoch before it reports Ready.
+                _channelEpoch++;
                 ResetAapData_NoLock();
-                Recompute_NoLock();
-                device = null;
+                if (_aapLink == AapLink.Ready)
+                {
+                    // The channel of an established session closed while the device stays connected. Our own
+                    // DisconnectAsync on a device change never gets here: the link already belongs to the new device.
+                    dropped = _device?.Name;
+                    retryDelay = ScheduleRetry_NoLock();
+                }
             }
-            else if (_device is not null && _aapLink is AapLink.None or AapLink.Failed)
+            else if (_device is not null && _aapLink is AapLink.None or AapLink.RetryPending)
             {
                 // The transport (re)connected on its own: run the setup sequence again.
+                CancelRetry_NoLock();
                 _aapLink = AapLink.Connecting;
-                Recompute_NoLock();
                 device = _device;
             }
-            else
-            {
-                device = null;
-            }
             generation = _generation;
+            Recompute_NoLock();
         }
         DispatchPending();
+
+        if (dropped is not null)
+            Log.Warn($"AAP channel to {dropped} closed{DescribeRetry(retryDelay)}");
 
         // Off the transport's callback thread: the session calls back into the transport. Task.Run on _background.
         if (device is not null)
@@ -448,9 +478,10 @@ public sealed class DeviceManager : IDeviceManager
     // ── AAP session ──────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Serialized by <see cref="_aapSession"/>: closes the channel of <paramref name="previous"/>, then connects to
-    /// <paramref name="device"/> (unless the transport is already connected), sends the setup packets and applies
-    /// <see cref="AppSettings.DefaultNoiseControlOnConnect"/>.
+    /// Serialized by <see cref="_aapSession"/>, so two connects never overlap: closes the channel of
+    /// <paramref name="previous"/>, then connects to <paramref name="device"/> (unless the transport is already
+    /// connected), sends the setup packets and applies <see cref="AppSettings.DefaultNoiseControlOnConnect"/>.
+    /// A failed connect or setup arms the next retry (<see cref="ScheduleRetry_NoLock"/>).
     /// </summary>
     private async Task RunAapSessionAsync(ConnectedDevice? device, ConnectedDevice? previous, int generation)
     {
@@ -464,29 +495,47 @@ public sealed class DeviceManager : IDeviceManager
             if (previous is not null && _aap.IsConnected)
                 await _aap.DisconnectAsync().ConfigureAwait(false);
 
-            if (device is null || !TryClaimSession(generation, ReadTransport()))
+            if (device is null || !TryClaimSession(generation, ReadTransport(), out var epoch))
                 return;
 
             if (!_aap.IsConnected && !await _aap.ConnectAsync(device.BluetoothAddress, ct).ConfigureAwait(false))
             {
-                Log.Warn($"AAP connection to {device.Name} failed");
-                SetAapLink(generation, AapLink.Failed);
+                FailAttempt(generation, $"AAP connection to {device.Name} failed");
                 return;
             }
 
             foreach (var packet in AapPackets.SetupSequence())
                 await _aap.SendAsync(packet, ct).ConfigureAwait(false);
 
-            NoiseControlMode? defaultMode;
+            NoiseControlMode? defaultMode = null;
+            TimeSpan? retryDelay = null;
+            bool lost;
             lock (_gate)
             {
                 if (_disposed || generation != _generation)
                     return;
-                _aapLink = AapLink.Ready;
+
+                // The channel closed while the setup packets were in flight: the transport may still have accepted them.
+                lost = epoch != _channelEpoch;
+                if (lost)
+                {
+                    retryDelay = ScheduleRetry_NoLock();
+                }
+                else
+                {
+                    _aapLink = AapLink.Ready;
+                    _retryFailures = 0;
+                    defaultMode = _defaultNoiseControl is { } mode && IsModeSupported(CurrentModel_NoLock(), mode) ? mode : null;
+                }
                 Recompute_NoLock();
-                defaultMode = _defaultNoiseControl is { } mode && IsModeSupported(CurrentModel_NoLock(), mode) ? mode : null;
             }
             DispatchPending();
+
+            if (lost)
+            {
+                Log.Warn($"AAP channel to {device.Name} closed during setup{DescribeRetry(retryDelay)}");
+                return;
+            }
             Log.Info($"AAP ready for {device.Name}");
 
             if (defaultMode is { } initialMode)
@@ -498,8 +547,7 @@ public sealed class DeviceManager : IDeviceManager
         }
         catch (Exception ex)
         {
-            Log.Error("AAP session setup failed", ex);
-            SetAapLink(generation, AapLink.Failed);
+            FailAttempt(generation, "AAP session setup failed", ex);
         }
         finally
         {
@@ -551,24 +599,29 @@ public sealed class DeviceManager : IDeviceManager
     /// Called by a session that holds <see cref="_aapSession"/>, right before it connects. Applies a fresh transport
     /// reading and marks the link <see cref="AapLink.Connecting"/>, which makes a <c>ConnectionChanged(true)</c> raised by
     /// <see cref="IAapTransport.ConnectAsync"/> a no-op. Returns false when the device changed, the transport is
-    /// unavailable or an earlier session already set this device up.
+    /// unavailable, or an earlier session already set this device up or armed a retry for it.
     /// </summary>
-    private bool TryClaimSession(int generation, TransportInfo transport)
+    /// <param name="epoch">The channel epoch the session compares before it reports <see cref="AapLink.Ready"/>.</param>
+    private bool TryClaimSession(int generation, TransportInfo transport, out int epoch)
     {
         bool claimed;
         lock (_gate)
         {
+            epoch = _channelEpoch;
             if (_disposed || generation != _generation)
                 return false;
 
             ApplyTransport_NoLock(transport);
             if (!_transportAvailable)
             {
-                if (_aapLink == AapLink.Connecting)
+                if (_aapLink is AapLink.Connecting or AapLink.RetryPending)
+                {
+                    CancelRetry_NoLock();
                     _aapLink = AapLink.None; // The next refresh that sees the transport available starts a session.
+                }
                 claimed = false;
             }
-            else if (_aapLink == AapLink.Ready)
+            else if (_aapLink is AapLink.Ready or AapLink.RetryPending)
             {
                 claimed = false;
             }
@@ -583,17 +636,119 @@ public sealed class DeviceManager : IDeviceManager
         return claimed;
     }
 
-    private void SetAapLink(int generation, AapLink link)
+    /// <summary>A connect or setup attempt for <paramref name="generation"/> failed: arm the next retry.</summary>
+    private void FailAttempt(int generation, string what, Exception? error = null)
     {
+        TimeSpan? retryDelay = null;
+        var current = false;
         lock (_gate)
         {
-            if (_disposed || generation != _generation)
-                return;
-            _aapLink = link;
-            Recompute_NoLock();
+            if (!_disposed && generation == _generation)
+            {
+                current = true;
+                retryDelay = ScheduleRetry_NoLock();
+                Recompute_NoLock();
+            }
         }
         DispatchPending();
+
+        var message = current ? what + DescribeRetry(retryDelay) : what;
+        if (error is null)
+            Log.Warn(message);
+        else
+            Log.Error(message, error);
     }
+
+    /// <summary>
+    /// After a failed attempt or a dropped channel of the current device: marks the link
+    /// <see cref="AapLink.RetryPending"/> and arms a one-shot timer with the next backoff delay (<see cref="RetryDelay"/>),
+    /// which is returned. Without a device or an available transport no retry is armed and the link becomes
+    /// <see cref="AapLink.None"/>; the refresh that sees the transport available again starts a session.
+    /// </summary>
+    private TimeSpan? ScheduleRetry_NoLock()
+    {
+        CancelRetry_NoLock();
+        if (_disposed || _device is null || !_transportAvailable)
+        {
+            _aapLink = AapLink.None;
+            return null;
+        }
+
+        _retryFailures++;
+        var delay = RetryDelay(_retryFailures);
+        var id = _retryId;
+        _aapLink = AapLink.RetryPending;
+        _retryTimer = _time.CreateTimer(_ => OnRetryTimer(id), null, delay, Timeout.InfiniteTimeSpan);
+        return delay;
+    }
+
+    /// <summary>Disarms the pending retry, if any; a callback that already started sees a stale id and does nothing.</summary>
+    private void CancelRetry_NoLock()
+    {
+        _retryId++;
+        _retryTimer?.Dispose();
+        _retryTimer = null;
+    }
+
+    /// <summary>Disarms the pending retry and restarts the backoff (device change, disconnect, dispose).</summary>
+    private void ResetRetry_NoLock()
+    {
+        CancelRetry_NoLock();
+        _retryFailures = 0;
+    }
+
+    private void OnRetryTimer(int id)
+    {
+        try
+        {
+            var transport = ReadTransport();
+            ConnectedDevice? device = null;
+            int generation;
+            lock (_gate)
+            {
+                // A current id implies _aapLink == RetryPending: every transition away from it cancels the retry.
+                if (_disposed || id != _retryId)
+                    return;
+
+                CancelRetry_NoLock();
+                ApplyTransport_NoLock(transport);
+                if (_device is not null && _transportAvailable)
+                {
+                    _aapLink = AapLink.Connecting;
+                    device = _device;
+                }
+                else
+                {
+                    _aapLink = AapLink.None;
+                }
+                generation = _generation;
+                Recompute_NoLock();
+            }
+            DispatchPending();
+
+            if (device is not null)
+            {
+                Log.Info($"AAP: retrying the connection to {device.Name}");
+                _ = RunAapSessionAsync(device, previous: null, generation);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AAP retry failed", ex);
+        }
+    }
+
+    /// <summary>Delay before retry number <paramref name="failures"/> (1-based): 2 s, 4 s, 8 s … capped at 60 s.</summary>
+    internal static TimeSpan RetryDelay(int failures)
+    {
+        var delay = RetryInitialDelay;
+        for (var i = 1; i < failures && delay < RetryMaxDelay; i++)
+            delay += delay;
+        return delay < RetryMaxDelay ? delay : RetryMaxDelay;
+    }
+
+    private static string DescribeRetry(TimeSpan? delay) =>
+        delay is { } d ? $"; retrying in {d.TotalSeconds:0} s" : string.Empty;
 
     // ── State computation (all *_NoLock methods require _gate) ───────────────
 
@@ -628,7 +783,18 @@ public sealed class DeviceManager : IDeviceManager
     private ConnectedDevice? UpdateTransport_NoLock(TransportInfo transport)
     {
         ApplyTransport_NoLock(transport);
-        if (!_transportAvailable || _device is null || _aapLink != AapLink.None)
+        if (!_transportAvailable)
+        {
+            if (_aapLink == AapLink.RetryPending)
+            {
+                // Retrying is pointless without the driver; its return starts a fresh session (see below).
+                CancelRetry_NoLock();
+                _aapLink = AapLink.None;
+            }
+            return null;
+        }
+
+        if (_device is null || _aapLink != AapLink.None)
             return null;
 
         _aapLink = AapLink.Connecting;
@@ -711,7 +877,7 @@ public sealed class DeviceManager : IDeviceManager
         {
             AapLink.Ready => (true, null),
             AapLink.Connecting => (false, ConnectingReason),
-            AapLink.Failed => (false, ConnectFailedReason),
+            AapLink.RetryPending => (false, RetryPendingReason),
             _ => (false, NotConnectedReason),
         };
     }
@@ -949,10 +1115,17 @@ public sealed class DeviceManager : IDeviceManager
 
     private enum AapLink
     {
+        /// <summary>No session: no device, no transport, or nothing started yet.</summary>
         None,
+
+        /// <summary>A session is connecting or sending the setup packets.</summary>
         Connecting,
+
+        /// <summary>The channel is open and set up; noise control can be used.</summary>
         Ready,
-        Failed,
+
+        /// <summary>The last attempt failed or the channel dropped; <see cref="_retryTimer"/> starts the next one.</summary>
+        RetryPending,
     }
 
     private enum ModelFamily
