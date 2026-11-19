@@ -22,12 +22,14 @@ public interface IAdvertisementSource : IDisposable
 /// <summary>A paired AirPods device currently connected over Bluetooth Classic.</summary>
 /// <param name="BatteryPercent">Windows' own HFP battery reading (PnP property {104EA319-…} 2), used as a fallback when no BLE broadcast is received.</param>
 /// <param name="ModelHint">Model derived from PnP hardware/product id when available, so renamed devices are matched reliably.</param>
+/// <param name="ContainerId">PnP container id (DEVPKEY_Device_ContainerId). Shared with the device's audio endpoints — prefer it over name matching.</param>
 public sealed record ConnectedDevice(
     string DeviceId,
     string Name,
     ulong BluetoothAddress,
     int? BatteryPercent = null,
-    AirPodsModel ModelHint = AirPodsModel.Unknown);
+    AirPodsModel ModelHint = AirPodsModel.Unknown,
+    string? ContainerId = null);
 
 public interface IConnectionMonitor : IDisposable
 {
@@ -58,11 +60,23 @@ public enum AudioFlow { Render, Capture }
 public enum AudioRole { Console, Multimedia, Communications }
 
 /// <param name="IsHandsFree">True for the Bluetooth Hands-Free (HFP) endpoint, which degrades audio to mono/low quality when active.</param>
-public sealed record AudioEndpoint(string Id, string FriendlyName, AudioFlow Flow, bool IsBluetooth, bool IsHandsFree, bool IsEnabled);
+/// <param name="ContainerId">PnP container id of the physical device; equals <see cref="ConnectedDevice.ContainerId"/> for the AirPods' endpoints.</param>
+public sealed record AudioEndpoint(
+    string Id,
+    string FriendlyName,
+    AudioFlow Flow,
+    bool IsBluetooth,
+    bool IsHandsFree,
+    bool IsEnabled,
+    string? ContainerId = null);
 
 public interface IAudioEndpointService : IDisposable
 {
     event EventHandler? EndpointsChanged;
+    /// <summary>
+    /// Render: active endpoints only. Capture: active AND disabled endpoints (so a hidden hands-free mic can be
+    /// re-enabled) — filter on <see cref="AudioEndpoint.IsEnabled"/> when offering choices to the user.
+    /// </summary>
     IReadOnlyList<AudioEndpoint> GetEndpoints(AudioFlow flow);
     AudioEndpoint? GetDefault(AudioFlow flow, AudioRole role);
     bool TrySetDefault(string endpointId, AudioRole role);
