@@ -501,6 +501,54 @@ public class DeviceManagerTests
     }
 
     [Fact]
+    public async Task ContainerId_IsPublishedNormalizedAndClearedOnDisconnect()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max with { ContainerId = "{3F2504E0-4F89-11D3-9A0C-0305E82C3301}" });
+
+        var state = h.Manager.State;
+        Assert.Equal("3f2504e0-4f89-11d3-9a0c-0305e82c3301", state.ContainerId);
+        Assert.Same(state, h.LastEvent);
+
+        h.Connection.Disconnect();
+
+        state = h.Manager.State;
+        Assert.False(state.IsConnected);
+        Assert.Null(state.ContainerId);
+        Assert.Same(state, h.LastEvent);
+    }
+
+    [Fact]
+    public async Task ContainerId_IsNullWhenUnknown()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max);
+
+        Assert.True(h.Manager.State.IsConnected);
+        Assert.Null(h.Manager.State.ContainerId);
+    }
+
+    [Fact]
+    public async Task ContainerId_UpdatesForSameDevice()
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        var events = h.EventCount;
+
+        h.Connection.Connect(Max with { ContainerId = "3f2504e0-4f89-11d3-9a0c-0305e82c3301" });
+
+        Assert.Equal("3f2504e0-4f89-11d3-9a0c-0305e82c3301", h.Manager.State.ContainerId);
+        Assert.Equal(events + 1, h.EventCount);
+        Assert.Single(h.Aap.ConnectCalls); // not treated as a new connection
+        Assert.Equal(0, h.Aap.DisconnectCalls);
+    }
+
+    [Fact]
     public async Task WindowsBattery_UsesModelHintForRenamedMax()
     {
         using var h = new Harness(aapAvailable: false);
