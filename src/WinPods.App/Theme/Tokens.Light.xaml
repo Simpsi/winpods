@@ -11,13 +11,18 @@
     <Color x:Key="OrangeColor">#FFFF9500</Color>
     <Color x:Key="RedColor">#FFFF3B30</Color>
     <Color x:Key="LabelColor">#FF000000</Color>
-    <Color x:Key="SecondaryLabelColor">#993C3C43</Color>
+    <!-- Opaque so secondary text keeps >= 4.5:1 on every grouped background (Apple's 60 % alpha does not). -->
+    <Color x:Key="SecondaryLabelColor">#FF6E6E73</Color>
+    <!-- Decoration only (capsule outlines, idle dots, scroll thumbs): never for text. -->
     <Color x:Key="TertiaryLabelColor">#4D3C3C43</Color>
     <Color x:Key="SeparatorColor">#4A3C3C43</Color>
     <Color x:Key="GroupedBackgroundColor">#FFF2F2F7</Color>
     <Color x:Key="SecondaryGroupedBackgroundColor">#FFFFFFFF</Color>
     <Color x:Key="TertiaryFillColor">#1F767680</Color>
     <Color x:Key="ControlCenterTileColor">#B3FFFFFF</Color>
+    <Color x:Key="GrayColor">#FF8E8E93</Color>
+    <Color x:Key="PinkColor">#FFFF2D55</Color>
+    <Color x:Key="IndigoColor">#FF5856D6</Color>
 
     <!-- Derived tokens (not in Apple's palette; chosen to sit with it) -->
     <Color x:Key="OnAccentColor">#FFFFFFFF</Color>
@@ -27,6 +32,9 @@
     <Color x:Key="ToggleKnobColor">#FFFFFFFF</Color>
     <Color x:Key="HoverOverlayColor">#0D000000</Color>
     <Color x:Key="PressedOverlayColor">#1F000000</Color>
+    <Color x:Key="SidebarBackgroundColor">#FFF9F9FB</Color>
+    <!-- Settings content pane over Mica: tints the backdrop towards GroupedBackground. -->
+    <Color x:Key="MicaContentTintColor">#B3F2F2F7</Color>
 
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
@@ -40,6 +48,9 @@
     <SolidColorBrush x:Key="SecondaryGroupedBackgroundBrush" Color="{StaticResource SecondaryGroupedBackgroundColor}" />
     <SolidColorBrush x:Key="TertiaryFillBrush" Color="{StaticResource TertiaryFillColor}" />
     <SolidColorBrush x:Key="ControlCenterTileBrush" Color="{StaticResource ControlCenterTileColor}" />
+    <SolidColorBrush x:Key="GrayBrush" Color="{StaticResource GrayColor}" />
+    <SolidColorBrush x:Key="PinkBrush" Color="{StaticResource PinkColor}" />
+    <SolidColorBrush x:Key="IndigoBrush" Color="{StaticResource IndigoColor}" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
     <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{StaticResource FlyoutBackgroundColor}" />
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}" />
@@ -47,6 +58,8 @@
     <SolidColorBrush x:Key="ToggleKnobBrush" Color="{StaticResource ToggleKnobColor}" />
     <SolidColorBrush x:Key="HoverOverlayBrush" Color="{StaticResource HoverOverlayColor}" />
     <SolidColorBrush x:Key="PressedOverlayBrush" Color="{StaticResource PressedOverlayColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="MicaContentTintBrush" Color="{StaticResource MicaContentTintColor}" />
 
     <!-- Device illustration (silver finish) -->
     <LinearGradientBrush x:Key="HeadsetShellBrush" StartPoint="0,0" EndPoint="1,1">

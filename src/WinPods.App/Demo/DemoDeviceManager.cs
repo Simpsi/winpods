@@ -13,11 +13,14 @@ public enum DemoScenario
 
     /// <summary>Nothing connected.</summary>
     Disconnected,
+
+    /// <summary>Connected at 12 % (below the default low-battery threshold), to exercise the low-battery alert.</summary>
+    LowBattery,
 }
 
 /// <summary>
 /// Fake <see cref="IDeviceManager"/> for screenshots and UI work without hardware. Start the app with
-/// <c>--demo</c>, <c>--demo=nodriver</c> or <c>--demo=disconnected</c>. Raises <see cref="StateChanged"/> on a
+/// <c>--demo</c>, <c>--demo=nodriver</c>, <c>--demo=disconnected</c> or <c>--demo=lowbattery</c>. Raises <see cref="StateChanged"/> on a
 /// thread-pool thread, like the real device manager, so the UI marshalling path gets exercised too.
 /// </summary>
 public sealed class DemoDeviceManager : IDeviceManager
@@ -29,6 +32,10 @@ public sealed class DemoDeviceManager : IDeviceManager
         State = scenario switch
         {
             DemoScenario.Disconnected => DeviceState.Disconnected,
+            DemoScenario.LowBattery => ConnectedState with
+            {
+                Battery = new BatteryStatus { Headset = new BatteryLevel(12, IsCharging: false) },
+            },
             DemoScenario.NoDriver => ConnectedState with
             {
                 NoiseControl = null,
@@ -56,7 +63,7 @@ public sealed class DemoDeviceManager : IDeviceManager
         LastAdvertisement = DateTimeOffset.Now,
     };
 
-    /// <summary>Parses <c>--demo[=connected|nodriver|disconnected]</c>; null when the flag is absent.</summary>
+    /// <summary>Parses <c>--demo[=connected|nodriver|disconnected|lowbattery]</c>; null when the flag is absent.</summary>
     public static DemoScenario? ParseScenario(IEnumerable<string> args)
     {
         foreach (var arg in args)
@@ -69,6 +76,7 @@ public sealed class DemoDeviceManager : IDeviceManager
             {
                 "nodriver" or "no-driver" or "unavailable" => DemoScenario.NoDriver,
                 "disconnected" => DemoScenario.Disconnected,
+                "lowbattery" or "low-battery" => DemoScenario.LowBattery,
                 _ => DemoScenario.Connected,
             };
         }

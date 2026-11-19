@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -175,10 +174,10 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private bool CanChangeNoiseControl() => IsNoiseControlAvailable;
 
     [RelayCommand]
-    private void OpenBluetoothSettings() => OpenUri(BluetoothSettingsUri);
+    private void OpenBluetoothSettings() => ShellLauncher.Open(BluetoothSettingsUri);
 
     [RelayCommand]
-    private void OpenNoiseControlHelp() => OpenUri(NoiseControlHelpUri);
+    private void OpenNoiseControlHelp() => ShellLauncher.Open(NoiseControlHelpUri);
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -227,10 +226,9 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
         var model = state.Model;
         var isUnknownModel = model == AirPodsModel.Unknown;
-        var isHeadset = model is AirPodsModel.AirPodsMax or AirPodsModel.AirPodsMaxUsbC
-                        || (isUnknownModel && (state.Name is null || state.Name.Contains("Max", StringComparison.OrdinalIgnoreCase)));
+        var isHeadset = DeviceText.IsHeadset(state);
         var capabilities = AirPodsModelInfo.GetCapabilities(model);
-        _modelName = isUnknownModel ? (isHeadset ? "AirPods Max" : "AirPods") : capabilities.DisplayName;
+        _modelName = DeviceText.ModelName(state);
 
         IsConnected = state.IsConnected;
         if (state.IsConnected && IsSearching)
@@ -352,17 +350,5 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
             s.AutoPauseOnRemoval = value;
             s.AutoResumeOnWear = value;
         });
-    }
-
-    private static void OpenUri(string uri)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            Log.Error($"Could not open {uri}", ex);
-        }
     }
 }
