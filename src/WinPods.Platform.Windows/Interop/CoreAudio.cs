@@ -56,6 +56,9 @@ internal static class CoreAudioConstants
 
     public const ushort VtBstr = 8;
     public const ushort VtLpwstr = 31;
+
+    /// <summary>VT_CLSID: the union holds a pointer to a GUID (freed by PropVariantClear).</summary>
+    public const ushort VtClsid = 72;
 }
 
 /// <summary>PROPERTYKEY.</summary>
@@ -100,6 +103,12 @@ internal static class PropertyKeys
     /// </summary>
     public static readonly PropertyKey AudioEndpointControllerId = new(new Guid("b3f8fa53-0004-438e-9003-51a46e139bfc"), 2);
 
+    /// <summary>
+    /// PKEY_Device_ContainerId (VT_CLSID): PnP container of the physical device behind the endpoint. Shared by all
+    /// endpoints of one Bluetooth headset and by its Bluetooth devnodes.
+    /// </summary>
+    public static readonly PropertyKey DeviceContainerId = new(new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), 2);
+
     /// <summary>True for the keys that change what <see cref="CoreAudioDevices.Describe"/> reports as the endpoint name.</summary>
     public static bool IsNameKey(PropertyKey key) =>
         key.Matches(DeviceFriendlyName) || key.Matches(DeviceDescription) || key.Matches(DeviceInterfaceFriendlyName);
@@ -108,7 +117,7 @@ internal static class PropertyKeys
 #pragma warning disable CS0649 // Written by native code only.
 /// <summary>
 /// PROPVARIANT: 8-byte header followed by a pointer-aligned union (16 bytes on x86, 24 bytes on x64/ARM64).
-/// Only VT_LPWSTR / VT_BSTR values are read. Always free with <see cref="CoreAudioNative.PropVariantClear"/>.
+/// Only VT_LPWSTR / VT_BSTR / VT_CLSID values are read. Always free with <see cref="CoreAudioNative.PropVariantClear"/>.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct PropVariant

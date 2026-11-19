@@ -26,6 +26,7 @@ public sealed class WindowsAudioEndpointService : IAudioEndpointService
     private readonly object _gate = new();
     private readonly NotificationClient _notificationClient;
     private readonly LogThrottle _warnings = new(TimeSpan.FromMinutes(1));
+    private readonly HashSet<string> _containerLogged = new(StringComparer.OrdinalIgnoreCase);
     private IMMDeviceEnumerator? _notificationEnumerator;
     private Timer? _changeTimer;
     private string? _lastBluetoothSummary;
@@ -359,7 +360,10 @@ public sealed class WindowsAudioEndpointService : IAudioEndpointService
         }
     }
 
-    /// <summary>Logs the Bluetooth endpoints and how they were classified, whenever that set changes.</summary>
+    /// <summary>
+    /// Logs the Bluetooth endpoints and how they were classified whenever that set changes, plus each endpoint's PnP
+    /// container id once (to verify it matches the container id the connection monitor reports for the AirPods).
+    /// </summary>
     private void LogBluetoothEndpoints()
     {
         if (_disposed) return;
@@ -368,21 +372,32 @@ public sealed class WindowsAudioEndpointService : IAudioEndpointService
             var bluetooth = EnumerateEndpoints(AudioFlow.Render, DeviceStates.Active | DeviceStates.Disabled)
                 .Concat(EnumerateEndpoints(AudioFlow.Capture, DeviceStates.Active | DeviceStates.Disabled))
                 .Where(details => details.Endpoint.IsBluetooth)
-                .Select(details =>
-                {
-                    var endpoint = details.Endpoint;
-                    var kind = endpoint.IsHandsFree ? "hands-free" : "high quality";
-                    return $"'{endpoint.FriendlyName}' [{endpoint.Flow}, {kind}, {CoreAudioDevices.DescribeState(details.State)}, enumerator {details.EnumeratorName ?? "?"}]";
-                });
-            var summary = string.Join("; ", bluetooth);
+                .ToList();
+            var summary = string.Join("; ", bluetooth.Select(details =>
+            {
+                var endpoint = details.Endpoint;
+                var kind = endpoint.IsHandsFree ? "hands-free" : "high quality";
+                return $"'{endpoint.FriendlyName}' [{endpoint.Flow}, {kind}, {CoreAudioDevices.DescribeState(details.State)}, enumerator {details.EnumeratorName ?? "?"}]";
+            }));
 
+            bool summaryChanged;
+            var firstSeen = new List<AudioEndpoint>();
             lock (_gate)
             {
-                if (_disposed || summary == _lastBluetoothSummary) return;
+                if (_disposed) return;
+                summaryChanged = summary != _lastBluetoothSummary;
                 _lastBluetoothSummary = summary;
+                foreach (var details in bluetooth)
+                {
+                    if (_containerLogged.Add(details.Endpoint.Id)) firstSeen.Add(details.Endpoint);
+                }
             }
 
-            Log.Info(summary.Length == 0 ? "Audio: no Bluetooth audio endpoints" : $"Audio: Bluetooth endpoints: {summary}");
+            if (summaryChanged)
+                Log.Info(summary.Length == 0 ? "Audio: no Bluetooth audio endpoints" : $"Audio: Bluetooth endpoints: {summary}");
+
+            foreach (var endpoint in firstSeen)
+                Log.Info($"Audio: Bluetooth endpoint '{endpoint.FriendlyName}' ({endpoint.Flow}) has container id {endpoint.ContainerId ?? "(none)"}");
         }
         catch (Exception ex)
         {
