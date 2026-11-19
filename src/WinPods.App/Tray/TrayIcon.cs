@@ -156,6 +156,7 @@ public sealed class TrayIcon : IDisposable
         _menu.BackColor = palette.Background;
         _menu.ForeColor = palette.Text;
         _menu.Renderer = new TrayMenuRenderer(palette, drawBorder: !WindowEffects.IsWindows11);
+        SizeMenuRows(); // before the menu is measured and placed above the taskbar
         if (_menu.IsHandleCreated)
             ApplyMenuChrome();
     }
@@ -215,7 +216,7 @@ public sealed class TrayIcon : IDisposable
         _keyboardActivation = false;
         if (!keyboard)
         {
-            SizeMenuRows();
+            SizeMenuRows(); // no-op unless the DPI changed since the last open
             return;
         }
 
@@ -229,8 +230,9 @@ public sealed class TrayIcon : IDisposable
         var padding = (int)Math.Round(MenuRowPadding * _menu.DeviceDpi / 96.0);
         foreach (System.Windows.Forms.ToolStripItem item in _menu.Items)
         {
-            if (item is System.Windows.Forms.ToolStripMenuItem)
-                item.Padding = new System.Windows.Forms.Padding(0, padding, 0, padding);
+            var rowPadding = new System.Windows.Forms.Padding(0, padding, 0, padding);
+            if (item is System.Windows.Forms.ToolStripMenuItem && item.Padding != rowPadding)
+                item.Padding = rowPadding;
         }
     }
 
