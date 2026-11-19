@@ -215,26 +215,173 @@ public class WearDetectionAutomationTests
         Assert.Equal(1, h.Media.PauseCalls);
     }
 
+    // ── Media commands in flight (#49): gates hold a command; opening one runs what waits for it synchronously ──
+
     [Fact]
-    public async Task PutBackOnWhilePauseIsInFlight_ResumesAfterwards()
+    public void PutBackOnWhilePauseIsInFlight_ResumesAfterwards()
     {
         using var h = new Harness();
         h.Media.IsPlaying = true;
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        h.Media.Gate = gate;
+        var pause = h.Media.PauseGate = new TestGate();
         h.Publish(WearState.Worn);
         h.Publish(WearState.NotWorn);
-        h.Time.Advance(PastDebounce); // pause starts and blocks
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.PauseCalls); // pause started and is held
+        Assert.True(h.Media.IsPlaying);
 
         h.Publish(WearState.Worn);
-        h.Time.Advance(PastDebounce); // resume waits for the pause
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(0, h.Media.PlayCalls); // resume waits for the pause
 
-        gate.SetResult();
+        pause.Open();
 
-        Assert.True(SpinWait.SpinUntil(() => h.Media.PlayCalls == 1, TimeSpan.FromSeconds(5)));
-        await Task.Yield();
-        Assert.True(SpinWait.SpinUntil(() => h.Media.IsPlaying, TimeSpan.FromSeconds(5)));
+        Assert.Equal(1, h.Media.PlayCalls);
+        Assert.True(h.Media.IsPlaying);
         Assert.Equal(1, h.Media.PauseCalls);
+    }
+
+    [Fact]
+    public void FlapWhilePauseIsInFlight_OnlyTheLatestTransitionRuns()
+    {
+        using var h = new Harness();
+        h.Media.IsPlaying = true;
+        var pause = h.Media.PauseGate = new TestGate();
+        h.Publish(WearState.Worn);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce); // pause held
+
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce); // waits ...
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce); // ... and is replaced: taken off again
+
+        pause.Open();
+
+        Assert.Equal(0, h.Media.PlayCalls);
+        Assert.Equal(1, h.Media.PauseCalls); // nothing plays any more: not paused twice
+        Assert.False(h.Media.IsPlaying);
+
+        // The replaced resume did not consume "we paused": putting the headset on now resumes.
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.PlayCalls);
+        Assert.True(h.Media.IsPlaying);
+    }
+
+    [Fact]
+    public void TakenOffWhileResumeIsInFlight_PausesAfterwards()
+    {
+        using var h = new Harness();
+        h.Media.IsPlaying = true;
+        h.Publish(WearState.Worn);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.PauseCalls);
+
+        var play = h.Media.PlayGate = new TestGate();
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.PlayCalls); // resume started and is held
+
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.PauseCalls); // pause waits for the resume
+
+        play.Open();
+
+        Assert.Equal(2, h.Media.PauseCalls);
+        Assert.False(h.Media.IsPlaying);
+    }
+
+    [Fact]
+    public void DisconnectWhilePauseIsInFlight_DropsWaitingResumeAndForgetsPause()
+    {
+        using var h = new Harness();
+        h.Media.IsPlaying = true;
+        var pause = h.Media.PauseGate = new TestGate();
+        h.Publish(WearState.Worn);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce); // pause held
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce); // resume waits
+
+        h.DeviceManager.Publish(DeviceState.Disconnected);
+        pause.Open();
+
+        Assert.Equal(0, h.Media.PlayCalls);
+        Assert.False(h.Media.IsPlaying);
+
+        // After reconnecting, the pause of the old connection is not resumed.
+        h.Publish(WearState.Worn); // baseline
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(0, h.Media.PlayCalls);
+    }
+
+    [Fact]
+    public void DisposeWhilePauseIsInFlight_DoesNotResume()
+    {
+        var h = new Harness();
+        h.Media.IsPlaying = true;
+        var pause = h.Media.PauseGate = new TestGate();
+        h.Publish(WearState.Worn);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce); // pause held
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce); // resume waits
+
+        h.Dispose();
+        pause.Open();
+
+        Assert.Equal(1, h.Media.PauseCalls);
+        Assert.Equal(0, h.Media.PlayCalls);
+    }
+
+    [Fact]
+    public void FailingPauseInFlight_StillRunsTheWaitingTransition()
+    {
+        using var h = new Harness();
+        h.Media.IsPlaying = true;
+        var pause = h.Media.PauseGate = new TestGate();
+        h.Publish(WearState.Worn);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce); // pause held
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce); // resume waits
+
+        pause.Fail(new InvalidOperationException("media session gone"));
+
+        Assert.Equal(0, h.Media.PlayCalls); // we did not pause, so nothing is resumed ...
+        h.Media.PauseGate = null;
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(2, h.Media.PauseCalls); // ... and later transitions still run
+        Assert.False(h.Media.IsPlaying);
+    }
+
+    [Fact]
+    public void ThrowingMediaController_DoesNotStopLaterTransitions()
+    {
+        using var h = new Harness();
+        h.Media.IsPlaying = true;
+        h.Media.IsPlayingFailure = new InvalidOperationException("media session gone");
+        h.Publish(WearState.Worn);
+
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+        Assert.Equal(1, h.Media.IsPlayingCalls);
+        Assert.Equal(0, h.Media.PauseCalls);
+
+        h.Media.IsPlayingFailure = null;
+        h.Publish(WearState.Worn);
+        h.Time.Advance(PastDebounce);
+        h.Publish(WearState.NotWorn);
+        h.Time.Advance(PastDebounce);
+
+        Assert.Equal(1, h.Media.PauseCalls);
+        Assert.False(h.Media.IsPlaying);
     }
 
     [Fact]

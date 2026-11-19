@@ -62,8 +62,8 @@ internal sealed class FakeAapTransport : IAapTransport
     /// <summary>Result of the next <see cref="ConnectAsync"/> calls.</summary>
     public bool ConnectResult { get; set; } = true;
 
-    /// <summary>When set, <see cref="ConnectAsync"/> completes only when this task completes.</summary>
-    public TaskCompletionSource<bool>? ConnectGate { get; set; }
+    /// <summary>When set, <see cref="ConnectAsync"/> completes only when the gate is opened, with its result.</summary>
+    public TestGate<bool>? ConnectGate { get; set; }
 
     public int DisconnectCalls { get; private set; }
 

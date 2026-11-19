@@ -250,19 +250,22 @@ public class DeviceManagerTests
     public async Task Aap_WhileConnecting_ReportsReasonThenBecomesAvailable()
     {
         using var h = new Harness();
-        var gate = new TaskCompletionSource<bool>();
-        h.Aap.ConnectGate = gate;
+        var connect = new TestGate<bool>();
+        h.Aap.ConnectGate = connect;
         await h.Manager.StartAsync();
 
         h.Connection.Connect(Max);
 
         Assert.False(h.Manager.State.NoiseControlAvailable);
         Assert.Equal(DeviceManager.ConnectingReason, h.Manager.State.NoiseControlUnavailableReason);
+        Assert.Empty(h.Aap.Sent);
 
-        gate.SetResult(true);
+        connect.Open(true); // the session continues synchronously on this thread
 
-        Assert.True(SpinWait.SpinUntil(() => h.Manager.State.NoiseControlAvailable, TimeSpan.FromSeconds(5)));
+        Assert.True(h.Manager.State.NoiseControlAvailable);
+        Assert.Null(h.Manager.State.NoiseControlUnavailableReason);
         Assert.Equal(3, h.Aap.Sent.Count);
+        Assert.Same(h.Manager.State, h.LastEvent);
     }
 
     [Fact]
@@ -366,7 +369,13 @@ public class DeviceManagerTests
 
         h.Aap.Reconnect();
 
-        Assert.True(SpinWait.SpinUntil(() => h.Manager.State.NoiseControlAvailable, TimeSpan.FromSeconds(5)));
+        // The setup runs off the transport's callback thread: queued, not run inline.
+        Assert.Empty(h.Aap.Sent);
+        Assert.Equal(DeviceManager.ConnectingReason, h.Manager.State.NoiseControlUnavailableReason);
+
+        Assert.Equal(1, h.Background.RunPending());
+
+        Assert.True(h.Manager.State.NoiseControlAvailable);
         Assert.Equal(new[] { MaxAddress }, h.Aap.ConnectCalls); // no second ConnectAsync
         Assert.Equal(3, h.Aap.Sent.Count);
     }
@@ -707,28 +716,24 @@ public class DeviceManagerTests
         using var h = new Harness();
         await h.Manager.StartAsync();
         var observed = new List<NoiseControlMode?>();
-        var requested = false;
+        Task<bool>? request = null;
         h.Manager.StateChanged += (_, s) =>
         {
             lock (observed)
                 observed.Add(s.NoiseControl);
-            if (s.NoiseControlAvailable && !requested)
+            if (s.NoiseControlAvailable && request is null)
             {
-                requested = true;
                 // Re-enters the manager from inside a StateChanged handler.
-                _ = h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation);
+                request = h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation);
             }
         };
 
         h.Connection.Connect(Max);
 
-        Assert.True(SpinWait.SpinUntil(
-            () =>
-            {
-                lock (observed)
-                    return observed.Count > 0 && observed[^1] == NoiseControlMode.NoiseCancellation;
-            },
-            TimeSpan.FromSeconds(5)));
+        // The request waits for the AAP session that raised the event. Its completion is the explicit signal that it
+        // ran: the new mode is published before SetNoiseControlAsync returns.
+        Assert.NotNull(request);
+        Assert.True(await request);
         lock (observed)
         {
             // Snapshots arrive in order: the mode is unknown until the command is sent, then stays set.
@@ -791,7 +796,7 @@ public class DeviceManagerTests
         {
             Aap.IsAvailable = aapAvailable;
             Aap.UnavailableReason = aapAvailable ? null : DriverMissing;
-            Manager = new DeviceManager(Connection, Advertisements, Aap, Microphone, Settings, Time);
+            Manager = new DeviceManager(Connection, Advertisements, Aap, Microphone, Settings, Time, Background);
             Manager.StateChanged += (_, state) =>
             {
                 lock (_eventsGate)
@@ -805,6 +810,7 @@ public class DeviceManagerTests
         public FakeMicrophoneMonitor Microphone { get; } = new();
         public FakeSettingsService Settings { get; } = new();
         public FakeTimeProvider Time { get; } = new();
+        public ManualTaskScheduler Background { get; } = new();
         public DeviceManager Manager { get; }
 
         public int EventCount

@@ -54,6 +54,7 @@ public sealed class DeviceManager : IDeviceManager
     private readonly IMicrophoneUsageMonitor _microphoneMonitor;
     private readonly ISettingsService _settings;
     private readonly TimeProvider _time;
+    private readonly TaskScheduler _background;
 
     private readonly object _gate = new();
     private readonly SemaphoreSlim _aapSession = new(1, 1);
@@ -93,13 +94,18 @@ public sealed class DeviceManager : IDeviceManager
     {
     }
 
+    /// <param name="backgroundScheduler">
+    /// Runs work that must leave a source's callback thread; null means <see cref="TaskScheduler.Default"/> (the thread
+    /// pool). Tests pass a scheduler they drain explicitly.
+    /// </param>
     internal DeviceManager(
         IConnectionMonitor connectionMonitor,
         IAdvertisementSource advertisementSource,
         IAapTransport aapTransport,
         IMicrophoneUsageMonitor microphoneMonitor,
         ISettingsService settings,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        TaskScheduler? backgroundScheduler = null)
     {
         ArgumentNullException.ThrowIfNull(connectionMonitor);
         ArgumentNullException.ThrowIfNull(advertisementSource);
@@ -114,6 +120,7 @@ public sealed class DeviceManager : IDeviceManager
         _microphoneMonitor = microphoneMonitor;
         _settings = settings;
         _time = timeProvider;
+        _background = backgroundScheduler ?? TaskScheduler.Default;
 
         ApplySettings_NoLock(settings.Current);
         ApplyTransport_NoLock(ReadTransport());
@@ -395,9 +402,15 @@ public sealed class DeviceManager : IDeviceManager
         }
         DispatchPending();
 
-        // Off the transport's callback thread: the session calls back into the transport.
+        // Off the transport's callback thread: the session calls back into the transport. Task.Run on _background.
         if (device is not null)
-            _ = Task.Run(() => RunAapSessionAsync(device, previous: null, generation));
+        {
+            _ = Task.Factory.StartNew(
+                () => RunAapSessionAsync(device, previous: null, generation),
+                CancellationToken.None,
+                TaskCreationOptions.DenyChildAttach,
+                _background).Unwrap();
+        }
     }
 
     private void OnRefreshTimer()
