@@ -69,6 +69,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
   NoiseControlButton (both via `Controls/Motion.cs`) and SegmentedControl animate from code, never from template
   storyboards, and jump straight to the end state when Windows animations are off.
 - Noise-control selection: fill and white glyph fade in together (200 ms), so the glyph never turns white early.
+- ActivityIndicator: a continuous indicator, not a transition, so it turns once a second; it stands still when
+  Windows animations are off.
 
 ## Components
 
@@ -86,6 +88,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **Slider** — 4 px `TertiaryFill` track, `Accent` fill, 22 px white knob with the toggle-knob shadow.
 - **ProgressBar** — same 4 px `TertiaryFill` track with an `Accent` fill, determinate only, not focusable. Used
   under a grouped-list row while it works (diagnostics export: time-based, held at 90 % until done).
+- **ActivityIndicator** — 16 px `Accent` arc on a `TertiaryLabel` ring, left of the status text it belongs to
+  ("Looking for your AirPods Max…"). Not focusable; the text carries the meaning.
 - **StatusIndicator** — 8 px dot + Callout label in `SecondaryLabel` ("● Installed"): `TertiaryLabel` dot for
   neutral/off, `Green` for done/on, `Orange` for needs attention. The label always carries the meaning; UIA sees
   one Text element named after the label, so it can be a live region.
@@ -104,9 +108,23 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 
 ## Surfaces
 
-1. **Tray flyout** (~360×auto) — device hero + name + battery; noise-control buttons; mic status row (orange dot +
-   app names, "Keep high quality" quick toggle); wear detection toggle; "Settings…" footer link (no app-name
-   label: it repeats what the user just clicked).
+1. **Tray flyout** (~360×auto) — a glance surface: it shows what is happening now; explanations live in tooltips and
+   `AutomationProperties.HelpText`, not on the surface.
+   - Device hero: illustration, name (Title2, up to two lines, tooltip with the full name), battery, wear status.
+   - Noise control: the mode buttons. Temporarily unavailable (e.g. still connecting): disabled buttons with the
+     reason and "Learn more" underneath. No driver on this PC: one compact row instead, "Noise Control / Requires
+     the WinPods driver" with a gray **Set Up…** button (opens the Noise Control page). A change the device rejects
+     snaps back with an orange-dot note for 4 s ("Couldn't switch to Transparency. Try again.").
+   - Microphone row only while an app records (orange dot + app names), like the iOS privacy indicator.
+   - "Keep high-quality audio" quick toggle; a Footnote with an orange dot appears under it only while sound is
+     reduced (headset microphone in use and the toggle off).
+   - Wear detection toggle = the pause half only (`AutoPauseOnRemoval`). Resume acts only on media WinPods paused,
+     so it stays a Settings choice and the flyout can never re-enable it.
+   - "Settings…" footer link (no app-name label: it repeats what the user just clicked).
+   - Placement: 12 DIP from the corner next to the notification area, on the taskbar edge from
+     `SHAppBarMessage(ABM_GETTASKBARPOS)`; an auto-hide taskbar's thickness is kept clear (`ABM_GETSTATE`). Opens
+     that do not come from a tray click (keyboard, menu, notification, `--demo`) use the taskbar's monitor. The height
+     is capped to the work area minus 12 DIP at both ends: hero and footer stay pinned, the tiles between them scroll.
 2. **Settings window** — macOS System Settings layout: left sidebar (device summary, then General, Audio, Wear
    Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. Windows 11:
    Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
@@ -114,12 +132,14 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
    - **Noise Control page** — "Status" group: WinPods driver / Test mode / AirPods noise-control service, each a
      `StatusIndicator`. Below it a Footnote summary with the next step and **Set Up Noise Control…** (the page's
      primary button until all three are good, then gray), which opens the setup sheet. The flyout's noise-control
-     "Learn more" opens this page. Anything that runs as administrator (`install.ps1` via UAC) starts only from a
-     sheet button whose label says what happens.
+     "Learn more" and "Set Up…" open this page. Anything that runs as administrator (`install.ps1` via UAC) starts
+     only from a sheet button whose label says what happens.
    - **About page** — "Diagnostics" row: **Export Diagnostics…** toggles to **Cancel** while collecting (same
      button, so focus stays), with a progress bar and "about N seconds left"; when done, File Explorer shows the
      file and the path is on the clipboard.
-3. **Disconnected state** — hero greyed, "AirPods Max not connected", button "Open Bluetooth settings"
+3. **Disconnected state** — hero greyed. For the first 6 s after start: ActivityIndicator + "Looking for your AirPods
+   Max…" and no button (it would contradict the search). Then "AirPods Max not connected", a Footnote and the button
+   "Open Bluetooth settings"
    (`ms-settings:bluetooth`).
 
 ## Review

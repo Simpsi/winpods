@@ -433,6 +433,28 @@
         </Setter>
     </Style>
 
+    <!-- ───────────────────────── ActivityIndicator (16 px turning arc) ───────────────────────── -->
+
+    <Style TargetType="{x:Type controls:ActivityIndicator}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:ActivityIndicator}">
+                    <!-- PART_Arc turns in code (ActivityIndicator.cs), so reduced motion is honoured. -->
+                    <Grid Width="16" Height="16">
+                        <Ellipse Stroke="{DynamicResource TertiaryLabelBrush}" StrokeThickness="2" />
+                        <Path x:Name="PART_Arc" Width="16" Height="16" Stretch="None"
+                              Data="M8,1 A7,7 0 0 1 15,8"
+                              Stroke="{TemplateBinding Foreground}" StrokeThickness="2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ───────────────────────── SidebarItem (System Settings sidebar page) ───────────────────────── -->
 
     <Style TargetType="{x:Type controls:SidebarItem}">

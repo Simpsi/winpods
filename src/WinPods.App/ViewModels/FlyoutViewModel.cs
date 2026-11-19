@@ -16,27 +16,36 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 {
     private const string BluetoothSettingsUri = "ms-settings:bluetooth";
     private static readonly TimeSpan SearchGracePeriod = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan NoiseControlErrorDuration = TimeSpan.FromSeconds(4);
 
     private readonly IDeviceManager _deviceManager;
     private readonly ISettingsService _settings;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _searchTimer;
+    private readonly DispatcherTimer _noiseControlErrorTimer;
 
     private DeviceState _state = DeviceState.Disconnected;
+    private AppSettings _currentSettings;
     private string _modelName = "AirPods Max";
     private bool _syncingSettings;
     private bool _noiseControlPending;
     private int _noiseControlRequest;
+
+    // Stopgap until Core reports a reason kind: a missing transport (no driver) is the only reason Core also reports
+    // while nothing is connected, so it is remembered from disconnected states. Link states ("Connecting…") exist only
+    // while connected and keep the disabled mode buttons.
+    private string? _transportUnavailableReason;
     private bool _disposed;
 
     // ── Hero ──────────────────────────────────────────────────────────────────────────────────────────────────
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDisconnected))]
+    [NotifyPropertyChangedFor(nameof(IsDisconnected), nameof(ShowBluetoothButton))]
     private bool _isConnected;
 
     /// <summary>True for a few seconds after start while no device has reported in yet.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowBluetoothButton))]
     private bool _isSearching;
 
     [ObservableProperty]
@@ -66,13 +75,26 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private bool _showAdaptive;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNoiseControlUnavailable))]
+    [NotifyPropertyChangedFor(nameof(IsNoiseControlUnavailable), nameof(ShowNoiseControlReason))]
     [NotifyCanExecuteChangedFor(nameof(SelectOffCommand), nameof(SelectNoiseCancellationCommand),
         nameof(SelectTransparencyCommand), nameof(SelectAdaptiveCommand))]
     private bool _isNoiseControlAvailable;
 
     [ObservableProperty]
     private string _noiseControlUnavailableReason = string.Empty;
+
+    /// <summary>
+    /// Noise control cannot work on this PC yet (the WinPods driver is missing): the tile collapses to one row with
+    /// "Set Up…" instead of showing mode buttons nobody can use.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNoiseControlModes), nameof(ShowNoiseControlReason))]
+    private bool _noiseControlNeedsSetup;
+
+    /// <summary>Brief note after the device rejected a mode change; cleared after a few seconds or the next success.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoiseControlError))]
+    private string _noiseControlError = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOffSelected), nameof(IsNoiseCancellationSelected),
@@ -82,19 +104,29 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     // ── Microphone + audio quality ────────────────────────────────────────────────────────────────────────────
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMicrophoneRow))]
     private bool _showMicrophoneStatus;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMicrophoneRow))]
     private bool _isMicrophoneInUse;
 
     [ObservableProperty]
-    private string _microphoneStatusText = "Microphone not in use";
+    private string _microphoneStatusText = string.Empty;
 
     [ObservableProperty]
     private bool _keepHighQualityAudio;
 
+    /// <summary>What the toggle does: a tooltip and the toggle's HelpText, not text on the surface.</summary>
     [ObservableProperty]
-    private string _highQualityHint = string.Empty;
+    private string _highQualityHint = "Uses another microphone for calls so sound stays in stereo.";
+
+    /// <summary>The headset microphone is in use and high-quality audio is off, so sound is mono and low quality now.</summary>
+    [ObservableProperty]
+    private bool _isAudioQualityReduced;
+
+    [ObservableProperty]
+    private string _audioQualityWarning = string.Empty;
 
     // ── Wear detection ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -115,9 +147,12 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
         _deviceManager = deviceManager;
         _settings = settings;
         _dispatcher = dispatcher;
+        _currentSettings = settings.Current;
 
         _searchTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = SearchGracePeriod };
         _searchTimer.Tick += OnSearchTimerTick;
+        _noiseControlErrorTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = NoiseControlErrorDuration };
+        _noiseControlErrorTimer.Tick += (_, _) => ClearNoiseControlError();
 
         ApplySettings(settings.Current);
         ApplyState(deviceManager.State);
@@ -139,7 +174,20 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
     public bool IsDisconnected => !IsConnected;
 
+    /// <summary>The search is over and nothing connected: now the way out is Bluetooth settings.</summary>
+    public bool ShowBluetoothButton => IsDisconnected && !IsSearching;
+
     public bool IsNoiseControlUnavailable => !IsNoiseControlAvailable;
+
+    public bool ShowNoiseControlModes => !NoiseControlNeedsSetup;
+
+    /// <summary>Temporarily unavailable (e.g. still connecting): the disabled buttons explain why underneath.</summary>
+    public bool ShowNoiseControlReason => IsNoiseControlUnavailable && !NoiseControlNeedsSetup;
+
+    public bool HasNoiseControlError => !string.IsNullOrEmpty(NoiseControlError);
+
+    /// <summary>Only while an app records, like the iOS privacy indicator; nothing to report otherwise.</summary>
+    public bool ShowMicrophoneRow => ShowMicrophoneStatus && IsMicrophoneInUse;
 
     public bool IsOffSelected => SelectedMode == NoiseControlMode.Off;
 
@@ -155,6 +203,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
             return;
         _disposed = true;
         _searchTimer.Stop();
+        _noiseControlErrorTimer.Stop();
         _deviceManager.StateChanged -= OnDeviceStateChanged;
         _settings.Changed -= OnSettingsChanged;
     }
@@ -191,6 +240,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
         var request = ++_noiseControlRequest;
         _noiseControlPending = true;
+        ClearNoiseControlError();
         SelectedMode = mode; // optimistic: the circle fills immediately, the device catches up
 
         bool ok;
@@ -208,9 +258,34 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
             return; // a newer click owns the selection now
 
         _noiseControlPending = false;
-        if (!ok)
-            Log.Warn($"Device rejected noise control mode {mode}");
         SelectedMode = ok ? mode : _state.NoiseControl;
+        if (ok)
+            return;
+
+        // The circle snaps back to the device's mode; say why instead of leaving the user to guess.
+        Log.Warn($"Device rejected noise control mode {mode}");
+        if (IsNoiseControlAvailable)
+            ShowNoiseControlError(mode);
+    }
+
+    private void ShowNoiseControlError(NoiseControlMode mode)
+    {
+        NoiseControlError = mode switch
+        {
+            NoiseControlMode.Off => "Couldn't turn off noise control. Try again.",
+            NoiseControlMode.NoiseCancellation => "Couldn't switch to Noise Cancellation. Try again.",
+            NoiseControlMode.Transparency => "Couldn't switch to Transparency. Try again.",
+            NoiseControlMode.Adaptive => "Couldn't switch to Adaptive. Try again.",
+            _ => "Couldn't change noise control. Try again.",
+        };
+        _noiseControlErrorTimer.Stop();
+        _noiseControlErrorTimer.Start();
+    }
+
+    private void ClearNoiseControlError()
+    {
+        _noiseControlErrorTimer.Stop();
+        NoiseControlError = string.Empty;
     }
 
     // ── State → properties ────────────────────────────────────────────────────────────────────────────────────
@@ -251,30 +326,34 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
             WearState.InCase => isHeadset ? "Connected · In Smart Case" : "Connected · In case",
             _ => "Connected",
         };
-        DisconnectedTitle = $"{_modelName} not connected";
         UpdateDisconnectedMessage();
 
         // Noise control: unknown models show the tile and let the device manager decide availability.
         ShowNoiseControl = state.IsConnected && (capabilities.SupportsNoiseCancellation || isUnknownModel);
         ShowAdaptive = capabilities.SupportsAdaptive;
-        IsNoiseControlAvailable = state.IsConnected && state.NoiseControlAvailable;
-        NoiseControlUnavailableReason = string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
-            ? "Noise control isn't available right now."
+        var reason = string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
+            ? null
             : state.NoiseControlUnavailableReason.Trim();
+        if (!state.IsConnected)
+            _transportUnavailableReason = reason;
+        IsNoiseControlAvailable = state.IsConnected && state.NoiseControlAvailable;
+        NoiseControlNeedsSetup = state.IsConnected && !state.NoiseControlAvailable && state.NoiseControl is null
+            && reason is not null && string.Equals(reason, _transportUnavailableReason, StringComparison.Ordinal);
+        NoiseControlUnavailableReason = reason ?? "Noise control isn't available right now.";
+        if (!IsNoiseControlAvailable)
+            ClearNoiseControlError(); // the reason says it all now
         if (!_noiseControlPending)
             SelectedMode = state.NoiseControl;
 
         // Microphone
         IsMicrophoneInUse = state.Microphone.InUse;
         MicrophoneStatusText = state.Microphone.InUse ? DescribeMicrophoneUse(state.Microphone) : "Microphone not in use";
-        UpdateHighQualityHint();
+        UpdateAudioQuality();
 
         // Wear detection
         ShowWearDetection = state.IsConnected && (capabilities.SupportsWearDetection || isUnknownModel);
         WearDetectionTitle = isHeadset ? "Automatic Head Detection" : "Automatic Ear Detection";
-        WearDetectionHint = isHeadset
-            ? "Pauses media when you take them off and resumes when you put them back on."
-            : "Pauses media when you take them out and resumes when you put them back in.";
+        UpdateWearDetectionHint();
     }
 
     private string DescribeMicrophoneUse(MicrophoneUsage microphone)
@@ -294,15 +373,29 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
         };
     }
 
-    private void UpdateHighQualityHint() =>
-        HighQualityHint = _state.Microphone.HeadsetMicrophoneInUse && !KeepHighQualityAudio
-            ? $"Sound quality is reduced while the {_modelName} microphone is in use."
-            : "Uses another microphone for calls so sound stays in stereo.";
+    private void UpdateAudioQuality()
+    {
+        IsAudioQualityReduced = _state.Microphone.HeadsetMicrophoneInUse && !KeepHighQualityAudio;
+        AudioQualityWarning = $"Sound quality is reduced while the {_modelName} microphone is in use.";
+    }
 
-    private void UpdateDisconnectedMessage() =>
+    /// <summary>Follows the Settings split: resume is mentioned only while it is on.</summary>
+    private void UpdateWearDetectionHint()
+    {
+        var isHeadset = DeviceText.IsHeadset(_state);
+        var pause = isHeadset ? "Pauses media when you take them off" : "Pauses media when you take them out";
+        var resume = isHeadset ? " and resumes when you put them back on." : " and resumes when you put them back in.";
+        WearDetectionHint = _currentSettings.AutoResumeOnWear ? pause + resume : pause + ".";
+    }
+
+    /// <summary>While searching, the title says so and nothing offers Bluetooth settings yet (it would contradict it).</summary>
+    private void UpdateDisconnectedMessage()
+    {
+        DisconnectedTitle = IsSearching ? $"Looking for your {_modelName}…" : $"{_modelName} not connected";
         DisconnectedMessage = IsSearching
-            ? $"Looking for your {_modelName}…"
+            ? string.Empty
             : $"Connect your {_modelName} in Bluetooth settings to see battery and controls.";
+    }
 
     partial void OnIsSearchingChanged(bool value) => UpdateDisconnectedMessage();
 
@@ -323,34 +416,37 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
     private void ApplySettings(AppSettings settings)
     {
+        _currentSettings = settings;
         _syncingSettings = true;
         try
         {
             KeepHighQualityAudio = settings.KeepHighQualityAudio;
-            WearDetectionEnabled = settings.AutoPauseOnRemoval || settings.AutoResumeOnWear;
+            WearDetectionEnabled = settings.AutoPauseOnRemoval;
             ShowMicrophoneStatus = settings.ShowMicrophoneIndicator;
         }
         finally
         {
             _syncingSettings = false;
         }
+
+        UpdateWearDetectionHint();
     }
 
     partial void OnKeepHighQualityAudioChanged(bool value)
     {
-        UpdateHighQualityHint();
+        UpdateAudioQuality();
         if (!_syncingSettings)
             _settings.Update(s => s.KeepHighQualityAudio = value);
     }
 
+    /// <summary>
+    /// The flyout switch is the pause half only. Resume acts only on media WinPods paused, so with pause off it does
+    /// nothing, and leaving it alone keeps a Settings choice (resume off) intact: turning the switch off and on again
+    /// must never re-enable resume behind the user's back.
+    /// </summary>
     partial void OnWearDetectionEnabledChanged(bool value)
     {
-        if (_syncingSettings)
-            return;
-        _settings.Update(s =>
-        {
-            s.AutoPauseOnRemoval = value;
-            s.AutoResumeOnWear = value;
-        });
+        if (!_syncingSettings)
+            _settings.Update(s => s.AutoPauseOnRemoval = value);
     }
 }
