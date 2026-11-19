@@ -4,6 +4,9 @@
     Hierarchy: device hero (name + battery) wins the eye → noise control → microphone / audio quality / wear
     detection → footer. A layered window (AllowsTransparency) so the card can have the 16 px radius and the
     DESIGN shadow on Windows 10 and 11 alike; the transparent margin around the card is room for that shadow.
+
+    Height: sized to content, capped to the work area by FlyoutWindow.UpdateMaxHeight. The hero and the footer are
+    pinned; only the tiles between them scroll when the cap applies (high scaling on small screens).
 -->
 <Window x:Class="WinPods.App.Views.FlyoutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -40,10 +43,15 @@
         <Border CornerRadius="16" Padding="12" BorderThickness="1"
                 Background="{DynamicResource FlyoutBackgroundBrush}"
                 BorderBrush="{DynamicResource FlyoutBorderBrush}">
-            <StackPanel>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <!-- ── Hero ─────────────────────────────────────────────────────────────────────────── -->
-                <Border Style="{StaticResource Tile}">
+                <Border Grid.Row="0" Style="{StaticResource Tile}">
                     <Grid>
                         <!-- Connected: illustration + name + battery + wear status -->
                         <Grid Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
@@ -75,6 +83,10 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+
+                <ScrollViewer Grid.Row="1" Focusable="False" PanningMode="VerticalOnly"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
 
                 <!-- ── Noise control ────────────────────────────────────────────────────────────────── -->
                 <Border Style="{StaticResource Tile}" Margin="0,12,0,0"
@@ -169,14 +181,16 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
+                </StackPanel>
+                </ScrollViewer>
 
                 <!-- ── Footer ───────────────────────────────────────────────────────────────────────── -->
                 <!-- No "WinPods" label: it repeats what the user just clicked, and 12 px secondary text cannot reach
                      4.5:1 on the light material. -->
-                <Button Style="{StaticResource LinkButton}" Margin="0,8,0,0" HorizontalAlignment="Right"
+                <Button Grid.Row="2" Style="{StaticResource LinkButton}" Margin="0,8,0,0" HorizontalAlignment="Right"
                         Content="Settings…"
                         Command="{Binding OpenSettingsCommand}" />
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

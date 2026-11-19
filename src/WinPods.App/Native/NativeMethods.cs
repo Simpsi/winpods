@@ -21,6 +21,15 @@ internal static class NativeMethods
     /// <summary>Window class of the primary taskbar, which hosts the notification area.</summary>
     internal const string TaskbarClassName = "Shell_TrayWnd";
 
+    // SHAppBarMessage: the primary taskbar's edge and rectangle, and its auto-hide state.
+    internal const uint ABM_GETSTATE = 0x00000004;
+    internal const uint ABM_GETTASKBARPOS = 0x00000005;
+    internal const uint ABS_AUTOHIDE = 0x0000001;
+    internal const uint ABE_LEFT = 0;
+    internal const uint ABE_TOP = 1;
+    internal const uint ABE_RIGHT = 2;
+    internal const uint ABE_BOTTOM = 3;
+
     [StructLayout(LayoutKind.Sequential)]
     internal struct MARGINS
     {
@@ -39,9 +48,23 @@ internal static class NativeMethods
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct APPBARDATA
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uCallbackMessage;
+        public uint uEdge;
+        public RECT rc;
+        public IntPtr lParam;
+    }
+
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("shell32.dll")]
+    internal static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -14,11 +14,17 @@ namespace WinPods.App.Views;
 /// closes with a 150 ms fade when it loses activation or on Esc (instant when Windows animations are off).
 /// Keyboard focus moves to the first control on open and goes back to the previous window on Esc / Alt+F4.
 /// The window is hidden, never closed, so it can be reopened cheaply.
+/// <para>
+/// Placement: next to the taskbar edge reported by <see cref="Taskbar"/> (auto-hide included), never taller than the
+/// work area; when the content does not fit, the tiles below the device hero scroll and the hero stays visible.
+/// </para>
 /// </summary>
 public partial class FlyoutWindow : Window
 {
     private const double EdgeGap = 12;       // DIPs between the card and the work-area edges (Windows 11 flyout spacing)
     private const double SlideDistance = 8;  // DESIGN: fade + 8 px slide
+    private const double MinCardHeight = 200; // never cap below this, even on absurd work areas
+    private const double AutoHideTaskbarFallback = 48; // DIPs, when an auto-hide taskbar reports no thickness
     private static readonly Duration OpenDuration = new(TimeSpan.FromMilliseconds(220));
     private static readonly Duration CloseDuration = new(TimeSpan.FromMilliseconds(150));
 
@@ -30,6 +36,7 @@ public partial class FlyoutWindow : Window
     private System.Drawing.Point _anchor;
     private IntPtr _returnFocusTo;
     private TaskbarEdge _edge = TaskbarEdge.Bottom;
+    private System.Drawing.Rectangle _area; // usable area on the flyout's monitor (physical pixels), set per open
     private bool _isClosing;
     private int _animationVersion;
 
@@ -39,21 +46,6 @@ public partial class FlyoutWindow : Window
         DataContext = viewModel;
         Card.RenderTransform = _slide;
         Card.Opacity = 0;
-
-        // Content grew or shrank while open (e.g. the device connected): keep the card anchored to the corner.
-        SizeChanged += (_, _) =>
-        {
-            if (IsVisible)
-                PositionNearTray();
-        };
-    }
-
-    private enum TaskbarEdge
-    {
-        Bottom,
-        Top,
-        Left,
-        Right,
     }
 
     /// <summary>Set before <see cref="Application.Shutdown()"/>; otherwise closing only hides the flyout.</summary>
@@ -78,7 +70,8 @@ public partial class FlyoutWindow : Window
 
     /// <param name="anchorToTray">
     /// Place the flyout on the monitor that hosts the notification area instead of the cursor's monitor. Use it for
-    /// keyboard and menu opens, where the cursor can be anywhere.
+    /// every open that does not come from a click on the tray icon (keyboard, menu, notification, start-up), where the
+    /// cursor can be anywhere.
     /// </param>
     public void ShowFlyout(bool anchorToTray = false)
     {
@@ -99,10 +92,13 @@ public partial class FlyoutWindow : Window
             Card.BeginAnimation(OpacityProperty, null);
             Card.Opacity = 0;
             Show();
-            UpdateLayout();
         }
 
-        PositionNearTray();
+        // Cap the height for this monitor before measuring, so a tall card scrolls instead of leaving the screen.
+        ResolvePlacement();
+        UpdateMaxHeight();
+        UpdateLayout();
+        PositionNearTray(new Size(ActualWidth, ActualHeight));
         Activate();
 
         // Keyboard users land on the first control. WPF only draws the focus ring after keyboard input, so pointer
@@ -178,8 +174,27 @@ public partial class FlyoutWindow : Window
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        if (IsVisible)
-            PositionNearTray();
+        if (!IsVisible)
+            return;
+
+        // The cap is in DIPs, so it changes with the scale; the new size then re-anchors in OnRenderSizeChanged.
+        ResolvePlacement();
+        UpdateMaxHeight();
+        PositionNearTray(new Size(ActualWidth, ActualHeight));
+    }
+
+    /// <summary>
+    /// The content grew or shrank (e.g. the device connected while open). Runs during layout, before WPF's
+    /// SizeToContent resize (HwndSource, on LayoutUpdated, which keeps the top-left corner) and before the frame is
+    /// rendered: moving to the position for the new size here keeps the card's bottom edge anchored to the corner
+    /// instead of growing past it and jumping back. The size itself is left to WPF; resizing the window from outside
+    /// would turn SizeToContent off.
+    /// </summary>
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        if (IsVisible && !_area.IsEmpty)
+            PositionNearTray(sizeInfo.NewSize);
     }
 
     /// <summary>
@@ -213,16 +228,20 @@ public partial class FlyoutWindow : Window
     /// <summary>A point on the taskbar that hosts the notification area (physical pixels).</summary>
     private static System.Drawing.Point NotificationAreaAnchor()
     {
+        if (Taskbar.Query() is { } info)
+            return CenterOf(info.Bounds);
+
         var taskbar = NativeMethods.FindWindow(NativeMethods.TaskbarClassName, null);
         if (taskbar != IntPtr.Zero && NativeMethods.GetWindowRect(taskbar, out var rect))
-            return new System.Drawing.Point(rect.Left + (rect.Right - rect.Left) / 2, rect.Top + (rect.Bottom - rect.Top) / 2);
+            return CenterOf(System.Drawing.Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom));
 
         // No taskbar (e.g. Explorer restarting): the notification area lives on the primary monitor.
         var primary = System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
-        return primary is { } bounds
-            ? new System.Drawing.Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2)
-            : System.Windows.Forms.Cursor.Position;
+        return primary is { } bounds ? CenterOf(bounds) : System.Windows.Forms.Cursor.Position;
     }
+
+    private static System.Drawing.Point CenterOf(System.Drawing.Rectangle rect) =>
+        new(rect.Left + rect.Width / 2, rect.Top + rect.Height / 2);
 
     private void CompleteHide()
     {
@@ -257,39 +276,97 @@ public partial class FlyoutWindow : Window
     }
 
     /// <summary>
-    /// Places the card <see cref="EdgeGap"/> DIPs from the work-area corner next to the notification area, on the
-    /// monitor of the anchor point (the cursor, or the taskbar for keyboard and menu opens). Works in physical
-    /// pixels (the app is per-monitor DPI aware).
+    /// Picks the monitor of the anchor point (the cursor, or the taskbar for keyboard and menu opens), the taskbar
+    /// edge and the area the card must stay inside. The edge comes from <see cref="Taskbar"/> when the taskbar is on
+    /// that monitor; an auto-hide taskbar leaves the work area at full size, so its thickness is taken off that edge
+    /// to keep the card clear of the revealed taskbar. Physical pixels (the app is per-monitor DPI aware).
     /// </summary>
-    private void PositionNearTray()
+    private void ResolvePlacement()
     {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero || ActualWidth <= 0 || ActualHeight <= 0)
-            return;
-
         var screen = System.Windows.Forms.Screen.FromPoint(_anchor);
         var work = screen.WorkingArea;
         var bounds = screen.Bounds;
-        var dpi = VisualTreeHelper.GetDpi(this);
 
-        int ToPxX(double dip) => (int)Math.Round(dip * dpi.DpiScaleX);
-        int ToPxY(double dip) => (int)Math.Round(dip * dpi.DpiScaleY);
-
-        var width = ToPxX(ActualWidth);
-        var height = ToPxY(ActualHeight);
-        var shadow = Card.Margin; // transparent room around the card
-
-        _edge = work.Top > bounds.Top ? TaskbarEdge.Top
+        // Fallback for a taskbar on another monitor or unreadable: whichever edge the work area is short of.
+        var edge = work.Top > bounds.Top ? TaskbarEdge.Top
             : work.Left > bounds.Left ? TaskbarEdge.Left
             : work.Right < bounds.Right ? TaskbarEdge.Right
             : TaskbarEdge.Bottom;
+        var area = work;
+
+        if (Taskbar.Query() is { } taskbar
+            && System.Windows.Forms.Screen.FromRectangle(taskbar.Bounds).DeviceName == screen.DeviceName)
+        {
+            edge = taskbar.Edge;
+            if (taskbar.AutoHide)
+                area = ExcludeAutoHideTaskbar(work, taskbar);
+        }
+
+        _edge = edge;
+        _area = area;
+    }
+
+    private System.Drawing.Rectangle ExcludeAutoHideTaskbar(System.Drawing.Rectangle work, TaskbarInfo taskbar)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var vertical = taskbar.Edge is TaskbarEdge.Left or TaskbarEdge.Right;
+        var thickness = vertical ? taskbar.Bounds.Width : taskbar.Bounds.Height;
+        if (thickness < 8) // reported as the hidden sliver: assume the Windows 11 taskbar height
+            thickness = (int)Math.Round(AutoHideTaskbarFallback * (vertical ? dpi.DpiScaleX : dpi.DpiScaleY));
+
+        return taskbar.Edge switch
+        {
+            TaskbarEdge.Top => System.Drawing.Rectangle.FromLTRB(work.Left, work.Top + thickness, work.Right, work.Bottom),
+            TaskbarEdge.Left => System.Drawing.Rectangle.FromLTRB(work.Left + thickness, work.Top, work.Right, work.Bottom),
+            TaskbarEdge.Right => System.Drawing.Rectangle.FromLTRB(work.Left, work.Top, work.Right - thickness, work.Bottom),
+            _ => System.Drawing.Rectangle.FromLTRB(work.Left, work.Top, work.Right, work.Bottom - thickness),
+        };
+    }
+
+    /// <summary>
+    /// The window may be as tall as the usable area minus <see cref="EdgeGap"/> at both ends, plus the transparent
+    /// shadow margin around the card. Beyond that, the content's ScrollViewer scrolls.
+    /// </summary>
+    private void UpdateMaxHeight()
+    {
+        if (_area.IsEmpty)
+            return;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var shadow = Card.Margin;
+        var cardHeight = Math.Max(MinCardHeight, _area.Height / dpi.DpiScaleY - 2 * EdgeGap);
+        var maxHeight = cardHeight + shadow.Top + shadow.Bottom;
+        if (Math.Abs(MaxHeight - maxHeight) > 0.5)
+            MaxHeight = maxHeight;
+    }
+
+    /// <summary>
+    /// Places the card <see cref="EdgeGap"/> DIPs from the corner of the usable area next to the notification area,
+    /// for a window of <paramref name="size"/> DIPs. Never above the top of the area, so the device hero stays on
+    /// screen even while a DPI change is still being applied.
+    /// </summary>
+    private void PositionNearTray(Size size)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || _area.IsEmpty || size.Width <= 0 || size.Height <= 0)
+            return;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int ToPxX(double dip) => (int)Math.Round(dip * dpi.DpiScaleX);
+        int ToPxY(double dip) => (int)Math.Round(dip * dpi.DpiScaleY);
+
+        var width = ToPxX(size.Width);
+        var height = ToPxY(size.Height);
+        var shadow = Card.Margin; // transparent room around the card
+        var area = _area;
+        var top = area.Top + ToPxY(EdgeGap) - ToPxY(shadow.Top);
 
         var x = _edge == TaskbarEdge.Left
-            ? work.Left + ToPxX(EdgeGap) - ToPxX(shadow.Left)
-            : work.Right - ToPxX(EdgeGap) - (width - ToPxX(shadow.Right));
+            ? area.Left + ToPxX(EdgeGap) - ToPxX(shadow.Left)
+            : area.Right - ToPxX(EdgeGap) - (width - ToPxX(shadow.Right));
         var y = _edge == TaskbarEdge.Top
-            ? work.Top + ToPxY(EdgeGap) - ToPxY(shadow.Top)
-            : work.Bottom - ToPxY(EdgeGap) - (height - ToPxY(shadow.Bottom));
+            ? top
+            : Math.Max(top, area.Bottom - ToPxY(EdgeGap) - (height - ToPxY(shadow.Bottom)));
 
         NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0,
             NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);

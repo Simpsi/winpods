@@ -124,8 +124,10 @@ public partial class App : Application
             Log.Error("Device manager failed to start", ex);
         }
 
+        // Not a tray click: the cursor can be on any monitor, so open next to the notification area. Queued, so state
+        // changes raised during start-up (marshalled by the view model) are applied before the flyout is measured.
         if (demo is not null)
-            _flyout?.ShowFlyout();
+            _ = Dispatcher.InvokeAsync(() => _flyout?.ShowFlyout(anchorToTray: true));
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -162,7 +164,8 @@ public partial class App : Application
         trayIcon.Clicked += (_, _) => flyout.Toggle();
         // Menu item or Enter/Space on the icon: let the menu finish closing first, then open on the tray's monitor.
         trayIcon.OpenRequested += (_, _) => Dispatcher.InvokeAsync(() => flyout.ShowFlyout(anchorToTray: true));
-        trayIcon.NotificationClicked += (_, _) => flyout.ShowFlyout();
+        // Notifications appear next to the notification area (and can be opened from the keyboard with Win+N).
+        trayIcon.NotificationClicked += (_, _) => flyout.ShowFlyout(anchorToTray: true);
         trayIcon.SettingsRequested += (_, _) => ShowSettings();
         trayIcon.QuitRequested += (_, _) => Quit();
         trayIcon.Update(DeviceManager.State);
