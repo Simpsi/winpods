@@ -67,7 +67,10 @@ public partial class App : Application
         }
         else
         {
-            Settings = new JsonSettingsService();
+            var settingsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinPods", "settings.json");
+            var isFirstRun = !File.Exists(settingsPath);
+            Settings = new JsonSettingsService(settingsPath);
 
             var connection = new WindowsConnectionMonitor();
             var advertisements = new WindowsAdvertisementSource();
@@ -77,6 +80,9 @@ public partial class App : Application
             var media = new WindowsMediaController();
             _audio = audio;
             _autostart = new WindowsAutostartService();
+
+            if (isFirstRun)
+                ApplyFirstRunAutostart();
 
             var deviceManager = new DeviceManager(connection, advertisements, aap, microphone, Settings);
             DeviceManager = deviceManager;
@@ -174,6 +180,22 @@ public partial class App : Application
         {
             Log.Error("Low battery notifier failed to start", ex);
         }
+    }
+
+    /// <summary>
+    /// First run only (settings.json did not exist): honour the <see cref="AppSettings.LaunchAtStartup"/> default by
+    /// registering the Run entry, then write settings.json with the outcome, so later runs never touch autostart again
+    /// and the user's choice (Settings, Task Manager) wins from then on. Never called in demo mode.
+    /// </summary>
+    private void ApplyFirstRunAutostart()
+    {
+        var wanted = Settings.Current.LaunchAtStartup;
+        if (wanted)
+            _autostart.SetEnabled(true);
+
+        var enabled = _autostart.IsEnabled;
+        Settings.Update(s => s.LaunchAtStartup = enabled);
+        Log.Info($"First run: launch at startup {(enabled ? "enabled" : "not enabled")}");
     }
 
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>
