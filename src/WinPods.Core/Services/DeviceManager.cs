@@ -1,0 +1,865 @@
+using WinPods.Core.Aap;
+using WinPods.Core.Abstractions;
+using WinPods.Core.Ble;
+using WinPods.Core.Diagnostics;
+using WinPods.Core.Models;
+using WinPods.Core.Settings;
+
+namespace WinPods.Core.Services;
+
+/// <summary>Merges classic connection, BLE advertisements, AAP notifications and mic usage into one <see cref="DeviceState"/>.</summary>
+/// <remarks>
+/// <para>
+/// Source events may arrive on any thread. All mutable state is guarded by one lock and every change produces a new
+/// immutable <see cref="DeviceState"/>. <see cref="StateChanged"/> is raised outside the lock, in order, and only when the
+/// snapshot really changed; a change of <see cref="DeviceState.LastAdvertisement"/> alone is published at most every
+/// <see cref="LastSeenResolution"/> so a stream of identical broadcasts does not flood the UI.
+/// </para>
+/// <para>
+/// BLE matching (no AAP): broadcasts seen within <see cref="BleExpiry"/> with RSSI ≥ <see cref="AppSettings.RssiThreshold"/>
+/// whose model family matches the connected device's name (when the name reveals it); the strongest one wins.
+/// AAP data (exact battery, ear detection, listening mode) overrides BLE data while the AAP channel is up.
+/// </para>
+/// </remarks>
+public sealed class DeviceManager : IDeviceManager
+{
+    /// <summary>BLE broadcasts older than this are ignored and dropped.</summary>
+    internal static readonly TimeSpan BleExpiry = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often stale BLE data and transport availability are re-evaluated.</summary>
+    internal static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>Minimum interval between publications that only refresh <see cref="DeviceState.LastAdvertisement"/>.</summary>
+    internal static readonly TimeSpan LastSeenResolution = TimeSpan.FromSeconds(10);
+
+    internal const string DefaultTransportUnavailableReason = "Noise control is not available on this PC.";
+    internal const string ConnectingReason = "Connecting to noise control...";
+    internal const string ConnectFailedReason = "Could not connect to the noise control channel.";
+    internal const string NotConnectedReason = "Noise control is not connected.";
+
+    private readonly IConnectionMonitor _connection;
+    private readonly IAdvertisementSource _advertisements;
+    private readonly IAapTransport _aap;
+    private readonly IMicrophoneUsageMonitor _microphoneMonitor;
+    private readonly ISettingsService _settings;
+    private readonly TimeProvider _time;
+
+    private readonly object _gate = new();
+    private readonly SemaphoreSlim _aapSession = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+
+    // ── Guarded by _gate ─────────────────────────────────────────────────────
+    private readonly Queue<DeviceState> _pendingEvents = new();
+    private readonly Dictionary<ulong, BleEntry> _broadcasts = new();
+    private DeviceState _state;
+    private bool _dispatching;
+    private bool _started;
+    private bool _disposed;
+    private ITimer? _timer;
+
+    private int _rssiThreshold;
+    private NoiseControlMode? _defaultNoiseControl;
+    private bool _transportAvailable;
+    private string? _transportUnavailableReason;
+    private MicrophoneUsage _microphone = MicrophoneUsage.Idle;
+
+    private ConnectedDevice? _device;
+    private int _generation;
+    private AirPodsModel _identifiedModel;
+    private AapLink _aapLink;
+    private IReadOnlyList<AapBatteryComponent>? _aapBattery;
+    private AapEarDetectionNotification? _aapEar;
+    private NoiseControlMode? _aapNoiseControl;
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public DeviceManager(
+        IConnectionMonitor connectionMonitor,
+        IAdvertisementSource advertisementSource,
+        IAapTransport aapTransport,
+        IMicrophoneUsageMonitor microphoneMonitor,
+        ISettingsService settings)
+        : this(connectionMonitor, advertisementSource, aapTransport, microphoneMonitor, settings, TimeProvider.System)
+    {
+    }
+
+    internal DeviceManager(
+        IConnectionMonitor connectionMonitor,
+        IAdvertisementSource advertisementSource,
+        IAapTransport aapTransport,
+        IMicrophoneUsageMonitor microphoneMonitor,
+        ISettingsService settings,
+        TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(connectionMonitor);
+        ArgumentNullException.ThrowIfNull(advertisementSource);
+        ArgumentNullException.ThrowIfNull(aapTransport);
+        ArgumentNullException.ThrowIfNull(microphoneMonitor);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _connection = connectionMonitor;
+        _advertisements = advertisementSource;
+        _aap = aapTransport;
+        _microphoneMonitor = microphoneMonitor;
+        _settings = settings;
+        _time = timeProvider;
+
+        ApplySettings_NoLock(settings.Current);
+        ApplyTransport_NoLock(ReadTransport());
+        _state = ComputeState_NoLock(_time.GetUtcNow());
+    }
+
+    public DeviceState State
+    {
+        get { lock (_gate) return _state; }
+    }
+
+    public event EventHandler<DeviceState>? StateChanged;
+
+    public Task StartAsync(CancellationToken ct = default)
+    {
+        if (ct.IsCancellationRequested)
+            return Task.FromCanceled(ct);
+
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_started)
+                return Task.CompletedTask;
+            _started = true;
+        }
+
+        _settings.Changed += OnSettingsChanged;
+        _connection.ConnectedDeviceChanged += OnConnectedDeviceChanged;
+        _advertisements.AdvertisementReceived += OnAdvertisementReceived;
+        _microphoneMonitor.UsageChanged += OnMicrophoneUsageChanged;
+        _aap.PacketReceived += OnAapPacketReceived;
+        _aap.ConnectionChanged += OnAapConnectionChanged;
+
+        TryRun(_connection.Start, "start the connection monitor");
+        TryRun(_advertisements.Start, "start the advertisement watcher");
+        TryRun(_microphoneMonitor.Start, "start the microphone monitor");
+
+        // Settings or mic usage may have changed between construction and subscription.
+        OnSettingsChanged(this, _settings.Current);
+        OnMicrophoneUsageChanged(this, TryGet(() => _microphoneMonitor.Current, MicrophoneUsage.Idle, "read microphone usage"));
+
+        var timer = _time.CreateTimer(_ => OnRefreshTimer(), null, RefreshInterval, RefreshInterval);
+        lock (_gate)
+        {
+            if (_disposed)
+                timer.Dispose();
+            else
+                _timer = timer;
+        }
+
+        HandleConnectedDevice(TryGet<ConnectedDevice?>(() => _connection.Current, null, "read the connected device"));
+        return Task.CompletedTask;
+    }
+
+    public async Task<bool> SetNoiseControlAsync(NoiseControlMode mode, CancellationToken ct = default)
+    {
+        if (!Enum.IsDefined(mode))
+            return false;
+
+        int generation;
+        lock (_gate)
+        {
+            if (!CanSetNoiseControl_NoLock(mode))
+                return false;
+            generation = _generation;
+        }
+
+        await _aapSession.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            lock (_gate)
+            {
+                if (generation != _generation || !CanSetNoiseControl_NoLock(mode))
+                    return false;
+            }
+            return await SendNoiseControlAsync(mode, generation, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Failed to set noise control", ex);
+            return false;
+        }
+        finally
+        {
+            _aapSession.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        ITimer? timer;
+        bool started;
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            _pendingEvents.Clear();
+            timer = _timer;
+            _timer = null;
+            started = _started;
+        }
+
+        timer?.Dispose();
+        try
+        {
+            _lifetime.Cancel();
+        }
+        catch (AggregateException ex)
+        {
+            Log.Warn($"Cancellation callback failed: {ex.Message}");
+        }
+
+        if (!started)
+            return;
+
+        _settings.Changed -= OnSettingsChanged;
+        _connection.ConnectedDeviceChanged -= OnConnectedDeviceChanged;
+        _advertisements.AdvertisementReceived -= OnAdvertisementReceived;
+        _microphoneMonitor.UsageChanged -= OnMicrophoneUsageChanged;
+        _aap.PacketReceived -= OnAapPacketReceived;
+        _aap.ConnectionChanged -= OnAapConnectionChanged;
+
+        TryRun(_advertisements.Stop, "stop the advertisement watcher");
+        TryRun(_microphoneMonitor.Stop, "stop the microphone monitor");
+        _ = DisconnectAapAsync();
+    }
+
+    // ── Source event handlers ────────────────────────────────────────────────
+
+    private void OnSettingsChanged(object? sender, AppSettings settings)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+            ApplySettings_NoLock(settings);
+            Recompute_NoLock();
+        }
+        DispatchPending();
+    }
+
+    private void OnConnectedDeviceChanged(object? sender, ConnectedDevice? device) => HandleConnectedDevice(device);
+
+    private void HandleConnectedDevice(ConnectedDevice? device)
+    {
+        var transport = ReadTransport();
+        ConnectedDevice? previous;
+        int generation;
+        bool deviceChanged;
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+
+            ApplyTransport_NoLock(transport);
+            previous = _device;
+            deviceChanged = !IsSameDevice(previous, device);
+            _device = device; // Same device: only the name may have changed.
+            if (deviceChanged)
+            {
+                generation = ++_generation;
+                _identifiedModel = AirPodsModel.Unknown;
+                ResetAapData_NoLock();
+                _aapLink = device is not null && _transportAvailable ? AapLink.Connecting : AapLink.None;
+            }
+            else
+            {
+                generation = _generation;
+            }
+            Recompute_NoLock();
+        }
+        DispatchPending();
+
+        if (deviceChanged)
+        {
+            Log.Info(device is null ? "AirPods disconnected" : $"AirPods connected: {device.Name}");
+            _ = RunAapSessionAsync(device, previous, generation);
+        }
+    }
+
+    private void OnAdvertisementReceived(object? sender, AppleAdvertisement advertisement)
+    {
+        if (advertisement?.ManufacturerData is null
+            || !ProximityPairingParser.TryParse(advertisement.ManufacturerData, out var message))
+            return;
+
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+            _broadcasts[advertisement.Address] = new BleEntry(message, advertisement.Rssi, _time.GetUtcNow());
+            Recompute_NoLock();
+        }
+        DispatchPending();
+    }
+
+    private void OnMicrophoneUsageChanged(object? sender, MicrophoneUsage usage)
+    {
+        usage ??= MicrophoneUsage.Idle;
+        lock (_gate)
+        {
+            if (_disposed || IsSameUsage(_microphone, usage))
+                return;
+            _microphone = usage;
+            Recompute_NoLock();
+        }
+        DispatchPending();
+    }
+
+    private void OnAapPacketReceived(object? sender, byte[] packet)
+    {
+        if (packet is null || !AapParser.TryParse(packet, out var notification))
+            return;
+
+        if (notification is AapMetadataNotification metadata)
+        {
+            Log.Info($"AAP metadata: {string.Join(" | ", metadata.Strings)}");
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_disposed || _device is null)
+                return;
+
+            switch (notification)
+            {
+                case AapBatteryNotification battery:
+                    _aapBattery = battery.Components;
+                    break;
+                case AapEarDetectionNotification ear:
+                    _aapEar = ear;
+                    break;
+                case AapNoiseControlNotification noiseControl:
+                    _aapNoiseControl = noiseControl.Mode;
+                    break;
+                default:
+                    return;
+            }
+            Recompute_NoLock();
+        }
+        DispatchPending();
+    }
+
+    private void OnAapConnectionChanged(object? sender, bool connected)
+    {
+        ConnectedDevice? device;
+        int generation;
+        lock (_gate)
+        {
+            if (_disposed)
+                return;
+
+            if (!connected)
+            {
+                if (_aapLink == AapLink.Ready)
+                    _aapLink = AapLink.None;
+                ResetAapData_NoLock();
+                Recompute_NoLock();
+                device = null;
+            }
+            else if (_device is not null && _aapLink is AapLink.None or AapLink.Failed)
+            {
+                // The transport (re)connected on its own: run the setup sequence again.
+                _aapLink = AapLink.Connecting;
+                Recompute_NoLock();
+                device = _device;
+            }
+            else
+            {
+                device = null;
+            }
+            generation = _generation;
+        }
+        DispatchPending();
+
+        // Off the transport's callback thread: the session calls back into the transport.
+        if (device is not null)
+            _ = Task.Run(() => RunAapSessionAsync(device, previous: null, generation));
+    }
+
+    private void OnRefreshTimer()
+    {
+        try
+        {
+            var transport = ReadTransport();
+            lock (_gate)
+            {
+                if (_disposed)
+                    return;
+                ApplyTransport_NoLock(transport);
+                Recompute_NoLock();
+            }
+            DispatchPending();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Device state refresh failed", ex);
+        }
+    }
+
+    // ── AAP session ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Serialized by <see cref="_aapSession"/>: closes the channel of <paramref name="previous"/>, then connects to
+    /// <paramref name="device"/> (unless the transport is already connected), sends the setup packets and applies
+    /// <see cref="AppSettings.DefaultNoiseControlOnConnect"/>.
+    /// </summary>
+    private async Task RunAapSessionAsync(ConnectedDevice? device, ConnectedDevice? previous, int generation)
+    {
+        var ct = _lifetime.Token;
+        var entered = false;
+        try
+        {
+            await _aapSession.WaitAsync(ct).ConfigureAwait(false);
+            entered = true;
+
+            if (previous is not null && _aap.IsConnected)
+                await _aap.DisconnectAsync().ConfigureAwait(false);
+
+            if (device is null || !IsCurrent(generation))
+                return;
+
+            if (!_aap.IsAvailable)
+            {
+                SetAapLink(generation, AapLink.None);
+                return;
+            }
+
+            // Usually already set by the caller; makes a ConnectionChanged(true) raised by ConnectAsync a no-op.
+            SetAapLink(generation, AapLink.Connecting);
+
+            if (!_aap.IsConnected && !await _aap.ConnectAsync(device.BluetoothAddress, ct).ConfigureAwait(false))
+            {
+                Log.Warn($"AAP connection to {device.Name} failed");
+                SetAapLink(generation, AapLink.Failed);
+                return;
+            }
+
+            foreach (var packet in AapPackets.SetupSequence())
+                await _aap.SendAsync(packet, ct).ConfigureAwait(false);
+
+            NoiseControlMode? defaultMode;
+            lock (_gate)
+            {
+                if (_disposed || generation != _generation)
+                    return;
+                _aapLink = AapLink.Ready;
+                Recompute_NoLock();
+                defaultMode = _defaultNoiseControl is { } mode && IsModeSupported(CurrentModel_NoLock(), mode) ? mode : null;
+            }
+            DispatchPending();
+            Log.Info($"AAP ready for {device.Name}");
+
+            if (defaultMode is { } initialMode)
+                await SendNoiseControlAsync(initialMode, generation, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Disposed while connecting.
+        }
+        catch (Exception ex)
+        {
+            Log.Error("AAP session setup failed", ex);
+            SetAapLink(generation, AapLink.Failed);
+        }
+        finally
+        {
+            if (entered)
+                _aapSession.Release();
+        }
+    }
+
+    /// <summary>Sends the listening mode packet. The caller holds <see cref="_aapSession"/>.</summary>
+    private async Task<bool> SendNoiseControlAsync(NoiseControlMode mode, int generation, CancellationToken ct)
+    {
+        await _aap.SendAsync(AapPackets.SetNoiseControl(mode), ct).ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (_disposed || generation != _generation)
+                return false;
+            // Optimistic: the device echoes the command as a notification, which confirms or corrects it.
+            _aapNoiseControl = mode;
+            Recompute_NoLock();
+        }
+        DispatchPending();
+        return true;
+    }
+
+    private async Task DisconnectAapAsync()
+    {
+        try
+        {
+            if (_aap.IsConnected)
+                await _aap.DisconnectAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"AAP disconnect failed: {ex.Message}");
+        }
+    }
+
+    private bool IsCurrent(int generation)
+    {
+        lock (_gate)
+            return !_disposed && generation == _generation;
+    }
+
+    private void SetAapLink(int generation, AapLink link)
+    {
+        lock (_gate)
+        {
+            if (_disposed || generation != _generation)
+                return;
+            _aapLink = link;
+            Recompute_NoLock();
+        }
+        DispatchPending();
+    }
+
+    // ── State computation (all *_NoLock methods require _gate) ───────────────
+
+    private bool CanSetNoiseControl_NoLock(NoiseControlMode mode) =>
+        !_disposed && _device is not null && _aapLink == AapLink.Ready && IsModeSupported(CurrentModel_NoLock(), mode);
+
+    private AirPodsModel CurrentModel_NoLock() =>
+        _identifiedModel != AirPodsModel.Unknown ? _identifiedModel : ModelFromName(_device?.Name);
+
+    private void ApplySettings_NoLock(AppSettings settings)
+    {
+        _rssiThreshold = settings.RssiThreshold;
+        _defaultNoiseControl = settings.DefaultNoiseControlOnConnect;
+    }
+
+    private void ApplyTransport_NoLock(TransportInfo transport)
+    {
+        _transportAvailable = transport.Available;
+        _transportUnavailableReason = transport.UnavailableReason;
+    }
+
+    private void ResetAapData_NoLock()
+    {
+        _aapBattery = null;
+        _aapEar = null;
+        _aapNoiseControl = null;
+    }
+
+    private void Recompute_NoLock()
+    {
+        var next = ComputeState_NoLock(_time.GetUtcNow());
+        if (IsEquivalent(_state, next))
+            return;
+        _state = next;
+        _pendingEvents.Enqueue(next);
+    }
+
+    private DeviceState ComputeState_NoLock(DateTimeOffset now)
+    {
+        PruneBroadcasts_NoLock(now);
+
+        if (_device is null)
+        {
+            return new DeviceState
+            {
+                Microphone = _microphone,
+                NoiseControlUnavailableReason = _transportAvailable ? null : TransportReason_NoLock(),
+            };
+        }
+
+        var broadcast = SelectBroadcast_NoLock(now);
+        if (broadcast is not null && broadcast.Message.Model != AirPodsModel.Unknown)
+            _identifiedModel = broadcast.Message.Model; // Kept for this connection after the broadcast expires.
+
+        var model = CurrentModel_NoLock();
+        var capabilities = AirPodsModelInfo.GetCapabilities(model);
+
+        var battery = broadcast?.Message.Battery ?? BatteryStatus.Unknown;
+        if (_aapBattery is { } components)
+            battery = MergeAapBattery(battery, components, capabilities.HasSingleBattery);
+
+        var wear = broadcast?.Message.Wear ?? WearState.Unknown;
+        if (_aapEar is { } ear && MapEarDetection(ear, capabilities.HasSingleBattery) is var aapWear && aapWear != WearState.Unknown)
+            wear = aapWear;
+
+        var (available, reason) = GetNoiseControlAvailability_NoLock(model, capabilities);
+
+        return new DeviceState
+        {
+            IsConnected = true,
+            Name = _device.Name,
+            Model = model,
+            Battery = battery,
+            Wear = wear,
+            NoiseControl = _aapNoiseControl,
+            NoiseControlAvailable = available,
+            NoiseControlUnavailableReason = reason,
+            Microphone = _microphone,
+            LastAdvertisement = broadcast?.SeenAt,
+        };
+    }
+
+    private (bool Available, string? Reason) GetNoiseControlAvailability_NoLock(AirPodsModel model, ModelCapabilities capabilities)
+    {
+        if (!_transportAvailable)
+            return (false, TransportReason_NoLock());
+
+        if (model != AirPodsModel.Unknown && !capabilities.SupportsNoiseCancellation && !capabilities.SupportsTransparency)
+            return (false, $"{capabilities.DisplayName} does not support noise control.");
+
+        return _aapLink switch
+        {
+            AapLink.Ready => (true, null),
+            AapLink.Connecting => (false, ConnectingReason),
+            AapLink.Failed => (false, ConnectFailedReason),
+            _ => (false, NotConnectedReason),
+        };
+    }
+
+    private string TransportReason_NoLock() =>
+        string.IsNullOrWhiteSpace(_transportUnavailableReason) ? DefaultTransportUnavailableReason : _transportUnavailableReason;
+
+    private BleEntry? SelectBroadcast_NoLock(DateTimeOffset now)
+    {
+        var family = FamilyFromName(_device?.Name);
+        BleEntry? best = null;
+        foreach (var entry in _broadcasts.Values)
+        {
+            if (now - entry.SeenAt > BleExpiry || entry.Rssi < _rssiThreshold)
+                continue;
+            if (family != ModelFamily.Unknown && FamilyOf(entry.Message.Model) != family)
+                continue;
+            if (best is null || entry.Rssi > best.Rssi)
+                best = entry;
+        }
+        return best;
+    }
+
+    private void PruneBroadcasts_NoLock(DateTimeOffset now)
+    {
+        List<ulong>? expired = null;
+        foreach (var (address, entry) in _broadcasts)
+        {
+            if (now - entry.SeenAt > BleExpiry)
+                (expired ??= new List<ulong>()).Add(address);
+        }
+        if (expired is null)
+            return;
+        foreach (var address in expired)
+            _broadcasts.Remove(address);
+    }
+
+    // ── Event dispatch ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Raises queued snapshots in order, outside the lock. If another thread (or an outer frame of this thread, when a
+    /// handler causes a change) is already dispatching, it picks up the queued snapshots.
+    /// </summary>
+    private void DispatchPending()
+    {
+        lock (_gate)
+        {
+            if (_dispatching)
+                return;
+            _dispatching = true;
+        }
+
+        while (true)
+        {
+            DeviceState next;
+            lock (_gate)
+            {
+                if (_disposed || _pendingEvents.Count == 0)
+                {
+                    _pendingEvents.Clear();
+                    _dispatching = false;
+                    return;
+                }
+                next = _pendingEvents.Dequeue();
+            }
+
+            try
+            {
+                StateChanged?.Invoke(this, next);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("StateChanged handler failed", ex);
+            }
+        }
+    }
+
+    // ── Pure helpers ─────────────────────────────────────────────────────────
+
+    private static bool IsEquivalent(DeviceState current, DeviceState next)
+    {
+        if (current == next)
+            return true;
+        if (current.LastAdvertisement is not { } currentSeen || next.LastAdvertisement is not { } nextSeen)
+            return false;
+        if ((nextSeen - currentSeen).Duration() >= LastSeenResolution)
+            return false;
+        return (current with { LastAdvertisement = nextSeen }) == next;
+    }
+
+    private static BatteryStatus MergeAapBattery(BatteryStatus battery, IReadOnlyList<AapBatteryComponent> components, bool singleBattery)
+    {
+        foreach (var component in components)
+        {
+            if (component.Status == AapChargingStatus.Disconnected || component.Percent is < 0 or > 100)
+                continue;
+
+            var level = new BatteryLevel(component.Percent, component.Status == AapChargingStatus.Charging);
+            battery = component.Type switch
+            {
+                AapBatteryComponentType.Single => battery with { Headset = level },
+                AapBatteryComponentType.Right when singleBattery => battery with { Headset = level },
+                AapBatteryComponentType.Right => battery with { Right = level },
+                AapBatteryComponentType.Left => battery with { Left = level },
+                AapBatteryComponentType.Case => battery with { Case = level },
+                _ => battery,
+            };
+        }
+        return battery;
+    }
+
+    private static WearState MapEarDetection(AapEarDetectionNotification ear, bool singleBattery)
+    {
+        if (singleBattery)
+        {
+            return ear.Primary switch
+            {
+                AapEarState.InEar => WearState.Worn,
+                AapEarState.OutOfEar => WearState.NotWorn,
+                AapEarState.InCase => WearState.InCase,
+                _ => WearState.Unknown,
+            };
+        }
+
+        if (ear.Primary == AapEarState.InEar || ear.Secondary == AapEarState.InEar)
+            return WearState.Worn;
+        if (ear.Primary == AapEarState.InCase && ear.Secondary == AapEarState.InCase)
+            return WearState.InCase;
+        if (Enum.IsDefined(ear.Primary) && Enum.IsDefined(ear.Secondary))
+            return WearState.NotWorn;
+        return WearState.Unknown;
+    }
+
+    private static bool IsModeSupported(AirPodsModel model, NoiseControlMode mode)
+    {
+        if (model == AirPodsModel.Unknown)
+            return true; // Not identified yet: let the device decide.
+
+        var capabilities = AirPodsModelInfo.GetCapabilities(model);
+        return mode switch
+        {
+            NoiseControlMode.Off => capabilities.SupportsNoiseCancellation || capabilities.SupportsTransparency,
+            NoiseControlMode.NoiseCancellation => capabilities.SupportsNoiseCancellation,
+            NoiseControlMode.Transparency => capabilities.SupportsTransparency,
+            NoiseControlMode.Adaptive => capabilities.SupportsAdaptive,
+            _ => false,
+        };
+    }
+
+    private static bool IsSameDevice(ConnectedDevice? a, ConnectedDevice? b) =>
+        a is null
+            ? b is null
+            : b is not null && a.DeviceId == b.DeviceId && a.BluetoothAddress == b.BluetoothAddress;
+
+    private static bool IsSameUsage(MicrophoneUsage a, MicrophoneUsage b) =>
+        ReferenceEquals(a, b)
+        || (a.InUse == b.InUse
+            && a.HeadsetMicrophoneInUse == b.HeadsetMicrophoneInUse
+            && (a.Applications ?? Array.Empty<string>()).SequenceEqual(b.Applications ?? Array.Empty<string>()));
+
+    /// <summary>Only "AirPods Max" is unambiguous enough to derive a model from the device name.</summary>
+    private static AirPodsModel ModelFromName(string? name) =>
+        FamilyFromName(name) == ModelFamily.Max ? AirPodsModel.AirPodsMax : AirPodsModel.Unknown;
+
+    private static ModelFamily FamilyFromName(string? name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return ModelFamily.Unknown;
+        if (name.Contains("AirPods Max", StringComparison.OrdinalIgnoreCase))
+            return ModelFamily.Max;
+        if (name.Contains("AirPods Pro", StringComparison.OrdinalIgnoreCase))
+            return ModelFamily.Pro;
+        return ModelFamily.Unknown; // A plain "AirPods" name may be a renamed device of any family.
+    }
+
+    private static ModelFamily FamilyOf(AirPodsModel model) => model switch
+    {
+        AirPodsModel.AirPodsMax or AirPodsModel.AirPodsMaxUsbC => ModelFamily.Max,
+        AirPodsModel.AirPodsPro or AirPodsModel.AirPodsPro2 or AirPodsModel.AirPodsPro2UsbC or AirPodsModel.AirPodsPro3 => ModelFamily.Pro,
+        AirPodsModel.Unknown => ModelFamily.Unknown,
+        _ => ModelFamily.Regular,
+    };
+
+    private TransportInfo ReadTransport()
+    {
+        try
+        {
+            return new TransportInfo(_aap.IsAvailable, _aap.UnavailableReason);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Failed to query the AAP transport: {ex.Message}");
+            return new TransportInfo(false, null);
+        }
+    }
+
+    private static void TryRun(Action action, string what)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to {what}", ex);
+        }
+    }
+
+    private static T TryGet<T>(Func<T> getter, T fallback, string what)
+    {
+        try
+        {
+            return getter();
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Failed to {what}", ex);
+            return fallback;
+        }
+    }
+
+    private sealed record BleEntry(ProximityPairingMessage Message, short Rssi, DateTimeOffset SeenAt);
+
+    private readonly record struct TransportInfo(bool Available, string? UnavailableReason);
+
+    private enum AapLink
+    {
+        None,
+        Connecting,
+        Ready,
+        Failed,
+    }
+
+    private enum ModelFamily
+    {
+        Unknown,
+        Regular,
+        Pro,
+        Max,
+    }
+}
