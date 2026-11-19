@@ -56,7 +56,7 @@
         <Setter Property="Padding" Value="16" />
     </Style>
 
-    <!-- Control Center tile (translucent, sits on the flyout material). -->
+    <!-- Control Center tile: sits on the flyout material and is lighter than it, so it reads as raised. -->
     <Style x:Key="Tile" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource ControlCenterTileBrush}" />
         <Setter Property="CornerRadius" Value="12" />
@@ -138,21 +138,21 @@
         </Setter>
     </Style>
 
-    <!-- Filled systemBlue button: the one primary action on a surface. -->
+    <!-- Filled blue button: the one primary action on a surface. AccentFill, not Accent: white text needs 4.5:1. -->
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource AccentFillBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     </Style>
 
     <!-- Gray (tinted) button: secondary actions. -->
     <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
 
     <!-- Borderless text button (e.g. "Settings…"); hover shows a soft pill so pointer users get feedback. -->
     <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource ButtonBaseStyle}">
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Padding" Value="8,4" />
         <Setter Property="MinHeight" Value="0" />
@@ -160,7 +160,7 @@
 
     <!-- Inline link inside running text. -->
     <Style x:Key="TextLink" TargetType="Hyperlink">
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         <Setter Property="TextDecorations" Value="{x:Null}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -344,9 +344,10 @@
                                    FontWeight="{TemplateBinding FontWeight}" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
+                        <!-- Low: only the capsule turns Red (iOS); the number stays Label, since Red text is below
+                             4.5:1 on the light tile. -->
                         <Trigger Property="IsLow" Value="True">
                             <Setter TargetName="PART_Fill" Property="Background" Value="{DynamicResource RedBrush}" />
-                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource RedBrush}" />
                         </Trigger>
                         <Trigger Property="IsCharging" Value="True">
                             <Setter TargetName="PART_Fill" Property="Background" Value="{DynamicResource GreenBrush}" />
@@ -485,7 +486,7 @@
         </Setter>
     </Style>
 
-    <!-- Menu item: the highlighted row turns Accent with white text, the selected item carries a checkmark. -->
+    <!-- Menu item: the highlighted row turns AccentFill with white text, the selected item carries a checkmark. -->
     <Style x:Key="PopUpItemStyle" TargetType="ComboBoxItem">
         <Setter Property="OverridesDefaultStyle" Value="True" />
         <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
@@ -514,7 +515,7 @@
                             <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">

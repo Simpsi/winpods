@@ -171,12 +171,11 @@
                 </Border>
 
                 <!-- ── Footer ───────────────────────────────────────────────────────────────────────── -->
-                <Grid Margin="4,8,0,0">
-                    <TextBlock Style="{StaticResource FootnoteText}" VerticalAlignment="Center" Text="WinPods" />
-                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right"
-                            Content="Settings…"
-                            Command="{Binding OpenSettingsCommand}" />
-                </Grid>
+                <!-- No "WinPods" label: it repeats what the user just clicked, and 12 px secondary text cannot reach
+                     4.5:1 on the light material. -->
+                <Button Style="{StaticResource LinkButton}" Margin="0,8,0,0" HorizontalAlignment="Right"
+                        Content="Settings…"
+                        Command="{Binding OpenSettingsCommand}" />
             </StackPanel>
         </Border>
     </Grid>

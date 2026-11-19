@@ -9,7 +9,9 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 
 | Token | Light | Dark |
 |---|---|---|
-| `Accent` (systemBlue) | `#007AFF` | `#0A84FF` |
+| `Accent` (systemBlue: non-text fills, glyphs, focus rings) | `#007AFF` | `#0A84FF` |
+| `AccentText` (links, tinted-button text) | `#0062CC` | `#409CFF` |
+| `AccentFill` (filled buttons and highlighted menu rows with white text) | `#0071E3` | `#0071E3` |
 | `Green` (toggle on, charging) | `#34C759` | `#30D158` |
 | `Orange` (mic indicator) | `#FF9500` | `#FF9F0A` |
 | `Red` (low battery) | `#FF3B30` | `#FF453A` |
@@ -20,12 +22,19 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 | `GroupedBackground` | `#F2F2F7` | `#000000` / Mica |
 | `SecondaryGroupedBackground` (cards) | `#FFFFFF` | `#1C1C1E` |
 | `TertiaryFill` (segmented track, toggle off) | `#1F767680` | `#3D767680` |
-| `ControlCenterTile` (flyout tiles) | `#B3FFFFFF` | `#801C1C1E` |
+| `FlyoutBackground` (flyout material, tray menu) | `#E5E5EA` | `#1C1C1E` |
+| `ControlCenterTile` (flyout tiles, lighter than the material) | `#B3FFFFFF` | `#2C2C2E` |
 | `Gray` / `Pink` / `Indigo` (sidebar icon tiles) | `#8E8E93` / `#FF2D55` / `#5856D6` | `#8E8E93` / `#FF375F` / `#5E5CE6` |
 | `SidebarBackground` (settings sidebar without Mica) | `#F9F9FB` | `#1C1C1E` |
 | `MicaContentTint` (settings content pane over Mica) | `#B3F2F2F7` | `#99000000` |
 
-Status colors: battery ≤ 20 % → `Red`, charging → `Green`, otherwise `Label`.
+Status colors: battery ≤ 20 % → `Red` capsule fill, charging → `Green` fill + bolt, otherwise `Label`. The
+percentage always stays `Label`: `Red` text is below 4.5:1 on the light tile (iOS also keeps the number neutral).
+
+Accent rules: systemBlue (`Accent`) is below 4.5:1 as text on our surfaces and as a background for white text, so
+text uses `AccentText` and filled buttons use `AccentFill` (white on it is 4.70:1). `Accent` stays for non-text
+fills, glyph circles, slider fills and focus rings, where 3:1 is enough. Dark flyout: the material is `#1C1C1E`
+and tiles are opaque `#2C2C2E`, so tiles read as raised modules, as in Control Center.
 
 `SecondaryLabel` is opaque on purpose: Apple's 60 % alpha drops below 4.5:1 on grouped backgrounds, so it is
 pre-blended (≥ 4.5:1 on `GroupedBackground` and cards in both themes). `TertiaryLabel` is for non-essential
@@ -71,7 +80,7 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **SettingsRow** — grouped-list row: Body title, optional Footnote description, control on the right.
 - **SidebarItem** — settings sidebar page: 24 px rounded icon tile (white glyph on a system color) + name;
   selection is a soft `TertiaryFill` pill so the page content, not the sidebar, wins the eye.
-- **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `Accent`
+- **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `AccentFill`
   with white text, the selected row carries a checkmark.
 - **Slider** — 4 px `TertiaryFill` track, `Accent` fill, 22 px white knob with the toggle-knob shadow.
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
@@ -79,7 +88,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 ## Surfaces
 
 1. **Tray flyout** (~360×auto) — device hero + name + battery; noise-control buttons; mic status row (orange dot +
-   app names, "Keep high quality" quick toggle); wear detection toggle; "Settings…" footer.
+   app names, "Keep high quality" quick toggle); wear detection toggle; "Settings…" footer link (no app-name
+   label: it repeats what the user just clicked).
 2. **Settings window** — macOS System Settings layout: left sidebar (device summary, then General, Audio, Wear
    Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. Windows 11:
    Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
