@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WinPods.Core/WinPods.Core.csproj" />
+    <Project Path="src/WinPods.Platform.Windows/WinPods.Platform.Windows.csproj" />
+    <Project Path="src/WinPods.App/WinPods.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WinPods.Core.Tests/WinPods.Core.Tests.csproj" />
+  </Folder>
+</Solution>
