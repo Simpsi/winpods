@@ -98,6 +98,7 @@ public sealed class DeviceManager : IDeviceManager
     private int _retryId;          // identifies the armed retry; bumped whenever it is cancelled
     private int _retryFailures;    // consecutive failed attempts for the current device
     private int _channelEpoch;     // bumped on every ConnectionChanged(false)
+    private bool _noiseControlSent; // a listening mode was sent successfully to the current device
     private IReadOnlyList<AapBatteryComponent>? _aapBattery;
     private AapEarDetectionNotification? _aapEar;
     private NoiseControlMode? _aapNoiseControl;
@@ -194,6 +195,11 @@ public sealed class DeviceManager : IDeviceManager
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Sends the listening mode over the established AAP session. Returns false, leaving
+    /// <see cref="DeviceState.NoiseControl"/> unchanged, when no session is ready (no device or transport, connecting,
+    /// retry pending), the model does not support <paramref name="mode"/>, or the transport's send throws.
+    /// </summary>
     public async Task<bool> SetNoiseControlAsync(NoiseControlMode mode, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(mode))
@@ -223,7 +229,7 @@ public sealed class DeviceManager : IDeviceManager
         }
         catch (Exception ex)
         {
-            Log.Error("Failed to set noise control", ex);
+            Log.Error($"Failed to set noise control to {mode}", ex);
             return false;
         }
         finally
@@ -310,6 +316,7 @@ public sealed class DeviceManager : IDeviceManager
                 _identifiedModel = AirPodsModel.Unknown;
                 ResetAapData_NoLock();
                 ResetRetry_NoLock();
+                _noiseControlSent = false;
                 ApplyTransport_NoLock(transport);
                 _aapLink = device is not null && _transportAvailable ? AapLink.Connecting : AapLink.None;
             }
@@ -525,7 +532,10 @@ public sealed class DeviceManager : IDeviceManager
                 {
                     _aapLink = AapLink.Ready;
                     _retryFailures = 0;
-                    defaultMode = _defaultNoiseControl is { } mode && IsModeSupported(CurrentModel_NoLock(), mode) ? mode : null;
+                    // Once per device connection: a session re-established after a dropped channel keeps the mode
+                    // that was set in the meantime.
+                    if (!_noiseControlSent && _defaultNoiseControl is { } mode && IsModeSupported(CurrentModel_NoLock(), mode))
+                        defaultMode = mode;
                 }
                 Recompute_NoLock();
             }
@@ -539,7 +549,7 @@ public sealed class DeviceManager : IDeviceManager
             Log.Info($"AAP ready for {device.Name}");
 
             if (defaultMode is { } initialMode)
-                await SendNoiseControlAsync(initialMode, generation, ct).ConfigureAwait(false);
+                await ApplyDefaultNoiseControlAsync(initialMode, generation, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -556,7 +566,32 @@ public sealed class DeviceManager : IDeviceManager
         }
     }
 
-    /// <summary>Sends the listening mode packet. The caller holds <see cref="_aapSession"/>.</summary>
+    /// <summary>
+    /// Sends <see cref="AppSettings.DefaultNoiseControlOnConnect"/> right after a successful setup. A failure is logged
+    /// and leaves the session up (the channel itself reports a close); the next session of this connection tries again.
+    /// The caller holds <see cref="_aapSession"/>.
+    /// </summary>
+    private async Task ApplyDefaultNoiseControlAsync(NoiseControlMode mode, int generation, CancellationToken ct)
+    {
+        try
+        {
+            if (await SendNoiseControlAsync(mode, generation, ct).ConfigureAwait(false))
+                Log.Info($"Default noise control applied: {mode}");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Failed to apply the default noise control ({mode}): {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Sends the listening mode packet. The caller holds <see cref="_aapSession"/>. The state changes only after
+    /// <see cref="IAapTransport.SendAsync"/> succeeded, so a send that throws leaves the previous mode in place.
+    /// </summary>
     private async Task<bool> SendNoiseControlAsync(NoiseControlMode mode, int generation, CancellationToken ct)
     {
         await _aap.SendAsync(AapPackets.SetNoiseControl(mode), ct).ConfigureAwait(false);
@@ -564,8 +599,9 @@ public sealed class DeviceManager : IDeviceManager
         {
             if (_disposed || generation != _generation)
                 return false;
-            // Optimistic: the device echoes the command as a notification, which confirms or corrects it.
+            // The device echoes the command as a notification, which confirms or corrects this value.
             _aapNoiseControl = mode;
+            _noiseControlSent = true;
             Recompute_NoLock();
         }
         DispatchPending();

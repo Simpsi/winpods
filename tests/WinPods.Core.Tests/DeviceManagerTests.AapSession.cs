@@ -6,8 +6,9 @@ using WinPods.Core.Tests.Fakes;
 namespace WinPods.Core.Tests;
 
 /// <summary>
-/// AAP session lifecycle (issue #50): late transport availability and retry with backoff. Time is driven by <see cref="FakeTimeProvider"/>,
-/// transport operations by <see cref="TestGate"/>s; nothing waits on real time.
+/// AAP session lifecycle (issue #50): late transport availability, retry with backoff, noise control without a session
+/// or with failing sends. Time is driven by <see cref="FakeTimeProvider"/>, transport operations by
+/// <see cref="TestGate"/>s and <see cref="FakeAapTransport.SendHook"/>; nothing waits on real time.
 /// </summary>
 public partial class DeviceManagerTests
 {
@@ -459,6 +460,167 @@ public partial class DeviceManagerTests
         Assert.Single(h.Aap.ConnectCalls); // the channel stayed open: only the setup is sent again
         Assert.Equal(SetupThen().Take(2).Concat(SetupThen()), Hexes(h.Aap.Sent));
         Assert.True(h.Manager.State.NoiseControlAvailable);
+    }
+
+    // ── Noise control ────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(typeof(IOException))]               // the driver rejected the packet
+    [InlineData(typeof(InvalidOperationException))] // no channel open
+    public async Task SetNoiseControlAsync_SendThrows_ReturnsFalseAndKeepsPreviousMode(Type exceptionType)
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        Assert.True(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation));
+        var events = h.EventCount;
+        var error = (Exception)Activator.CreateInstance(exceptionType, "send failed")!;
+        h.Aap.SendHook = _ => Task.FromException(error);
+
+        Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.Transparency));
+
+        var state = h.Manager.State;
+        Assert.Equal(NoiseControlMode.NoiseCancellation, state.NoiseControl);
+        Assert.True(state.NoiseControlAvailable);
+        Assert.Equal(events, h.EventCount);
+        Assert.Equal(AapPackets.SetNoiseControl(NoiseControlMode.Transparency), h.Aap.Sent.Last()); // it was attempted
+    }
+
+    [Fact]
+    public async Task SetNoiseControlAsync_StateChangesOnlyAfterTheSendSucceeds()
+    {
+        using var h = new Harness();
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        h.Aap.Receive(Hex.Bytes("04 00 04 00 09 00 0D 02 00 00 00")); // noise cancellation
+        var send = new TestGate();
+        h.Aap.SendHook = _ => send.Task;
+
+        var request = h.Manager.SetNoiseControlAsync(NoiseControlMode.Transparency);
+
+        Assert.False(request.IsCompleted);
+        Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl); // no optimistic update yet
+
+        send.Fail(new IOException("The driver rejected the packet."));
+
+        Assert.True(request.IsCompleted); // completed inline by Fail
+        Assert.False(await request);
+        Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl);
+
+        var retry = new TestGate();
+        h.Aap.SendHook = _ => retry.Task;
+        request = h.Manager.SetNoiseControlAsync(NoiseControlMode.Transparency);
+        Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl);
+
+        retry.Open();
+
+        Assert.True(await request);
+        Assert.Equal(NoiseControlMode.Transparency, h.Manager.State.NoiseControl);
+        Assert.Same(h.Manager.State, h.LastEvent);
+    }
+
+    [Fact]
+    public async Task SetNoiseControlAsync_WithoutSession_ReturnsFalseAndSendsNothing()
+    {
+        using var h = new Harness();
+        h.Aap.ConnectResult = false;
+        await h.Manager.StartAsync();
+
+        Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation)); // no device
+
+        var connect = new TestGate<bool>();
+        h.Aap.ConnectGate = connect;
+        h.Connection.Connect(Max);
+        Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation)); // connecting
+
+        h.Aap.ConnectGate = null;
+        connect.Open(false);
+        Assert.Equal(DeviceManager.RetryPendingReason, h.Manager.State.NoiseControlUnavailableReason);
+        Assert.False(await h.Manager.SetNoiseControlAsync(NoiseControlMode.NoiseCancellation)); // retry pending
+
+        Assert.Empty(h.Aap.Sent);
+        Assert.Null(h.Manager.State.NoiseControl);
+    }
+
+    [Fact]
+    public async Task DefaultNoiseControl_IsAppliedOnlyAfterSetupSucceeds()
+    {
+        using var h = new Harness();
+        h.Settings.Update(s => s.DefaultNoiseControlOnConnect = NoiseControlMode.Transparency);
+        h.Aap.ConnectResult = false;
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(2));
+
+        Assert.Empty(h.Aap.Sent);
+        Assert.Null(h.Manager.State.NoiseControl);
+
+        h.Aap.ConnectResult = true;
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(4));
+
+        Assert.Equal(SetupThen(NoiseControlMode.Transparency), Hexes(h.Aap.Sent));
+        Assert.Equal(NoiseControlMode.Transparency, h.Manager.State.NoiseControl);
+    }
+
+    [Fact]
+    public async Task DefaultNoiseControl_IsNotReappliedWhenTheChannelIsReestablished()
+    {
+        using var h = new Harness();
+        h.Settings.Update(s => s.DefaultNoiseControlOnConnect = NoiseControlMode.NoiseCancellation);
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        Assert.True(await h.Manager.SetNoiseControlAsync(NoiseControlMode.Transparency)); // the user's choice
+        h.Aap.ClearSent();
+
+        h.Aap.Drop();
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(2));
+
+        Assert.Equal(SetupThen(), Hexes(h.Aap.Sent)); // the user's mode is not overridden
+        Assert.True(h.Manager.State.NoiseControlAvailable);
+    }
+
+    [Fact]
+    public async Task DefaultNoiseControl_IsAppliedAgainForTheNextConnection()
+    {
+        using var h = new Harness();
+        h.Settings.Update(s => s.DefaultNoiseControlOnConnect = NoiseControlMode.NoiseCancellation);
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);
+        h.Connection.Disconnect();
+        h.Aap.ClearSent();
+
+        h.Connection.Connect(Max);
+
+        Assert.Equal(SetupThen(NoiseControlMode.NoiseCancellation), Hexes(h.Aap.Sent));
+        Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl);
+    }
+
+    [Fact]
+    public async Task DefaultNoiseControl_SendFailure_KeepsSessionUpAndNextSessionTriesAgain()
+    {
+        using var h = new Harness();
+        h.Settings.Update(s => s.DefaultNoiseControlOnConnect = NoiseControlMode.NoiseCancellation);
+        var modeCommand = AapPackets.SetNoiseControl(NoiseControlMode.NoiseCancellation);
+        h.Aap.SendHook = packet => IsPacket(packet, modeCommand)
+            ? Task.FromException(new IOException("The driver rejected the packet."))
+            : null;
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max);
+
+        var state = h.Manager.State;
+        Assert.True(state.NoiseControlAvailable); // setup succeeded; only the default mode failed
+        Assert.Null(state.NoiseControlUnavailableReason);
+        Assert.Null(state.NoiseControl);
+        Assert.Equal(1, h.Time.ActiveTimers);     // no retry armed
+
+        h.Aap.SendHook = null;
+        h.Aap.ClearSent();
+        h.Aap.Drop();
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(2));
+
+        Assert.Equal(SetupThen(NoiseControlMode.NoiseCancellation), Hexes(h.Aap.Sent));
+        Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
