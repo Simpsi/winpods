@@ -12,6 +12,7 @@ namespace WinPods.App.Views;
 /// <summary>
 /// Control Center style flyout anchored above the notification area. Opens with a 220 ms fade + 8 px slide,
 /// closes with a 150 ms fade when it loses activation or on Esc (instant when Windows animations are off).
+/// Keyboard focus moves to the first control on open and goes back to the previous window on Esc / Alt+F4.
 /// The window is hidden, never closed, so it can be reopened cheaply.
 /// </summary>
 public partial class FlyoutWindow : Window
@@ -27,6 +28,7 @@ public partial class FlyoutWindow : Window
     private readonly TranslateTransform _slide = new();
     private DateTime _lastHiddenUtc = DateTime.MinValue;
     private System.Drawing.Point _anchor;
+    private IntPtr _returnFocusTo;
     private TaskbarEdge _edge = TaskbarEdge.Bottom;
     private bool _isClosing;
     private int _animationVersion;
@@ -74,7 +76,11 @@ public partial class FlyoutWindow : Window
         ShowFlyout();
     }
 
-    public void ShowFlyout()
+    /// <param name="anchorToTray">
+    /// Place the flyout on the monitor that hosts the notification area instead of the cursor's monitor. Use it for
+    /// keyboard and menu opens, where the cursor can be anywhere.
+    /// </param>
+    public void ShowFlyout(bool anchorToTray = false)
     {
         if (IsOpen)
         {
@@ -85,7 +91,8 @@ public partial class FlyoutWindow : Window
         var wasVisible = IsVisible;
         _isClosing = false;
         _animationVersion++; // cancels a pending hide
-        _anchor = System.Windows.Forms.Cursor.Position;
+        _anchor = anchorToTray ? NotificationAreaAnchor() : System.Windows.Forms.Cursor.Position;
+        _returnFocusTo = FocusReturnTarget(anchorToTray);
 
         if (!wasVisible)
         {
@@ -97,6 +104,10 @@ public partial class FlyoutWindow : Window
 
         PositionNearTray();
         Activate();
+
+        // Keyboard users land on the first control. WPF only draws the focus ring after keyboard input, so pointer
+        // opens stay clean.
+        MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         AnimateIn(fromHidden: !wasVisible);
     }
 
@@ -145,7 +156,7 @@ public partial class FlyoutWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            HideFlyout();
+            Dismiss();
             e.Handled = true;
             return;
         }
@@ -158,7 +169,7 @@ public partial class FlyoutWindow : Window
         if (!AllowClose)
         {
             e.Cancel = true; // Alt+F4 just hides; the tray icon owns the lifetime
-            HideFlyout();
+            Dismiss();
         }
 
         base.OnClosing(e);
@@ -169,6 +180,48 @@ public partial class FlyoutWindow : Window
         base.OnDpiChanged(oldDpi, newDpi);
         if (IsVisible)
             PositionNearTray();
+    }
+
+    /// <summary>
+    /// The user closed the flyout from the keyboard: hide it and hand focus back to where it came from. Not used when
+    /// it hides because another window took activation (that window keeps focus) or a command opened a window.
+    /// </summary>
+    private void Dismiss()
+    {
+        var target = _returnFocusTo;
+        _returnFocusTo = IntPtr.Zero;
+        HideFlyout();
+
+        if (target != IntPtr.Zero && NativeMethods.IsWindowVisible(target))
+            NativeMethods.SetForegroundWindow(target);
+    }
+
+    /// <summary>
+    /// The window that had focus before the flyout opened. Opened from the tray by keyboard or menu, the foreground
+    /// window is WinPods' own hidden tray window by then, so focus goes back to the taskbar (notification area).
+    /// </summary>
+    private IntPtr FocusReturnTarget(bool fromTray)
+    {
+        var foreground = NativeMethods.GetForegroundWindow();
+        var own = new WindowInteropHelper(this).Handle;
+        if (foreground != IntPtr.Zero && foreground != own && NativeMethods.IsWindowVisible(foreground))
+            return foreground;
+
+        return fromTray ? NativeMethods.FindWindow(NativeMethods.TaskbarClassName, null) : IntPtr.Zero;
+    }
+
+    /// <summary>A point on the taskbar that hosts the notification area (physical pixels).</summary>
+    private static System.Drawing.Point NotificationAreaAnchor()
+    {
+        var taskbar = NativeMethods.FindWindow(NativeMethods.TaskbarClassName, null);
+        if (taskbar != IntPtr.Zero && NativeMethods.GetWindowRect(taskbar, out var rect))
+            return new System.Drawing.Point(rect.Left + (rect.Right - rect.Left) / 2, rect.Top + (rect.Bottom - rect.Top) / 2);
+
+        // No taskbar (e.g. Explorer restarting): the notification area lives on the primary monitor.
+        var primary = System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
+        return primary is { } bounds
+            ? new System.Drawing.Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2)
+            : System.Windows.Forms.Cursor.Position;
     }
 
     private void CompleteHide()
@@ -205,7 +258,8 @@ public partial class FlyoutWindow : Window
 
     /// <summary>
     /// Places the card <see cref="EdgeGap"/> DIPs from the work-area corner next to the notification area, on the
-    /// monitor where the flyout was invoked. Works in physical pixels (the app is per-monitor DPI aware).
+    /// monitor of the anchor point (the cursor, or the taskbar for keyboard and menu opens). Works in physical
+    /// pixels (the app is per-monitor DPI aware).
     /// </summary>
     private void PositionNearTray()
     {

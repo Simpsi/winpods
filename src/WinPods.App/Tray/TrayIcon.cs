@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using WinPods.App.Native;
 using WinPods.App.Theme;
 using WinPods.App.ViewModels;
 using WinPods.Core.Models;
@@ -5,7 +7,8 @@ using WinPods.Core.Models;
 namespace WinPods.App.Tray;
 
 /// <summary>
-/// Notification-area icon. Left click toggles the flyout; right click opens a menu (Settings…, Quit WinPods).
+/// Notification-area icon. Left click toggles the flyout; Enter/Space on the keyboard-focused icon opens it; right
+/// click (or Shift+F10) opens a menu whose bold default item, "Open WinPods", is the keyboard path to the flyout.
 /// Also shows WinPods' notifications as balloon tips, which Windows 10/11 present as toasts.
 /// WinForms <see cref="System.Windows.Forms.NotifyIcon"/> is used only here and is fully qualified on purpose.
 /// Create, update and dispose on the UI thread.
@@ -24,22 +27,33 @@ public sealed class TrayIcon : IDisposable
 
     private readonly System.Windows.Forms.NotifyIcon _notifyIcon;
     private readonly System.Windows.Forms.ContextMenuStrip _menu;
+    private readonly System.Drawing.Font _menuFont;
+    private readonly System.Drawing.Font _defaultItemFont;
     private System.Drawing.Icon? _icon;
     private bool _connected;
+    private bool _keyboardActivation;
     private bool _disposed;
 
     public TrayIcon()
     {
-        _menu = new System.Windows.Forms.ContextMenuStrip();
+        _menuFont = new System.Drawing.Font("Segoe UI", 9f);
+        _defaultItemFont = new System.Drawing.Font(_menuFont, System.Drawing.FontStyle.Bold);
+
+        _menu = new System.Windows.Forms.ContextMenuStrip { Font = _menuFont };
+        // Bold first item = the default action (Windows convention), and the keyboard path to the flyout.
+        _menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Open WinPods", null,
+            (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty)) { Font = _defaultItemFont });
         _menu.Items.Add("Settings…", null, (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty));
         _menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         _menu.Items.Add("Quit WinPods", null, (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty));
+        _menu.Opening += OnMenuOpening;
 
         _notifyIcon = new System.Windows.Forms.NotifyIcon
         {
             Text = "WinPods",
             ContextMenuStrip = _menu,
         };
+        _notifyIcon.MouseDown += OnMouseDown;
         _notifyIcon.MouseClick += OnMouseClick;
         _notifyIcon.BalloonTipClicked += OnBalloonTipClicked;
 
@@ -47,8 +61,14 @@ public sealed class TrayIcon : IDisposable
         _notifyIcon.Visible = true;
     }
 
-    /// <summary>Left click on the icon.</summary>
+    /// <summary>Left mouse click on the icon (toggles the flyout).</summary>
     public event EventHandler? Clicked;
+
+    /// <summary>
+    /// "Open WinPods" in the menu, or Enter/Space on the keyboard-focused icon. The cursor can be anywhere, so the
+    /// flyout should anchor to the notification area rather than to the cursor.
+    /// </summary>
+    public event EventHandler? OpenRequested;
 
     public event EventHandler? SettingsRequested;
 
@@ -119,18 +139,57 @@ public sealed class TrayIcon : IDisposable
             return;
         _disposed = true;
 
+        _notifyIcon.MouseDown -= OnMouseDown;
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.BalloonTipClicked -= OnBalloonTipClicked;
+        _menu.Opening -= OnMenuOpening;
         _notifyIcon.Visible = false; // removes the icon now instead of leaving a ghost until hover
         _notifyIcon.Dispose();
         _menu.Dispose();
+        _defaultItemFont.Dispose();
+        _menuFont.Dispose();
         _icon?.Dispose();
     }
 
+    /// <summary>
+    /// WinForms never opts in to NOTIFYICON_VERSION_4, so the shell reports Enter/Space on the keyboard-focused icon
+    /// as a synthetic mouse click (a right click per the Shell_NotifyIcon docs). A real click always has a mouse
+    /// button down at this point and never Enter/Space, so the physical key state tells the two apart. If the shell
+    /// only reports the key after it is released, the menu opens instead, and its default item opens WinPods.
+    /// </summary>
+    private static bool IsKeyboardActivation() =>
+        (NativeMethods.IsKeyDown(NativeMethods.VK_RETURN) || NativeMethods.IsKeyDown(NativeMethods.VK_SPACE))
+        && !NativeMethods.IsKeyDown(NativeMethods.VK_LBUTTON)
+        && !NativeMethods.IsKeyDown(NativeMethods.VK_RBUTTON);
+
+    private void OnMouseDown(object? sender, System.Windows.Forms.MouseEventArgs e) =>
+        _keyboardActivation = IsKeyboardActivation();
+
     private void OnMouseClick(object? sender, System.Windows.Forms.MouseEventArgs e)
     {
-        if (e.Button == System.Windows.Forms.MouseButtons.Left)
-            Clicked?.Invoke(this, EventArgs.Empty);
+        if (e.Button != System.Windows.Forms.MouseButtons.Left)
+            return;
+
+        if (_keyboardActivation)
+        {
+            _keyboardActivation = false;
+            OpenRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        Clicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Raised by WinForms on WM_RBUTTONUP, before the menu shows: Enter/Space opens WinPods instead.</summary>
+    private void OnMenuOpening(object? sender, CancelEventArgs e)
+    {
+        var keyboard = _keyboardActivation || IsKeyboardActivation();
+        _keyboardActivation = false;
+        if (!keyboard)
+            return;
+
+        e.Cancel = true;
+        OpenRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnBalloonTipClicked(object? sender, EventArgs e) => NotificationClicked?.Invoke(this, EventArgs.Empty);

@@ -138,6 +138,8 @@ public partial class App : Application
 
         var trayIcon = new TrayIcon();
         trayIcon.Clicked += (_, _) => flyout.Toggle();
+        // Menu item or Enter/Space on the icon: let the menu finish closing first, then open on the tray's monitor.
+        trayIcon.OpenRequested += (_, _) => Dispatcher.InvokeAsync(() => flyout.ShowFlyout(anchorToTray: true));
         trayIcon.NotificationClicked += (_, _) => flyout.ShowFlyout();
         trayIcon.SettingsRequested += (_, _) => ShowSettings();
         trayIcon.QuitRequested += (_, _) => Quit();
