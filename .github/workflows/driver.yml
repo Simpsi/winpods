@@ -1,0 +1,79 @@
+name: Driver
+
+# Builds the KMDF L2CAP profile driver (driver/WinPodsAap) with the WDK that is preinstalled on the
+# windows-2022 runner image (Windows Driver Kit 10.1.26100 + WDK Visual Studio extension, VS 2022 17.14).
+# Kept separate from ci.yml so the .NET build never depends on the WDK. See docs/DRIVER.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'driver/**'
+      - '.github/workflows/driver.yml'
+  pull_request:
+    paths:
+      - 'driver/**'
+      - '.github/workflows/driver.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-driver:
+    name: build ${{ matrix.configuration }} ${{ matrix.platform }}
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Release, Debug]
+        platform: [x64, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Check WDK
+        shell: pwsh
+        run: |
+          $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
+          $wdm = Get-ChildItem "$kits\Include\*\km\wdm.h" -ErrorAction SilentlyContinue
+          if (-not $wdm) { throw "WDK headers not found under $kits\Include (see docs/DRIVER.md for the NuGet fallback)" }
+          $wdm | ForEach-Object { Write-Host "WDK headers: $($_.Directory.Parent.FullName)" }
+          Get-ChildItem "$kits\Lib\wdf\kmdf\*" -Directory | ForEach-Object { Write-Host "KMDF libs ($($_.Name)): $((Get-ChildItem $_.FullName -Directory).Name -join ', ')" }
+
+      - name: Build
+        run: >
+          msbuild driver\WinPodsAap\WinPodsAap.vcxproj
+          /p:Configuration=${{ matrix.configuration }}
+          /p:Platform=${{ matrix.platform }}
+          /m /nologo /v:minimal
+          /bl:msbuild-${{ matrix.configuration }}-${{ matrix.platform }}.binlog
+
+      - name: Collect driver package
+        shell: pwsh
+        run: |
+          $out = "driver\WinPodsAap\build\${{ matrix.platform }}\${{ matrix.configuration }}"
+          Get-ChildItem $out -Recurse -File | Select-Object -ExpandProperty FullName
+          $pkg = Join-Path $out 'WinPodsAap'
+          foreach ($f in 'WinPodsAap.sys', 'WinPodsAap.inf', 'WinPodsAap.cat') {
+            if (-not (Test-Path (Join-Path $pkg $f))) { throw "missing $f in $pkg" }
+          }
+          $stage = 'artifacts\WinPodsAap'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item "$pkg\*" $stage
+          if (Test-Path "$out\WinPodsAap.cer") { Copy-Item "$out\WinPodsAap.cer" $stage }
+          if (Test-Path "$out\WinPodsAap.pdb") { Copy-Item "$out\WinPodsAap.pdb" $stage }
+          Copy-Item driver\WinPodsAap\install.ps1 $stage
+          Get-ChildItem $stage | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinPodsAap-${{ matrix.platform }}-${{ matrix.configuration }}
+          path: artifacts/WinPodsAap
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: msbuild-log-${{ matrix.platform }}-${{ matrix.configuration }}
+          path: '*.binlog'

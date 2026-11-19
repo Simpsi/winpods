@@ -1,0 +1,86 @@
+;/*++
+;
+; WinPodsAap.inf
+;
+; Installs the WinPods AAP L2CAP profile driver as the function driver for the devnode that the
+; Bluetooth enumerator (BthEnum) creates for the AirPods "AAP Server" SDP record:
+;
+;     compatible id  BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}
+;     hardware ids   BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}_VID&0001004c_PID&<model>, ...
+;
+; Matching the compatible id covers every AirPods / Beats model that publishes the record.
+; The architecture and KMDF version tokens below are replaced by stampinf at build time.
+;
+; Install:   pnputil /add-driver WinPodsAap.inf /install      (see driver/WinPodsAap/install.ps1)
+;
+;--*/
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Bluetooth
+ClassGuid   = {e0cbf06c-cd8b-4647-bb8a-263b43f0f974}
+Provider    = %ProviderString%
+CatalogFile = WinPodsAap.cat
+DriverVer   = ; stamped at build time by stampinf
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+WinPodsAap.sys = 1,,
+
+;*****************************************
+; Install section
+;*****************************************
+
+[Manufacturer]
+%ManufacturerString% = WinPods,NT$ARCH$.10.0...16299
+
+[WinPods.NT$ARCH$.10.0...16299]
+%WinPodsAap.DeviceDesc% = WinPodsAap_Inst, BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}
+
+[WinPodsAap_Inst.NT]
+CopyFiles = WinPodsAap_CopyFiles
+
+[WinPodsAap_CopyFiles]
+WinPodsAap.sys
+
+[WinPodsAap_Inst.NT.HW]
+AddReg = WinPodsAap_Security_AddReg
+
+[WinPodsAap_Security_AddReg]
+; SYSTEM and Administrators: full access. Interactive users: read/write, because the WinPods tray app
+; runs unelevated. Everyone else (services, network logons): no access.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)"
+
+;-------------- Service installation
+
+[WinPodsAap_Inst.NT.Services]
+AddService = WinPodsAap,%SPSVCINST_ASSOCSERVICE%,WinPodsAap_Service_Inst
+
+[WinPodsAap_Service_Inst]
+DisplayName    = %WinPodsAap.SvcDesc%
+ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
+StartType      = 3               ; SERVICE_DEMAND_START
+ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\WinPodsAap.sys
+
+;-------------- KMDF
+
+[WinPodsAap_Inst.NT.Wdf]
+KmdfService = WinPodsAap, WinPodsAap_wdfsect
+
+[WinPodsAap_wdfsect]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ProviderString         = "WinPods"
+ManufacturerString     = "WinPods"
+DiskName               = "WinPods AAP Driver Installation Disk"
+WinPodsAap.DeviceDesc  = "WinPods AAP (AirPods accessory protocol)"
+WinPodsAap.SvcDesc     = "WinPods AAP L2CAP profile driver"

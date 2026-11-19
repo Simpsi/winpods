@@ -1,0 +1,6 @@
+# WDK build output (see WinPodsAap.vcxproj OutDir/IntDir)
+WinPodsAap/build/
+WinPodsAap/x64/
+WinPodsAap/ARM64/
+*.cer
+*.pfx
