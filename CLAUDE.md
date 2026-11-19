@@ -13,8 +13,9 @@ awareness, audio auto-switching, and noise control (ANC / Transparency) via Appl
 | `tests/WinPods.Core.Tests` | `net10.0` | core-developer | xUnit tests for Core (run on Linux + CI) |
 | `driver/` (planned) | KMDF | driver-developer | L2CAP profile driver exposing AAP (PSM 0x1001) to user mode |
 
-The **contract** is `src/WinPods.Core/Abstractions/Abstractions.cs` + `Models/Models.cs` + the public constructors in
-the `Skeleton.cs` files. Do not change it without an issue labelled `contract` approved by the dispatcher.
+The **contract** is `src/WinPods.Core/Abstractions/Abstractions.cs` + `Models/Models.cs` + the public constructors of
+the Core services (`DeviceManager`, `*Automation`, `LowBatteryNotifier`) and the parameterless constructors of the
+Platform classes (used by `App.xaml.cs`). Do not change it without an issue labelled `contract` approved by the dispatcher.
 
 ## Rules for every agent
 

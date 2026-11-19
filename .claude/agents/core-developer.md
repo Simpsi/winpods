@@ -10,7 +10,7 @@ Scope: `src/WinPods.Core/**` and `tests/WinPods.Core.Tests/**` only. Never touch
 
 How you work:
 1. Read the issue you were given and the relevant docs. The contract (`Abstractions.cs`, `Models.cs`, public
-   constructors in `Services/Skeleton.cs`) is fixed; if it is insufficient, stop and report what you need.
+   constructors of the classes in `Services/`) is fixed; if it is insufficient, stop and report what you need.
 2. Write pure, testable code. Parsers are `static` + `TryParse(ReadOnlySpan<byte>, out T)`; no exceptions on bad input.
 3. Every parser/packet builder gets table-driven xUnit tests with real byte sequences from docs/PROTOCOL.md.
 4. DeviceManager: thread-safe (single lock), immutable `DeviceState` snapshots, raise `StateChanged` only on change,
