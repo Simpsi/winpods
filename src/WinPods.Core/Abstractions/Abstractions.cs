@@ -20,7 +20,14 @@ public interface IAdvertisementSource : IDisposable
 }
 
 /// <summary>A paired AirPods device currently connected over Bluetooth Classic.</summary>
-public sealed record ConnectedDevice(string DeviceId, string Name, ulong BluetoothAddress);
+/// <param name="BatteryPercent">Windows' own HFP battery reading (PnP property {104EA319-…} 2), used as a fallback when no BLE broadcast is received.</param>
+/// <param name="ModelHint">Model derived from PnP hardware/product id when available, so renamed devices are matched reliably.</param>
+public sealed record ConnectedDevice(
+    string DeviceId,
+    string Name,
+    ulong BluetoothAddress,
+    int? BatteryPercent = null,
+    AirPodsModel ModelHint = AirPodsModel.Unknown);
 
 public interface IConnectionMonitor : IDisposable
 {
