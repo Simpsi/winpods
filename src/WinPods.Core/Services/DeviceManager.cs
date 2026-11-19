@@ -59,7 +59,7 @@ public sealed class DeviceManager : IDeviceManager
     internal static readonly TimeSpan RetryMaxDelay = TimeSpan.FromSeconds(60);
 
     internal const string DefaultTransportUnavailableReason = "Noise control is not available on this PC.";
-    internal const string ConnectingReason = "Connecting to noise control...";
+    internal const string ConnectingReason = "Connecting to AirPods noise control…";
     internal const string RetryPendingReason = "Still connecting to AirPods noise control…";
     internal const string NotConnectedReason = "Noise control is not connected.";
 

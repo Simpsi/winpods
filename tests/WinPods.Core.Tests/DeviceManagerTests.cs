@@ -830,6 +830,16 @@ public partial class DeviceManagerTests
             }
         }
 
+        /// <summary>The snapshots raised so far, oldest first.</summary>
+        public IReadOnlyList<DeviceState> Events
+        {
+            get
+            {
+                lock (_eventsGate)
+                    return _events.ToList();
+            }
+        }
+
         /// <summary>What the transport reports; the manager re-reads it on its refresh timer and on device events.</summary>
         public void SetTransportAvailable(bool available)
         {

@@ -623,7 +623,118 @@ public partial class DeviceManagerTests
         Assert.Equal(NoiseControlMode.NoiseCancellation, h.Manager.State.NoiseControl);
     }
 
+    // ── Availability and reason per phase ────────────────────────────────────
+
+    [Fact]
+    public async Task NoiseControlAvailability_IsAccurateInEveryPhase()
+    {
+        using var h = new Harness(aapAvailable: false);
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Max);                         // t = 0: no driver
+        AssertNoiseControl(h, false, Harness.DriverMissing);
+
+        var connect = new TestGate<bool>();
+        h.Aap.ConnectGate = connect;
+        h.SetTransportAvailable(true);
+        h.Time.Advance(DeviceManager.RefreshInterval);     // t = 5: driver appeared, connecting
+        AssertNoiseControl(h, false, DeviceManager.ConnectingReason);
+
+        connect.Open(false);                               // connect failed, retry at 7 s
+        AssertNoiseControl(h, false, DeviceManager.RetryPendingReason);
+
+        var retry = new TestGate<bool>();
+        h.Aap.ConnectGate = retry;
+        h.Time.Advance(DeviceManager.RetryInitialDelay);   // t = 7: retrying
+        AssertNoiseControl(h, false, DeviceManager.ConnectingReason);
+
+        retry.Open(true);                                  // connected and set up
+        AssertNoiseControl(h, true, null);
+
+        h.Aap.ConnectGate = null;
+        h.Aap.Drop();                                      // channel closed, retry at 9 s
+        AssertNoiseControl(h, false, DeviceManager.RetryPendingReason);
+
+        h.Time.Advance(DeviceManager.RetryInitialDelay);   // t = 9: reconnected
+        AssertNoiseControl(h, true, null);
+
+        h.SetTransportAvailable(false);
+        h.Time.Advance(OneSecond);                         // t = 10: driver gone
+        AssertNoiseControl(h, false, Harness.DriverMissing);
+
+        h.SetTransportAvailable(true);
+        h.Time.Advance(DeviceManager.RefreshInterval);     // t = 15: driver back, channel still up
+        AssertNoiseControl(h, true, null);
+
+        h.Connection.Disconnect();
+        Assert.False(h.Manager.State.IsConnected);
+        AssertNoiseControl(h, false, null);
+
+        // Every phase was published exactly once, in order.
+        var expected = new (bool Connected, bool Available, string? Reason)[]
+        {
+            (true, false, Harness.DriverMissing),
+            (true, false, DeviceManager.ConnectingReason),
+            (true, false, DeviceManager.RetryPendingReason),
+            (true, false, DeviceManager.ConnectingReason),
+            (true, true, null),
+            (true, false, DeviceManager.RetryPendingReason),
+            (true, false, DeviceManager.ConnectingReason),
+            (true, true, null),
+            (true, false, Harness.DriverMissing),
+            (true, true, null),
+            (false, false, null),
+        };
+        var published = h.Events.Select(s =>
+            (Connected: s.IsConnected, Available: s.NoiseControlAvailable, Reason: s.NoiseControlUnavailableReason));
+        Assert.Equal(expected, published);
+    }
+
+    [Fact]
+    public async Task FailedAttempts_PublishEachPhaseOnce_AndRefreshesPublishNothing()
+    {
+        using var h = new Harness();
+        h.Aap.ConnectResult = false;
+        await h.Manager.StartAsync();
+        h.Connection.Connect(Max);                          // t = 0
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(2)); // t = 2
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(4)); // t = 6, next attempt at 14 s
+        var events = h.EventCount;
+
+        h.Time.Advance(TimeSpan.FromSeconds(7));            // t = 13, across the refresh at 10 s
+
+        Assert.Equal(events, h.EventCount);
+
+        h.Time.Advance(OneSecond);                          // t = 14
+
+        Assert.Equal(
+            new[] { DeviceManager.ConnectingReason, DeviceManager.RetryPendingReason },
+            h.Events.Skip(events).Select(s => s.NoiseControlUnavailableReason));
+    }
+
+    [Fact]
+    public async Task ModelWithoutNoiseControl_ReportsModelReasonWhileRetrying()
+    {
+        using var h = new Harness();
+        h.Aap.ConnectResult = false;
+        await h.Manager.StartAsync();
+
+        h.Connection.Connect(Renamed with { ModelHint = AirPodsModel.AirPods4 });
+
+        AssertNoiseControl(h, false, "AirPods 4 does not support noise control.");
+        AssertNextAttemptAfter(h, TimeSpan.FromSeconds(2)); // still retried: AAP also carries battery and ear data
+        AssertNoiseControl(h, false, "AirPods 4 does not support noise control.");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static void AssertNoiseControl(Harness h, bool available, string? reason)
+    {
+        var state = h.Manager.State;
+        Assert.Equal(available, state.NoiseControlAvailable);
+        Assert.Equal(reason, state.NoiseControlUnavailableReason);
+        Assert.Same(state, h.LastEvent);
+    }
 
     /// <summary>Asserts that the next connect attempt happens exactly <paramref name="delay"/> from now.</summary>
     private static void AssertNextAttemptAfter(Harness h, TimeSpan delay)
