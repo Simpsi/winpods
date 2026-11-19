@@ -27,6 +27,10 @@ namespace WinPods.Core.Services;
 /// model, Windows' own reading (<see cref="ConnectedDevice.BatteryPercent"/>) is used; buds stay unknown because that
 /// single value cannot be attributed to the left or right bud.
 /// </para>
+/// <para>
+/// <see cref="DeviceState.ContainerId"/> is the connected device's <see cref="ConnectedDevice.ContainerId"/> normalized to a
+/// lowercase GUID without braces (null while disconnected), so automations can match the device's audio endpoints.
+/// </para>
 /// </remarks>
 public sealed class DeviceManager : IDeviceManager
 {
@@ -620,6 +624,7 @@ public sealed class DeviceManager : IDeviceManager
             NoiseControlUnavailableReason = reason,
             Microphone = _microphone,
             LastAdvertisement = broadcast?.SeenAt,
+            ContainerId = ContainerIds.Normalize(_device.ContainerId),
         };
     }
 
