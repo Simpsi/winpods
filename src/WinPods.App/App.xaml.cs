@@ -67,7 +67,10 @@ public partial class App : Application
         }
         else
         {
-            Settings = new JsonSettingsService();
+            var settingsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinPods", "settings.json");
+            var isFirstRun = !File.Exists(settingsPath);
+            Settings = new JsonSettingsService(settingsPath);
 
             var connection = new WindowsConnectionMonitor();
             var advertisements = new WindowsAdvertisementSource();
@@ -77,6 +80,9 @@ public partial class App : Application
             var media = new WindowsMediaController();
             _audio = audio;
             _autostart = new WindowsAutostartService();
+
+            if (isFirstRun)
+                ApplyFirstRunAutostart();
 
             var deviceManager = new DeviceManager(connection, advertisements, aap, microphone, Settings);
             DeviceManager = deviceManager;
@@ -138,6 +144,8 @@ public partial class App : Application
 
         var trayIcon = new TrayIcon();
         trayIcon.Clicked += (_, _) => flyout.Toggle();
+        // Menu item or Enter/Space on the icon: let the menu finish closing first, then open on the tray's monitor.
+        trayIcon.OpenRequested += (_, _) => Dispatcher.InvokeAsync(() => flyout.ShowFlyout(anchorToTray: true));
         trayIcon.NotificationClicked += (_, _) => flyout.ShowFlyout();
         trayIcon.SettingsRequested += (_, _) => ShowSettings();
         trayIcon.QuitRequested += (_, _) => Quit();
@@ -145,8 +153,13 @@ public partial class App : Application
         _trayIcon = trayIcon;
         _notifications = new TrayNotificationService(trayIcon, Dispatcher);
 
-        // The taskbar can switch light/dark independently of apps: re-render the glyph on any theme change.
-        _themeManager.ThemeChanged += (_, _) => trayIcon.RefreshIcon();
+        // The taskbar can switch light/dark independently of apps: re-render the glyph on any theme change. The menu
+        // follows the app theme, like the flyout it opens.
+        _themeManager.ThemeChanged += (_, _) =>
+        {
+            trayIcon.RefreshIcon();
+            trayIcon.RefreshMenuTheme();
+        };
         DeviceManager.StateChanged += OnDeviceStateChanged;
     }
 
@@ -167,6 +180,22 @@ public partial class App : Application
         {
             Log.Error("Low battery notifier failed to start", ex);
         }
+    }
+
+    /// <summary>
+    /// First run only (settings.json did not exist): honour the <see cref="AppSettings.LaunchAtStartup"/> default by
+    /// registering the Run entry, then write settings.json with the outcome, so later runs never touch autostart again
+    /// and the user's choice (Settings, Task Manager) wins from then on. Never called in demo mode.
+    /// </summary>
+    private void ApplyFirstRunAutostart()
+    {
+        var wanted = Settings.Current.LaunchAtStartup;
+        if (wanted)
+            _autostart.SetEnabled(true);
+
+        var enabled = _autostart.IsEnabled;
+        Settings.Update(s => s.LaunchAtStartup = enabled);
+        Log.Info($"First run: launch at startup {(enabled ? "enabled" : "not enabled")}");
     }
 
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>

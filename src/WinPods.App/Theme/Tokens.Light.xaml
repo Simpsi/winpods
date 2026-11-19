@@ -7,6 +7,11 @@
 
     <!-- Apple system colors -->
     <Color x:Key="AccentColor">#FF007AFF</Color>
+    <!-- Accent for text (links, tinted buttons): systemBlue itself is below 4.5:1 on our surfaces.
+         Keep AccentColor for non-text fills, glyphs and focus rings (3:1 is enough there). -->
+    <Color x:Key="AccentTextColor">#FF0062CC</Color>
+    <!-- Fill behind white text (PrimaryButton, highlighted menu rows): white on it is 4.70:1. -->
+    <Color x:Key="AccentFillColor">#FF0071E3</Color>
     <Color x:Key="GreenColor">#FF34C759</Color>
     <Color x:Key="OrangeColor">#FFFF9500</Color>
     <Color x:Key="RedColor">#FFFF3B30</Color>
@@ -37,6 +42,8 @@
     <Color x:Key="MicaContentTintColor">#B3F2F2F7</Color>
 
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
+    <SolidColorBrush x:Key="AccentFillBrush" Color="{StaticResource AccentFillColor}" />
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}" />
     <SolidColorBrush x:Key="OrangeBrush" Color="{StaticResource OrangeColor}" />
     <SolidColorBrush x:Key="RedBrush" Color="{StaticResource RedColor}" />
