@@ -43,10 +43,22 @@ public interface IConnectionMonitor : IDisposable
 /// Raw Apple Accessory Protocol (AAP) channel — L2CAP PSM 0x1001 on the classic connection.
 /// Windows has no user-mode L2CAP API, so the Windows implementation talks to the WinPods kernel driver.
 /// </summary>
+/// <summary>Why an <see cref="IAapTransport"/> is unavailable, for UI decisions (text stays in UnavailableReason).</summary>
+public enum AapUnavailableKind
+{
+    None = 0,
+    DriverNotInstalled,
+    ServiceNotFound,
+    Other,
+}
+
 public interface IAapTransport : IAsyncDisposable
 {
     bool IsAvailable { get; }
     string? UnavailableReason { get; }
+
+    /// <summary>Machine-readable counterpart of <see cref="UnavailableReason"/>. Default keeps older implementations compiling.</summary>
+    AapUnavailableKind UnavailableKind => IsAvailable ? AapUnavailableKind.None : AapUnavailableKind.Other;
     bool IsConnected { get; }
     event EventHandler<byte[]>? PacketReceived;
     event EventHandler<bool>? ConnectionChanged;

@@ -63,6 +63,22 @@ public sealed record MicrophoneUsage(bool InUse, IReadOnlyList<string> Applicati
     public static MicrophoneUsage Idle { get; } = new(false, Array.Empty<string>(), false);
 }
 
+/// <summary>Why noise control can't be used right now. Lets the UI tell setup problems from transient states.</summary>
+public enum NoiseControlUnavailableKind
+{
+    None = 0,
+    /// <summary>Permanent until the user acts: WinPods driver not installed.</summary>
+    DriverNotInstalled,
+    /// <summary>Driver installed but the AirPods AAP service/devnode wasn't found.</summary>
+    ServiceNotFound,
+    /// <summary>The connected model has no noise control.</summary>
+    NotSupportedByModel,
+    NotConnected,
+    /// <summary>Transient: AAP session starting or a retry is pending.</summary>
+    Connecting,
+    Other,
+}
+
 public sealed record ModelCapabilities(
     string DisplayName,
     bool HasSingleBattery,
@@ -87,6 +103,9 @@ public sealed record DeviceState
 
     /// <summary>Human-readable reason shown in the UI when noise control cannot be used (e.g. driver missing).</summary>
     public string? NoiseControlUnavailableReason { get; init; }
+
+    /// <summary>Machine-readable counterpart of <see cref="NoiseControlUnavailableReason"/>.</summary>
+    public NoiseControlUnavailableKind NoiseControlUnavailableKind { get; init; }
 
     public MicrophoneUsage Microphone { get; init; } = MicrophoneUsage.Idle;
     public DateTimeOffset? LastAdvertisement { get; init; }
