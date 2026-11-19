@@ -14,15 +14,22 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 | `Orange` (mic indicator) | `#FF9500` | `#FF9F0A` |
 | `Red` (low battery) | `#FF3B30` | `#FF453A` |
 | `Label` | `#000000` | `#FFFFFF` |
-| `SecondaryLabel` | `#993C3C43` (60 %) | `#99EBEBF5` |
-| `TertiaryLabel` | `#4D3C3C43` (30 %) | `#4DEBEBF5` |
+| `SecondaryLabel` (footnotes, captions, hints) | `#6E6E73` | `#98989D` |
+| `TertiaryLabel` (decoration only, never text) | `#4D3C3C43` (30 %) | `#4DEBEBF5` |
 | `Separator` | `#4A3C3C43` | `#99545458` |
 | `GroupedBackground` | `#F2F2F7` | `#000000` / Mica |
 | `SecondaryGroupedBackground` (cards) | `#FFFFFF` | `#1C1C1E` |
 | `TertiaryFill` (segmented track, toggle off) | `#1F767680` | `#3D767680` |
 | `ControlCenterTile` (flyout tiles) | `#B3FFFFFF` | `#801C1C1E` |
+| `Gray` / `Pink` / `Indigo` (sidebar icon tiles) | `#8E8E93` / `#FF2D55` / `#5856D6` | `#8E8E93` / `#FF375F` / `#5E5CE6` |
+| `SidebarBackground` (settings sidebar without Mica) | `#F9F9FB` | `#1C1C1E` |
+| `MicaContentTint` (settings content pane over Mica) | `#B3F2F2F7` | `#99000000` |
 
 Status colors: battery ≤ 20 % → `Red`, charging → `Green`, otherwise `Label`.
+
+`SecondaryLabel` is opaque on purpose: Apple's 60 % alpha drops below 4.5:1 on grouped backgrounds, so it is
+pre-blended (≥ 4.5:1 on `GroupedBackground` and cards in both themes). `TertiaryLabel` is for non-essential
+decoration only — capsule outlines, idle status dots, scroll thumbs — never for text a user needs to read.
 
 ### Typography
 
@@ -48,7 +55,10 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 
 - Toggles, segmented selection: 200 ms, `CubicEase EaseOut` (or a spring-like `BackEase Amplitude .3`).
 - Flyout open: fade + 8 px slide up, 220 ms. Close: 150 ms fade.
-- Nothing above 300 ms. Honour `SystemParameters.ClientAreaAnimation` (reduce motion).
+- Nothing above 300 ms. Honour `SystemParameters.ClientAreaAnimation` (reduce motion): ToggleSwitch,
+  NoiseControlButton and SegmentedControl animate from code (`Controls/Motion.cs`), never from template
+  storyboards, and jump straight to the end state when Windows animations are off.
+- Noise-control selection: fill and white glyph fade in together (200 ms), so the glyph never turns white early.
 
 ## Components
 
@@ -58,14 +68,22 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
   (Off / Noise Cancellation / Transparency), selected circle filled `Accent`, glyph white.
 - **Card / GroupedList** — inset grouped list like iOS Settings: rows 44 px, hairline separators inset 16 px.
 - **BatteryIndicator** — capsule battery glyph + percent, charging bolt in `Green`.
+- **SettingsRow** — grouped-list row: Body title, optional Footnote description, control on the right.
+- **SidebarItem** — settings sidebar page: 24 px rounded icon tile (white glyph on a system color) + name;
+  selection is a soft `TertiaryFill` pill so the page content, not the sidebar, wins the eye.
+- **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `Accent`
+  with white text, the selected row carries a checkmark.
+- **Slider** — 4 px `TertiaryFill` track, `Accent` fill, 22 px white knob with the toggle-knob shadow.
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
 
 ## Surfaces
 
 1. **Tray flyout** (~360×auto) — device hero + name + battery; noise-control buttons; mic status row (orange dot +
    app names, "Keep high quality" quick toggle); wear detection toggle; "Settings…" footer.
-2. **Settings window** — macOS System Settings layout: left sidebar (General, Audio, Wear Detection, Noise Control,
-   Notifications, About), right grouped lists.
+2. **Settings window** — macOS System Settings layout: left sidebar (device summary, then General, Audio, Wear
+   Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. Windows 11:
+   Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
+   `SidebarBackground` / `GroupedBackground`. One window at a time; Esc closes it.
 3. **Disconnected state** — hero greyed, "AirPods Max not connected", button "Open Bluetooth settings"
    (`ms-settings:bluetooth`).
 

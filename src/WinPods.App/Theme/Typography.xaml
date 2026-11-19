@@ -65,4 +65,11 @@
     <Style x:Key="SectionHeaderText" TargetType="TextBlock" BasedOn="{StaticResource FootnoteText}">
         <Setter Property="Margin" Value="16,0,16,8" />
     </Style>
+
+    <!-- Explanatory text under an inset grouped list. Wraps instead of trimming. -->
+    <Style x:Key="SectionFooterText" TargetType="TextBlock" BasedOn="{StaticResource FootnoteText}">
+        <Setter Property="Margin" Value="16,8,16,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextTrimming" Value="None" />
+    </Style>
 </ResourceDictionary>

@@ -24,6 +24,10 @@ public partial class App : Application
     private FlyoutViewModel? _flyoutViewModel;
     private FlyoutWindow? _flyout;
     private TrayIcon? _trayIcon;
+    private TrayNotificationService? _notifications;
+    private SettingsWindow? _settingsWindow;
+    private IAutostartService _autostart = null!;
+    private IAudioEndpointService _audio = null!;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -32,7 +36,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // --demo[=nodriver|disconnected]: fake connected AirPods Max for screenshots and UI work, no hardware access.
+        // --demo[=nodriver|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
         var demo = DemoDeviceManager.ParseScenario(e.Args);
 
         _singleInstance = new Mutex(initiallyOwned: true, demo is null ? "WinPods.SingleInstance" : "WinPods.Demo.SingleInstance", out var isFirst);
@@ -52,10 +56,14 @@ public partial class App : Application
         if (demo is { } scenario)
         {
             Log.Info($"Demo mode: {scenario}");
-            // Throw-away settings file, so toggling things in the demo never touches the real configuration.
+            // Throw-away settings file and in-memory platform fakes, so the demo never touches the real configuration,
+            // the Run key or audio devices.
             Settings = new JsonSettingsService(Path.Combine(Path.GetTempPath(), "WinPods", "demo-settings.json"));
             DeviceManager = new DemoDeviceManager(scenario);
-            _disposables.Add(DeviceManager);
+            _autostart = new DemoAutostartService();
+            var demoAudio = new DemoAudioEndpointService();
+            _audio = demoAudio;
+            _disposables.AddRange(new IDisposable[] { DeviceManager, demoAudio });
         }
         else
         {
@@ -67,6 +75,8 @@ public partial class App : Application
             var microphone = new WindowsMicrophoneUsageMonitor();
             var audio = new WindowsAudioEndpointService();
             var media = new WindowsMediaController();
+            _audio = audio;
+            _autostart = new WindowsAutostartService();
 
             var deviceManager = new DeviceManager(connection, advertisements, aap, microphone, Settings);
             DeviceManager = deviceManager;
@@ -82,6 +92,7 @@ public partial class App : Application
 
         // Shell first, so the tray icon shows up immediately even if device discovery takes a while.
         CreateShell();
+        StartLowBatteryNotifier();
 
         try
         {
@@ -92,8 +103,6 @@ public partial class App : Application
             Log.Error("Device manager failed to start", ex);
         }
 
-        // UI developer (#13): LowBatteryNotifier with a NotifyIcon-backed INotificationService.
-
         if (demo is not null)
             _flyout?.ShowFlyout();
     }
@@ -103,7 +112,8 @@ public partial class App : Application
         if (DeviceManager is not null)
             DeviceManager.StateChanged -= OnDeviceStateChanged;
 
-        // UI first (removes the tray icon right away), then services.
+        // Windows (and with them the settings view model) are closed by now. UI first (removes the tray icon right
+        // away), then services.
         DisposeQuietly(_trayIcon);
         DisposeQuietly(_flyoutViewModel);
         DisposeQuietly(_themeManager);
@@ -114,7 +124,7 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    /// <summary>Theme, flyout and tray icon, all bound to the device manager and settings service.</summary>
+    /// <summary>Theme, flyout, tray icon and notifications, all bound to the device manager and settings service.</summary>
     private void CreateShell()
     {
         _themeManager = new ThemeManager(this, Settings);
@@ -128,24 +138,68 @@ public partial class App : Application
 
         var trayIcon = new TrayIcon();
         trayIcon.Clicked += (_, _) => flyout.Toggle();
+        trayIcon.NotificationClicked += (_, _) => flyout.ShowFlyout();
         trayIcon.SettingsRequested += (_, _) => ShowSettings();
         trayIcon.QuitRequested += (_, _) => Quit();
         trayIcon.Update(DeviceManager.State);
         _trayIcon = trayIcon;
+        _notifications = new TrayNotificationService(trayIcon, Dispatcher);
 
         // The taskbar can switch light/dark independently of apps: re-render the glyph on any theme change.
         _themeManager.ThemeChanged += (_, _) => trayIcon.RefreshIcon();
         DeviceManager.StateChanged += OnDeviceStateChanged;
     }
 
+    /// <summary>Low-battery alerts (#13) through the tray icon's notifications. Started before the device manager.</summary>
+    private void StartLowBatteryNotifier()
+    {
+        if (_notifications is null)
+            return;
+
+        var lowBattery = new LowBatteryNotifier(DeviceManager, _notifications, Settings);
+        // First in the list: it must stop listening before the device manager it subscribes to is disposed.
+        _disposables.Insert(0, lowBattery);
+        try
+        {
+            lowBattery.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Low battery notifier failed to start", ex);
+        }
+    }
+
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>
         Dispatcher.InvokeAsync(() => _trayIcon?.Update(state));
 
+    /// <summary>Opens the settings window, or brings the open one to the front (there is only ever one).</summary>
     private void ShowSettings()
     {
         _flyout?.HideFlyout();
-        // The System Settings-style window lands with #12; until then the entry points are wired but inert.
-        Log.Info("Settings window requested (not implemented yet, see issue #12)");
+
+        if (_settingsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized)
+                open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+
+        if (_themeManager is null || _notifications is null)
+            return;
+
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, Dispatcher);
+        var window = new SettingsWindow(viewModel, _themeManager);
+        window.Closed += (_, _) =>
+        {
+            viewModel.Dispose();
+            if (ReferenceEquals(_settingsWindow, window))
+                _settingsWindow = null;
+        };
+        _settingsWindow = window;
+
+        window.Show();
+        window.Activate();
     }
 
     private void Quit()
