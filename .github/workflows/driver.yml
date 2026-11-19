@@ -7,6 +7,7 @@ name: Driver
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths:
       - 'driver/**'
       - '.github/workflows/driver.yml'
@@ -91,3 +92,27 @@ jobs:
         with:
           name: msbuild-log-${{ matrix.platform }}-${{ matrix.configuration }}
           path: '*.binlog'
+
+  # Release tags: attach the test-signed Release packages to the GitHub release created by ci.yml.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-driver
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: WinPodsAap-*-Release
+          path: pkg
+
+      - name: Zip test-signed packages
+        run: |
+          cd pkg
+          for d in */; do (cd "$d" && zip -r "../../${d%/}-testsigned.zip" .); done
+          ls -la ..
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: WinPodsAap-*-testsigned.zip
+          prerelease: ${{ contains(github.ref_name, '-') }}
