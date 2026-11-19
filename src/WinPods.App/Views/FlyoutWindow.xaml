@@ -75,14 +75,15 @@
                              appear once the search is over, so the main button never contradicts the message. -->
                         <StackPanel Margin="0,4" Visibility="{Binding IsDisconnected, Converter={StaticResource BoolToVisibility}}">
                             <controls:HeadsetIllustration Width="88" Height="88" Opacity="0.4" HorizontalAlignment="Center" />
-                            <StackPanel Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Center">
-                                <controls:ActivityIndicator Margin="0,0,8,0" VerticalAlignment="Center"
+                            <!-- DockPanel, not a horizontal StackPanel: the title keeps a width limit and trims. -->
+                            <DockPanel Margin="0,12,0,0" HorizontalAlignment="Center">
+                                <controls:ActivityIndicator DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
                                                             Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Style="{StaticResource HeadlineText}" VerticalAlignment="Center"
                                            Text="{Binding DisconnectedTitle}"
                                            AutomationProperties.LiveSetting="Polite"
                                            controls:LiveRegion.Announce="{Binding DisconnectedTitle}" />
-                            </StackPanel>
+                            </DockPanel>
                             <StackPanel Visibility="{Binding ShowBluetoothButton, Converter={StaticResource BoolToVisibility}}">
                                 <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,0,0" MaxWidth="260"
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"

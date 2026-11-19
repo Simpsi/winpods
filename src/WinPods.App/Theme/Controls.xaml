@@ -51,13 +51,14 @@
         </Setter>
     </Style>
 
-    <!-- NoiseControlButton: a circle 3 px outside the 56 px glyph circle, not a box around circle and caption. The
-         adorner spans the whole button, so the ring is sized and aligned like the circle in the template. -->
+    <!-- NoiseControlButton: a ring around the 56 px glyph circle (2 px gap, so it stays apart from a selected Accent
+         fill), not a box around circle and caption. The adorner spans the whole button, so the ring is sized and
+         aligned like the circle in the template. -->
     <Style x:Key="FocusRingNoiseButton">
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Ellipse Width="62" Height="62" Margin="0,-3,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    <Ellipse Width="64" Height="64" Margin="0,-4,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" />
                 </ControlTemplate>
             </Setter.Value>
