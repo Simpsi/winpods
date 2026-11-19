@@ -4,25 +4,8 @@ using WinPods.Core.Models;
 namespace WinPods.Platform.Windows;
 
 // SKELETON — owned by the windows developer. Parameterless public constructors are part of the contract
-// (the App composition root depends on them). Replace bodies freely; split into separate files when implementing.
-
-/// <summary>BluetoothLEAdvertisementWatcher filtered to Apple manufacturer data (0x004C).</summary>
-public sealed class WindowsAdvertisementSource : IAdvertisementSource
-{
-    public event EventHandler<AppleAdvertisement>? AdvertisementReceived;
-    public void Start() { }
-    public void Stop() { }
-    public void Dispose() { }
-}
-
-/// <summary>Watches paired Bluetooth Classic devices and reports connected AirPods.</summary>
-public sealed class WindowsConnectionMonitor : IConnectionMonitor
-{
-    public event EventHandler<ConnectedDevice?>? ConnectedDeviceChanged;
-    public ConnectedDevice? Current => null;
-    public void Start() { }
-    public void Dispose() { }
-}
+// (the App composition root depends on them). Replace bodies freely; move each class into its own file when
+// implementing it (already done for the BLE watcher, connection monitor, media controller and autostart service).
 
 /// <summary>Core Audio (MMDevice API + IPolicyConfig) endpoint enumeration and default-device switching.</summary>
 public sealed class WindowsAudioEndpointService : IAudioEndpointService
@@ -43,21 +26,6 @@ public sealed class WindowsMicrophoneUsageMonitor : IMicrophoneUsageMonitor
     public void Start() { }
     public void Stop() { }
     public void Dispose() { }
-}
-
-/// <summary>Play/pause via GlobalSystemMediaTransportControlsSessionManager.</summary>
-public sealed class WindowsMediaController : IMediaController
-{
-    public Task<bool> IsPlayingAsync() => Task.FromResult(false);
-    public Task<bool> PauseAsync() => Task.FromResult(false);
-    public Task<bool> PlayAsync() => Task.FromResult(false);
-}
-
-/// <summary>HKCU\Software\Microsoft\Windows\CurrentVersion\Run entry.</summary>
-public sealed class WindowsAutostartService : IAutostartService
-{
-    public bool IsEnabled => false;
-    public void SetEnabled(bool enabled) { }
 }
 
 /// <summary>AAP over L2CAP via the WinPods kernel driver. Reports unavailable until the driver is installed.</summary>
