@@ -1,0 +1,183 @@
+<!--
+    Tray flyout in the style of macOS Control Center (docs/DESIGN.md → Surfaces 1 and 3).
+
+    Hierarchy: device hero (name + battery) wins the eye → noise control → microphone / audio quality / wear
+    detection → footer. A layered window (AllowsTransparency) so the card can have the 16 px radius and the
+    DESIGN shadow on Windows 10 and 11 alike; the transparent margin around the card is room for that shadow.
+-->
+<Window x:Class="WinPods.App.Views.FlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:WinPods.App.Controls"
+        Title="WinPods"
+        Width="424"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="True"
+        Topmost="True"
+        UseLayoutRounding="True"
+        FontFamily="{DynamicResource FontText}"
+        FontSize="14"
+        Foreground="{DynamicResource LabelBrush}"
+        KeyboardNavigation.TabNavigation="Cycle"
+        KeyboardNavigation.ControlTabNavigation="Cycle"
+        KeyboardNavigation.DirectionalNavigation="Contained">
+
+    <!-- Margin = transparent room for the shadow (FlyoutWindow.PositionNearTray reads it). Card width = 360. -->
+    <Grid x:Name="Card" Margin="32,24,32,40">
+
+        <!-- Shadow caster, kept apart from the content so text is not rendered through the effect. -->
+        <Border CornerRadius="16" Background="{DynamicResource FlyoutBackgroundBrush}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.18" Color="Black" />
+            </Border.Effect>
+        </Border>
+
+        <Border CornerRadius="16" Padding="12" BorderThickness="1"
+                Background="{DynamicResource FlyoutBackgroundBrush}"
+                BorderBrush="{DynamicResource FlyoutBorderBrush}">
+            <StackPanel>
+
+                <!-- ── Hero ─────────────────────────────────────────────────────────────────────────── -->
+                <Border Style="{StaticResource Tile}">
+                    <Grid>
+                        <!-- Connected: illustration + name + battery + wear status -->
+                        <Grid Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:HeadsetIllustration Width="72" Height="72" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource Title2Text}" Text="{Binding DeviceName}" />
+                                <controls:BatteryIndicator Margin="0,8,0,0" HorizontalAlignment="Left"
+                                                           Percent="{Binding BatteryPercent}"
+                                                           IsCharging="{Binding IsCharging}" />
+                                <TextBlock Style="{StaticResource FootnoteText}" Margin="0,6,0,0" Text="{Binding StatusText}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Disconnected / searching -->
+                        <StackPanel Margin="0,4" Visibility="{Binding IsDisconnected, Converter={StaticResource BoolToVisibility}}">
+                            <controls:HeadsetIllustration Width="88" Height="88" Opacity="0.4" HorizontalAlignment="Center" />
+                            <TextBlock Style="{StaticResource HeadlineText}" Margin="0,12,0,0" HorizontalAlignment="Center"
+                                       Text="{Binding DisconnectedTitle}" />
+                            <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,0,0" MaxWidth="260"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="{Binding DisconnectedMessage}" />
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,16,0,0" HorizontalAlignment="Center"
+                                    Content="Open Bluetooth settings"
+                                    Command="{Binding OpenBluetoothSettingsCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ── Noise control ────────────────────────────────────────────────────────────────── -->
+                <Border Style="{StaticResource Tile}" Margin="0,12,0,0"
+                        Visibility="{Binding ShowNoiseControl, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource HeadlineText}" Text="Noise Control" />
+                        <UniformGrid Rows="1" Margin="0,12,0,0">
+                            <controls:NoiseControlButton Content="Off"
+                                                         Glyph="{StaticResource NoiseOffGlyph}"
+                                                         IsChecked="{Binding IsOffSelected, Mode=OneWay}"
+                                                         Command="{Binding SelectOffCommand}" />
+                            <controls:NoiseControlButton Content="Noise Cancellation"
+                                                         Glyph="{StaticResource NoiseCancellationGlyph}"
+                                                         IsChecked="{Binding IsNoiseCancellationSelected, Mode=OneWay}"
+                                                         Command="{Binding SelectNoiseCancellationCommand}" />
+                            <controls:NoiseControlButton Content="Transparency"
+                                                         Glyph="{StaticResource TransparencyGlyph}"
+                                                         IsChecked="{Binding IsTransparencySelected, Mode=OneWay}"
+                                                         Command="{Binding SelectTransparencyCommand}" />
+                            <controls:NoiseControlButton Content="Adaptive"
+                                                         Glyph="{StaticResource AdaptiveGlyph}"
+                                                         IsChecked="{Binding IsAdaptiveSelected, Mode=OneWay}"
+                                                         Command="{Binding SelectAdaptiveCommand}"
+                                                         Visibility="{Binding ShowAdaptive, Converter={StaticResource BoolToVisibility}}" />
+                        </UniformGrid>
+                        <!-- Disabled controls explain why. -->
+                        <TextBlock Style="{StaticResource FootnoteText}" Margin="0,12,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                   Visibility="{Binding IsNoiseControlUnavailable, Converter={StaticResource BoolToVisibility}}">
+                            <Run Text="{Binding NoiseControlUnavailableReason, Mode=OneWay}" />
+                            <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNoiseControlHelpCommand}">Learn more</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Microphone, audio quality, wear detection ────────────────────────────────────── -->
+                <Border Style="{StaticResource Tile}" Margin="0,12,0,0"
+                        Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <StackPanel Visibility="{Binding ShowMicrophoneStatus, Converter={StaticResource BoolToVisibility}}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <!-- iOS-style privacy dot: orange while an app records, grey otherwise. -->
+                                <Ellipse Width="8" Height="8" Margin="0,5,0,0" VerticalAlignment="Top">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource TertiaryLabelBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMicrophoneInUse}" Value="True">
+                                                    <Setter Property="Fill" Value="{DynamicResource OrangeBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource CalloutText}"
+                                           TextWrapping="Wrap" TextTrimming="None"
+                                           Text="{Binding MicrophoneStatusText}" />
+                            </Grid>
+                            <Border Style="{StaticResource TileSeparator}" />
+                        </StackPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" Text="Keep high-quality audio" />
+                            <controls:ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
+                                                   AutomationProperties.Name="Keep high-quality audio"
+                                                   IsChecked="{Binding KeepHighQualityAudio}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,56,0" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="{Binding HighQualityHint}" />
+
+                        <StackPanel Visibility="{Binding ShowWearDetection, Converter={StaticResource BoolToVisibility}}">
+                            <Border Style="{StaticResource TileSeparator}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" Text="{Binding WearDetectionTitle}" />
+                                <controls:ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
+                                                       AutomationProperties.Name="{Binding WearDetectionTitle}"
+                                                       IsChecked="{Binding WearDetectionEnabled}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,56,0" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="{Binding WearDetectionHint}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- ── Footer ───────────────────────────────────────────────────────────────────────── -->
+                <Grid Margin="4,8,0,0">
+                    <TextBlock Style="{StaticResource FootnoteText}" VerticalAlignment="Center" Text="WinPods" />
+                    <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Right"
+                            Content="Settings…"
+                            Command="{Binding OpenSettingsCommand}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

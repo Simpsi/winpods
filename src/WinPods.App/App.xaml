@@ -4,7 +4,13 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
-            <!-- UI developer: merge Theme/*.xaml dictionaries here. -->
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Swapped for Tokens.Dark.xaml at runtime by ThemeManager; reference tokens with DynamicResource. -->
+                <ResourceDictionary Source="Theme/Tokens.Light.xaml" />
+                <ResourceDictionary Source="Theme/Typography.xaml" />
+                <ResourceDictionary Source="Theme/Icons.xaml" />
+                <ResourceDictionary Source="Theme/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
