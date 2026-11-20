@@ -12,6 +12,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:WinPods.App.Controls"
+        xmlns:l="clr-namespace:WinPods.App.Resources"
         Title="WinPods"
         Width="424"
         SizeToContent="Height"
@@ -75,11 +76,12 @@
                              appear once the search is over, so the main button never contradicts the message. -->
                         <StackPanel Margin="0,4" Visibility="{Binding IsDisconnected, Converter={StaticResource BoolToVisibility}}">
                             <controls:HeadsetIllustration Width="88" Height="88" Opacity="0.4" HorizontalAlignment="Center" />
-                            <!-- DockPanel, not a horizontal StackPanel: the title keeps a width limit and trims. -->
+                            <!-- DockPanel, not a horizontal StackPanel: the title keeps a width limit and wraps. -->
                             <DockPanel Margin="0,12,0,0" HorizontalAlignment="Center">
                                 <controls:ActivityIndicator DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
                                                             Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Style="{StaticResource HeadlineText}" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center"
                                            Text="{Binding DisconnectedTitle}"
                                            AutomationProperties.LiveSetting="Polite"
                                            controls:LiveRegion.Announce="{Binding DisconnectedTitle}" />
@@ -89,7 +91,7 @@
                                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
                                            Text="{Binding DisconnectedMessage}" />
                                 <Button Style="{StaticResource PrimaryButton}" Margin="0,16,0,0" HorizontalAlignment="Center"
-                                        Content="Open Bluetooth settings"
+                                        Content="{l:Loc Flyout_OpenBluetoothSettings}"
                                         Command="{Binding OpenBluetoothSettingsCommand}" />
                             </StackPanel>
                         </StackPanel>
@@ -111,7 +113,8 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource HeadlineText}" Text="Noise Control" />
+                                <TextBlock Style="{StaticResource HeadlineText}" TextWrapping="Wrap" TextTrimming="None"
+                                           Text="{l:Loc NoiseControl_Title}" />
                                 <TextBlock Style="{StaticResource FootnoteText}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None"
                                            Text="{Binding NoiseControlSetupText}" />
                             </StackPanel>
@@ -119,27 +122,31 @@
                                     Style="{StaticResource SecondaryButton}"
                                     Content="{Binding NoiseControlSetupButtonText}"
                                     AutomationProperties.Name="{Binding NoiseControlSetupButtonName}"
-                                    AutomationProperties.HelpText="Opens Noise Control in WinPods settings."
+                                    AutomationProperties.HelpText="{l:Loc Flyout_NoiseSetup_Help}"
                                     Command="{Binding OpenNoiseControlSettingsCommand}" />
                         </Grid>
 
                         <StackPanel Visibility="{Binding ShowNoiseControlModes, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Style="{StaticResource HeadlineText}" Text="Noise Control" />
-                            <!-- One Tab stop on the selected mode; arrows move between modes, Space selects. -->
-                            <controls:RadioButtonGroup Rows="1" Margin="0,12,0,0" AutomationProperties.Name="Noise Control">
-                                <controls:NoiseControlButton Content="Off"
+                            <TextBlock Style="{StaticResource HeadlineText}" Text="{l:Loc NoiseControl_Title}" />
+                            <!-- One Tab stop on the selected mode; arrows move between modes, Space selects. Captions wrap;
+                                 the German ones carry a soft hyphen ("Geräusch-unterdrückung"), so the automation names
+                                 are set apart from the captions. -->
+                            <controls:RadioButtonGroup Rows="1" Margin="0,12,0,0" AutomationProperties.Name="{l:Loc NoiseControl_Title}">
+                                <controls:NoiseControlButton Content="{l:Loc Mode_Off}"
                                                              Glyph="{StaticResource NoiseOffGlyph}"
                                                              IsChecked="{Binding IsOffSelected, Mode=OneWay}"
                                                              Command="{Binding SelectOffCommand}" />
-                                <controls:NoiseControlButton Content="Noise Cancellation"
+                                <controls:NoiseControlButton Content="{l:Loc Flyout_Mode_NoiseCancellation_Caption}"
+                                                             AutomationProperties.Name="{l:Loc Mode_NoiseCancellation}"
                                                              Glyph="{StaticResource NoiseCancellationGlyph}"
                                                              IsChecked="{Binding IsNoiseCancellationSelected, Mode=OneWay}"
                                                              Command="{Binding SelectNoiseCancellationCommand}" />
-                                <controls:NoiseControlButton Content="Transparency"
+                                <controls:NoiseControlButton Content="{l:Loc Flyout_Mode_Transparency_Caption}"
+                                                             AutomationProperties.Name="{l:Loc Mode_Transparency}"
                                                              Glyph="{StaticResource TransparencyGlyph}"
                                                              IsChecked="{Binding IsTransparencySelected, Mode=OneWay}"
                                                              Command="{Binding SelectTransparencyCommand}" />
-                                <controls:NoiseControlButton Content="Adaptive"
+                                <controls:NoiseControlButton Content="{l:Loc Mode_Adaptive}"
                                                              Glyph="{StaticResource AdaptiveGlyph}"
                                                              IsChecked="{Binding IsAdaptiveSelected, Mode=OneWay}"
                                                              Command="{Binding SelectAdaptiveCommand}"
@@ -149,7 +156,7 @@
                             <TextBlock Style="{StaticResource FootnoteText}" Margin="0,12,0,0" TextWrapping="Wrap" TextTrimming="None"
                                        Visibility="{Binding ShowNoiseControlReason, Converter={StaticResource BoolToVisibility}}">
                                 <Run Text="{Binding NoiseControlUnavailableReason, Mode=OneWay}" />
-                                <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNoiseControlSettingsCommand}">Learn more</Hyperlink>
+                                <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNoiseControlSettingsCommand}"><Run Text="{l:Loc Flyout_LearnMore}" /></Hyperlink>
                             </TextBlock>
                             <!-- The device rejected a change: the circle snapped back, this says why (for 4 s). -->
                             <Grid Margin="0,12,0,0" Visibility="{Binding HasNoiseControlError, Converter={StaticResource BoolToVisibility}}">
@@ -195,9 +202,10 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" Text="Keep high-quality audio" />
+                            <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="{l:Loc Common_HighQuality_Title}" />
                             <controls:ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
-                                                   AutomationProperties.Name="Keep high-quality audio"
+                                                   AutomationProperties.Name="{l:Loc Common_HighQuality_Title}"
                                                    AutomationProperties.HelpText="{Binding HighQualityHint}"
                                                    IsChecked="{Binding KeepHighQualityAudio}" />
                         </Grid>
@@ -220,7 +228,8 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" Text="{Binding WearDetectionTitle}" />
+                                <TextBlock Style="{StaticResource BodyText}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                                           Text="{Binding WearDetectionTitle}" />
                                 <controls:ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
                                                        AutomationProperties.Name="{Binding WearDetectionTitle}"
                                                        AutomationProperties.HelpText="{Binding WearDetectionHint}"
@@ -236,7 +245,7 @@
                 <!-- No "WinPods" label: it repeats what the user just clicked, and 12 px secondary text cannot reach
                      4.5:1 on the light material. -->
                 <Button Grid.Row="2" Style="{StaticResource LinkButton}" Margin="0,8,0,0" HorizontalAlignment="Right"
-                        Content="Settings…"
+                        Content="{l:Loc Flyout_Settings}"
                         Command="{Binding OpenSettingsCommand}" />
             </Grid>
         </Border>

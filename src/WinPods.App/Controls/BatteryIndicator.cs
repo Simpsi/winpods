@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using WinPods.App.Resources;
 
 namespace WinPods.App.Controls;
 
@@ -74,7 +75,7 @@ public class BatteryIndicator : Control
         int? percent = Percent is int p ? Math.Clamp(p, 0, 100) : null;
 
         SetValue(IsLowPropertyKey, percent is int low && low <= LowThreshold && !IsCharging);
-        SetValue(PercentTextPropertyKey, percent is int text ? $"{text}%" : "—");
+        SetValue(PercentTextPropertyKey, percent is int text ? L.Format("Battery_Percent", text) : "—");
 
         if (_fill is not null)
         {
@@ -82,9 +83,9 @@ public class BatteryIndicator : Control
             _fill.Width = percent is int width && width > 0 ? Math.Max(2.0, FillTrackWidth * width / 100.0) : 0.0;
         }
 
-        var name = percent is int spoken
-            ? $"Battery {spoken} percent{(IsCharging ? ", charging" : string.Empty)}"
-            : "Battery level unknown";
+        var name = percent is not int spoken ? L.Get("Battery_Name_Unknown")
+            : IsCharging ? L.Format("Battery_Name_Charging", spoken)
+            : L.Format("Battery_Name", spoken);
         AutomationProperties.SetName(this, name);
     }
 }

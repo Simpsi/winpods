@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinPods.App.Resources;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Diagnostics;
 using WinPods.Core.Models;
@@ -17,8 +18,6 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private const string BluetoothSettingsUri = "ms-settings:bluetooth";
     private static readonly TimeSpan SearchGracePeriod = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan NoiseControlErrorDuration = TimeSpan.FromSeconds(4);
-    private const string DriverMissingText = "Requires the WinPods driver";
-    private const string ServiceMissingText = "AirPods noise-control service not found";
 
     private readonly IDeviceManager _deviceManager;
     private readonly ISettingsService _settings;
@@ -58,7 +57,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private bool _isCharging;
 
     [ObservableProperty]
-    private string _disconnectedTitle = "AirPods Max not connected";
+    private string _disconnectedTitle = L.Format("Flyout_NotConnected", "AirPods Max");
 
     [ObservableProperty]
     private string _disconnectedMessage = string.Empty;
@@ -90,14 +89,14 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
     /// <summary>The compact row's one line: what is missing, in the user's words.</summary>
     [ObservableProperty]
-    private string _noiseControlSetupText = DriverMissingText;
+    private string _noiseControlSetupText = L.Get("Flyout_NoiseSetup_DriverMissing");
 
     /// <summary>The compact row's button: "Set Up…" without a driver, "Learn More…" when only the service is missing.</summary>
     [ObservableProperty]
-    private string _noiseControlSetupButtonText = "Set Up…";
+    private string _noiseControlSetupButtonText = L.Get("Flyout_NoiseSetup_SetUp");
 
     [ObservableProperty]
-    private string _noiseControlSetupButtonName = "Set up noise control";
+    private string _noiseControlSetupButtonName = L.Get("Flyout_NoiseSetup_SetUpName");
 
     /// <summary>Brief note after the device rejected a mode change; cleared after a few seconds or the next success.</summary>
     [ObservableProperty]
@@ -127,7 +126,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
     /// <summary>What the toggle does: a tooltip and the toggle's HelpText, not text on the surface.</summary>
     [ObservableProperty]
-    private string _highQualityHint = "Uses another microphone for calls so sound stays in stereo.";
+    private string _highQualityHint = L.Get("Common_HighQuality_Hint");
 
     /// <summary>The headset microphone is in use and high-quality audio is off, so sound is mono and low quality now.</summary>
     [ObservableProperty]
@@ -145,7 +144,7 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private bool _wearDetectionEnabled;
 
     [ObservableProperty]
-    private string _wearDetectionTitle = "Automatic Head Detection";
+    private string _wearDetectionTitle = L.Get("Common_HeadDetection");
 
     [ObservableProperty]
     private string _wearDetectionHint = string.Empty;
@@ -280,11 +279,11 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     {
         NoiseControlError = mode switch
         {
-            NoiseControlMode.Off => "Couldn't turn off noise control. Try again.",
-            NoiseControlMode.NoiseCancellation => "Couldn't switch to Noise Cancellation. Try again.",
-            NoiseControlMode.Transparency => "Couldn't switch to Transparency. Try again.",
-            NoiseControlMode.Adaptive => "Couldn't switch to Adaptive. Try again.",
-            _ => "Couldn't change noise control. Try again.",
+            NoiseControlMode.Off => L.Get("Flyout_NoiseError_Off"),
+            NoiseControlMode.NoiseCancellation => L.Get("Flyout_NoiseError_NoiseCancellation"),
+            NoiseControlMode.Transparency => L.Get("Flyout_NoiseError_Transparency"),
+            NoiseControlMode.Adaptive => L.Get("Flyout_NoiseError_Adaptive"),
+            _ => L.Get("Flyout_NoiseError_Other"),
         };
         _noiseControlErrorTimer.Stop();
         _noiseControlErrorTimer.Start();
@@ -329,10 +328,10 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
         IsCharging = battery.IsCharging;
         StatusText = state.Wear switch
         {
-            WearState.Worn => isHeadset ? "Connected · On head" : "Connected · In ears",
-            WearState.NotWorn => "Connected · Not worn",
-            WearState.InCase => isHeadset ? "Connected · In Smart Case" : "Connected · In case",
-            _ => "Connected",
+            WearState.Worn => isHeadset ? L.Get("Flyout_Status_OnHead") : L.Get("Flyout_Status_InEars"),
+            WearState.NotWorn => L.Get("Flyout_Status_NotWorn"),
+            WearState.InCase => isHeadset ? L.Get("Flyout_Status_InSmartCase") : L.Get("Flyout_Status_InCase"),
+            _ => L.Get("Flyout_Status_Connected"),
         };
         UpdateDisconnectedMessage();
 
@@ -342,19 +341,15 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
         ShowNoiseControl = state.IsConnected && (capabilities.SupportsNoiseCancellation || isUnknownModel)
             && kind != NoiseControlUnavailableKind.NotSupportedByModel;
         ShowAdaptive = capabilities.SupportsAdaptive;
-        var reason = string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
-            ? null
-            : state.NoiseControlUnavailableReason.Trim();
         IsNoiseControlAvailable = state.IsConnected && state.NoiseControlAvailable;
         NoiseControlNeedsSetup = state.IsConnected && !state.NoiseControlAvailable
             && kind is NoiseControlUnavailableKind.DriverNotInstalled or NoiseControlUnavailableKind.ServiceNotFound;
         var serviceMissing = kind == NoiseControlUnavailableKind.ServiceNotFound;
-        NoiseControlSetupText = serviceMissing ? ServiceMissingText : DriverMissingText;
-        NoiseControlSetupButtonText = serviceMissing ? "Learn More…" : "Set Up…";
-        NoiseControlSetupButtonName = serviceMissing ? "Learn more about noise control" : "Set up noise control";
-        NoiseControlUnavailableReason = reason ?? (kind == NoiseControlUnavailableKind.Connecting
-            ? "Connecting to noise control…"
-            : "Noise control isn't available right now.");
+        NoiseControlSetupText = serviceMissing ? L.Get("Flyout_NoiseSetup_ServiceMissing") : L.Get("Flyout_NoiseSetup_DriverMissing");
+        NoiseControlSetupButtonText = serviceMissing ? L.Get("Flyout_NoiseSetup_LearnMore") : L.Get("Flyout_NoiseSetup_SetUp");
+        NoiseControlSetupButtonName = serviceMissing ? L.Get("Flyout_NoiseSetup_LearnMoreName") : L.Get("Flyout_NoiseSetup_SetUpName");
+        // Core's reason is English: shown by kind in the UI language (DeviceText.NoiseControlReason).
+        NoiseControlUnavailableReason = DeviceText.NoiseControlReason(kind, state.NoiseControlUnavailableReason);
         if (!IsNoiseControlAvailable)
             ClearNoiseControlError(); // the reason says it all now
         if (!_noiseControlPending)
@@ -362,18 +357,20 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
         // Microphone
         IsMicrophoneInUse = state.Microphone.InUse;
-        MicrophoneStatusText = state.Microphone.InUse ? DescribeMicrophoneUse(state.Microphone) : "Microphone not in use";
+        MicrophoneStatusText = state.Microphone.InUse ? DescribeMicrophoneUse(state.Microphone) : L.Get("Flyout_Mic_NotInUse");
         UpdateAudioQuality();
 
         // Wear detection
         ShowWearDetection = state.IsConnected && (capabilities.SupportsWearDetection || isUnknownModel);
-        WearDetectionTitle = isHeadset ? "Automatic Head Detection" : "Automatic Ear Detection";
+        WearDetectionTitle = isHeadset ? L.Get("Common_HeadDetection") : L.Get("Common_EarDetection");
         UpdateWearDetectionHint();
     }
 
     private string DescribeMicrophoneUse(MicrophoneUsage microphone)
     {
-        var target = microphone.HeadsetMicrophoneInUse ? $"the {_modelName} microphone" : "the microphone";
+        var target = microphone.HeadsetMicrophoneInUse
+            ? L.Format("Flyout_Mic_Target_Headset", _modelName)
+            : L.Get("Flyout_Mic_Target_Any");
         var apps = microphone.Applications
             .Where(a => !string.IsNullOrWhiteSpace(a))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -381,35 +378,37 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
 
         return apps.Count switch
         {
-            0 => $"An app is using {target}",
-            1 => $"{apps[0]} is using {target}",
-            2 => $"{apps[0]} and {apps[1]} are using {target}",
-            _ => $"{apps[0]}, {apps[1]} and {apps.Count - 2} more are using {target}",
+            0 => L.Format("Flyout_Mic_UsedByUnknown", target),
+            1 => L.Format("Flyout_Mic_UsedByOne", apps[0], target),
+            2 => L.Format("Flyout_Mic_UsedByTwo", apps[0], apps[1], target),
+            _ => L.Format("Flyout_Mic_UsedByMany", apps[0], apps[1], apps.Count - 2, target),
         };
     }
 
     private void UpdateAudioQuality()
     {
         IsAudioQualityReduced = _state.Microphone.HeadsetMicrophoneInUse && !KeepHighQualityAudio;
-        AudioQualityWarning = $"Sound quality is reduced while the {_modelName} microphone is in use.";
+        AudioQualityWarning = L.Format("Flyout_AudioReduced", _modelName);
     }
 
     /// <summary>Follows the Settings split: resume is mentioned only while it is on.</summary>
     private void UpdateWearDetectionHint()
     {
         var isHeadset = DeviceText.IsHeadset(_state);
-        var pause = isHeadset ? "Pauses media when you take them off" : "Pauses media when you take them out";
-        var resume = isHeadset ? " and resumes when you put them back on." : " and resumes when you put them back in.";
-        WearDetectionHint = _currentSettings.AutoResumeOnWear ? pause + resume : pause + ".";
+        WearDetectionHint = (_currentSettings.AutoResumeOnWear, isHeadset) switch
+        {
+            (true, true) => L.Get("Flyout_Wear_PauseResumeHeadset"),
+            (true, false) => L.Get("Flyout_Wear_PauseResumeBuds"),
+            (false, true) => L.Get("Flyout_Wear_PauseHeadset"),
+            (false, false) => L.Get("Flyout_Wear_PauseBuds"),
+        };
     }
 
     /// <summary>While searching, the title says so and nothing offers Bluetooth settings yet (it would contradict it).</summary>
     private void UpdateDisconnectedMessage()
     {
-        DisconnectedTitle = IsSearching ? $"Looking for your {_modelName}…" : $"{_modelName} not connected";
-        DisconnectedMessage = IsSearching
-            ? string.Empty
-            : $"Connect your {_modelName} in Bluetooth settings to see battery and controls.";
+        DisconnectedTitle = IsSearching ? L.Format("Flyout_Searching", _modelName) : L.Format("Flyout_NotConnected", _modelName);
+        DisconnectedMessage = IsSearching ? string.Empty : L.Format("Flyout_NotConnectedHint", _modelName);
     }
 
     partial void OnIsSearchingChanged(bool value) => UpdateDisconnectedMessage();

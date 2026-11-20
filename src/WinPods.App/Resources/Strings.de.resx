@@ -72,4 +72,202 @@
     <value>WinPods konnte den Diagnosebericht nicht speichern. Es wurde nichts gespeichert.</value>
     <comment>Followed by the technical error on its own line</comment>
   </data>
+  <data name="Mode_Off" xml:space="preserve">
+    <value>Aus</value>
+    <comment>Listening modes (flyout, settings pop-up, HUD, shortcut description)</comment>
+  </data>
+  <data name="Mode_NoiseCancellation" xml:space="preserve">
+    <value>Geräuschunterdrückung</value>
+  </data>
+  <data name="Mode_Transparency" xml:space="preserve">
+    <value>Transparenzmodus</value>
+  </data>
+  <data name="Mode_Adaptive" xml:space="preserve">
+    <value>Adaptiv</value>
+  </data>
+  <data name="Flyout_Mode_NoiseCancellation_Caption" xml:space="preserve">
+    <value>Geräusch­unterdrückung</value>
+    <comment>Caption under a 56 px circle (about 100 px wide); German breaks at the soft hyphen</comment>
+  </data>
+  <data name="Flyout_Mode_Transparency_Caption" xml:space="preserve">
+    <value>Transparenz­modus</value>
+  </data>
+  <data name="NoiseControl_Title" xml:space="preserve">
+    <value>Geräuschkontrolle</value>
+    <comment>Flyout tile headline, settings page, sheet and HUD context</comment>
+  </data>
+  <data name="Flyout_Status_Connected" xml:space="preserve">
+    <value>Verbunden</value>
+  </data>
+  <data name="Flyout_Status_OnHead" xml:space="preserve">
+    <value>Verbunden · Aufgesetzt</value>
+  </data>
+  <data name="Flyout_Status_InEars" xml:space="preserve">
+    <value>Verbunden · In den Ohren</value>
+  </data>
+  <data name="Flyout_Status_NotWorn" xml:space="preserve">
+    <value>Verbunden · Nicht getragen</value>
+  </data>
+  <data name="Flyout_Status_InSmartCase" xml:space="preserve">
+    <value>Verbunden · Im Smart Case</value>
+  </data>
+  <data name="Flyout_Status_InCase" xml:space="preserve">
+    <value>Verbunden · Im Ladecase</value>
+  </data>
+  <data name="Flyout_Searching" xml:space="preserve">
+    <value>Suche nach Ihren {0}…</value>
+    <comment>{0} = model name ("AirPods Max"); shown for the first 6 s after start</comment>
+  </data>
+  <data name="Flyout_NotConnected" xml:space="preserve">
+    <value>{0} nicht verbunden</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_NotConnectedHint" xml:space="preserve">
+    <value>Verbinden Sie Ihre {0} in den Bluetooth-Einstellungen, um Batterie und Steuerung zu sehen.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_OpenBluetoothSettings" xml:space="preserve">
+    <value>Bluetooth-Einstellungen öffnen</value>
+  </data>
+  <data name="Flyout_NoiseSetup_DriverMissing" xml:space="preserve">
+    <value>Erfordert den WinPods-Treiber</value>
+  </data>
+  <data name="Flyout_NoiseSetup_ServiceMissing" xml:space="preserve">
+    <value>Geräuschkontrolldienst der AirPods nicht gefunden</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUp" xml:space="preserve">
+    <value>Einrichten…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMore" xml:space="preserve">
+    <value>Mehr erfahren…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUpName" xml:space="preserve">
+    <value>Geräuschkontrolle einrichten</value>
+    <comment>Automation name of the Set Up… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMoreName" xml:space="preserve">
+    <value>Mehr über die Geräuschkontrolle erfahren</value>
+    <comment>Automation name of the Learn More… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_Help" xml:space="preserve">
+    <value>Öffnet die Geräuschkontrolle in den WinPods-Einstellungen.</value>
+  </data>
+  <data name="Flyout_LearnMore" xml:space="preserve">
+    <value>Mehr erfahren</value>
+    <comment>Link after the reason under disabled mode buttons</comment>
+  </data>
+  <data name="Flyout_NoiseError_Off" xml:space="preserve">
+    <value>Die Geräuschkontrolle konnte nicht ausgeschaltet werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_NoiseCancellation" xml:space="preserve">
+    <value>Die Geräuschunterdrückung konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Transparency" xml:space="preserve">
+    <value>Der Transparenzmodus konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Adaptive" xml:space="preserve">
+    <value>Der adaptive Modus konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Other" xml:space="preserve">
+    <value>Die Geräuschkontrolle konnte nicht geändert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Noise_Reason_DriverMissing" xml:space="preserve">
+    <value>Die Geräuschkontrolle erfordert den WinPods-Treiber.</value>
+    <comment>Why noise control can't be used (replaces Core's English reason texts, chosen by NoiseControlUnavailableKind)</comment>
+  </data>
+  <data name="Noise_Reason_ServiceMissing" xml:space="preserve">
+    <value>Geräuschkontrolldienst der AirPods nicht gefunden.</value>
+  </data>
+  <data name="Noise_Reason_NotSupported" xml:space="preserve">
+    <value>Diese AirPods unterstützen keine Geräuschkontrolle.</value>
+  </data>
+  <data name="Noise_Reason_Connecting" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle der AirPods wird hergestellt…</value>
+  </data>
+  <data name="Noise_Reason_StillConnecting" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle der AirPods wird noch hergestellt…</value>
+  </data>
+  <data name="Noise_Reason_ConnectingShort" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle…</value>
+  </data>
+  <data name="Noise_Reason_NotConnected" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist nicht verbunden.</value>
+  </data>
+  <data name="Noise_Reason_NotAvailableOnPc" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist auf diesem PC nicht verfügbar.</value>
+  </data>
+  <data name="Noise_Reason_Unavailable" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist gerade nicht verfügbar.</value>
+  </data>
+  <data name="Flyout_Mic_NotInUse" xml:space="preserve">
+    <value>Mikrofon wird nicht verwendet</value>
+  </data>
+  <data name="Flyout_Mic_Target_Headset" xml:space="preserve">
+    <value>das Mikrofon der {0}</value>
+    <comment>{0} = model name; inserted as {n} into the Flyout_Mic_UsedBy… strings</comment>
+  </data>
+  <data name="Flyout_Mic_Target_Any" xml:space="preserve">
+    <value>das Mikrofon</value>
+  </data>
+  <data name="Flyout_Mic_UsedByUnknown" xml:space="preserve">
+    <value>Eine App verwendet {0}</value>
+    <comment>{0} = "the microphone" (Flyout_Mic_Target_…)</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByOne" xml:space="preserve">
+    <value>{0} verwendet {1}</value>
+    <comment>{0} = app name, {1} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByTwo" xml:space="preserve">
+    <value>{0} und {1} verwenden {2}</value>
+    <comment>{0}, {1} = app names, {2} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByMany" xml:space="preserve">
+    <value>{0}, {1} und {2} weitere verwenden {3}</value>
+    <comment>{0}, {1} = app names, {2} = number of further apps, {3} = "the microphone"</comment>
+  </data>
+  <data name="Common_HighQuality_Title" xml:space="preserve">
+    <value>Hohe Audioqualität beibehalten</value>
+  </data>
+  <data name="Common_HighQuality_Hint" xml:space="preserve">
+    <value>Verwendet für Anrufe ein anderes Mikrofon, damit der Ton in Stereo bleibt.</value>
+  </data>
+  <data name="Flyout_AudioReduced" xml:space="preserve">
+    <value>Die Tonqualität ist reduziert, solange das Mikrofon der {0} verwendet wird.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Common_HeadDetection" xml:space="preserve">
+    <value>Automatische Kopferkennung</value>
+  </data>
+  <data name="Common_EarDetection" xml:space="preserve">
+    <value>Automatische Ohrerkennung</value>
+  </data>
+  <data name="Flyout_Wear_PauseHeadset" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie sie absetzen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseBuds" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie sie herausnehmen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeHeadset" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie sie absetzen, und setzt sie fort, wenn Sie sie wieder aufsetzen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeBuds" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie sie herausnehmen, und setzt sie fort, wenn Sie sie wieder einsetzen.</value>
+  </data>
+  <data name="Flyout_Settings" xml:space="preserve">
+    <value>Einstellungen…</value>
+  </data>
+  <data name="Battery_Percent" xml:space="preserve">
+    <value>{0} %</value>
+    <comment>Battery percentage next to the capsule; German uses a no-break space before %</comment>
+  </data>
+  <data name="Battery_Name" xml:space="preserve">
+    <value>Batterie {0} Prozent</value>
+    <comment>Automation name of the battery indicator</comment>
+  </data>
+  <data name="Battery_Name_Charging" xml:space="preserve">
+    <value>Batterie {0} Prozent, wird geladen</value>
+  </data>
+  <data name="Battery_Name_Unknown" xml:space="preserve">
+    <value>Batteriestand unbekannt</value>
+  </data>
 </root>

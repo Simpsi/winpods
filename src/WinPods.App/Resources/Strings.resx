@@ -72,4 +72,202 @@
     <value>WinPods couldn't save the diagnostics report. Nothing was saved.</value>
     <comment>Followed by the technical error on its own line</comment>
   </data>
+  <data name="Mode_Off" xml:space="preserve">
+    <value>Off</value>
+    <comment>Listening modes (flyout, settings pop-up, HUD, shortcut description)</comment>
+  </data>
+  <data name="Mode_NoiseCancellation" xml:space="preserve">
+    <value>Noise Cancellation</value>
+  </data>
+  <data name="Mode_Transparency" xml:space="preserve">
+    <value>Transparency</value>
+  </data>
+  <data name="Mode_Adaptive" xml:space="preserve">
+    <value>Adaptive</value>
+  </data>
+  <data name="Flyout_Mode_NoiseCancellation_Caption" xml:space="preserve">
+    <value>Noise Cancellation</value>
+    <comment>Caption under a 56 px circle (about 100 px wide); German breaks at the soft hyphen</comment>
+  </data>
+  <data name="Flyout_Mode_Transparency_Caption" xml:space="preserve">
+    <value>Transparency</value>
+  </data>
+  <data name="NoiseControl_Title" xml:space="preserve">
+    <value>Noise Control</value>
+    <comment>Flyout tile headline, settings page, sheet and HUD context</comment>
+  </data>
+  <data name="Flyout_Status_Connected" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Flyout_Status_OnHead" xml:space="preserve">
+    <value>Connected · On head</value>
+  </data>
+  <data name="Flyout_Status_InEars" xml:space="preserve">
+    <value>Connected · In ears</value>
+  </data>
+  <data name="Flyout_Status_NotWorn" xml:space="preserve">
+    <value>Connected · Not worn</value>
+  </data>
+  <data name="Flyout_Status_InSmartCase" xml:space="preserve">
+    <value>Connected · In Smart Case</value>
+  </data>
+  <data name="Flyout_Status_InCase" xml:space="preserve">
+    <value>Connected · In case</value>
+  </data>
+  <data name="Flyout_Searching" xml:space="preserve">
+    <value>Looking for your {0}…</value>
+    <comment>{0} = model name ("AirPods Max"); shown for the first 6 s after start</comment>
+  </data>
+  <data name="Flyout_NotConnected" xml:space="preserve">
+    <value>{0} not connected</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_NotConnectedHint" xml:space="preserve">
+    <value>Connect your {0} in Bluetooth settings to see battery and controls.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_OpenBluetoothSettings" xml:space="preserve">
+    <value>Open Bluetooth settings</value>
+  </data>
+  <data name="Flyout_NoiseSetup_DriverMissing" xml:space="preserve">
+    <value>Requires the WinPods driver</value>
+  </data>
+  <data name="Flyout_NoiseSetup_ServiceMissing" xml:space="preserve">
+    <value>AirPods noise-control service not found</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUp" xml:space="preserve">
+    <value>Set Up…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMore" xml:space="preserve">
+    <value>Learn More…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUpName" xml:space="preserve">
+    <value>Set up noise control</value>
+    <comment>Automation name of the Set Up… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMoreName" xml:space="preserve">
+    <value>Learn more about noise control</value>
+    <comment>Automation name of the Learn More… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_Help" xml:space="preserve">
+    <value>Opens Noise Control in WinPods settings.</value>
+  </data>
+  <data name="Flyout_LearnMore" xml:space="preserve">
+    <value>Learn more</value>
+    <comment>Link after the reason under disabled mode buttons</comment>
+  </data>
+  <data name="Flyout_NoiseError_Off" xml:space="preserve">
+    <value>Couldn't turn off noise control. Try again.</value>
+  </data>
+  <data name="Flyout_NoiseError_NoiseCancellation" xml:space="preserve">
+    <value>Couldn't switch to Noise Cancellation. Try again.</value>
+  </data>
+  <data name="Flyout_NoiseError_Transparency" xml:space="preserve">
+    <value>Couldn't switch to Transparency. Try again.</value>
+  </data>
+  <data name="Flyout_NoiseError_Adaptive" xml:space="preserve">
+    <value>Couldn't switch to Adaptive. Try again.</value>
+  </data>
+  <data name="Flyout_NoiseError_Other" xml:space="preserve">
+    <value>Couldn't change noise control. Try again.</value>
+  </data>
+  <data name="Noise_Reason_DriverMissing" xml:space="preserve">
+    <value>Noise control needs the WinPods driver.</value>
+    <comment>Why noise control can't be used (replaces Core's English reason texts, chosen by NoiseControlUnavailableKind)</comment>
+  </data>
+  <data name="Noise_Reason_ServiceMissing" xml:space="preserve">
+    <value>AirPods noise-control service not found.</value>
+  </data>
+  <data name="Noise_Reason_NotSupported" xml:space="preserve">
+    <value>These AirPods don't support noise control.</value>
+  </data>
+  <data name="Noise_Reason_Connecting" xml:space="preserve">
+    <value>Connecting to AirPods noise control…</value>
+  </data>
+  <data name="Noise_Reason_StillConnecting" xml:space="preserve">
+    <value>Still connecting to AirPods noise control…</value>
+  </data>
+  <data name="Noise_Reason_ConnectingShort" xml:space="preserve">
+    <value>Connecting to noise control…</value>
+  </data>
+  <data name="Noise_Reason_NotConnected" xml:space="preserve">
+    <value>Noise control is not connected.</value>
+  </data>
+  <data name="Noise_Reason_NotAvailableOnPc" xml:space="preserve">
+    <value>Noise control is not available on this PC.</value>
+  </data>
+  <data name="Noise_Reason_Unavailable" xml:space="preserve">
+    <value>Noise control isn't available right now.</value>
+  </data>
+  <data name="Flyout_Mic_NotInUse" xml:space="preserve">
+    <value>Microphone not in use</value>
+  </data>
+  <data name="Flyout_Mic_Target_Headset" xml:space="preserve">
+    <value>the {0} microphone</value>
+    <comment>{0} = model name; inserted as {n} into the Flyout_Mic_UsedBy… strings</comment>
+  </data>
+  <data name="Flyout_Mic_Target_Any" xml:space="preserve">
+    <value>the microphone</value>
+  </data>
+  <data name="Flyout_Mic_UsedByUnknown" xml:space="preserve">
+    <value>An app is using {0}</value>
+    <comment>{0} = "the microphone" (Flyout_Mic_Target_…)</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByOne" xml:space="preserve">
+    <value>{0} is using {1}</value>
+    <comment>{0} = app name, {1} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByTwo" xml:space="preserve">
+    <value>{0} and {1} are using {2}</value>
+    <comment>{0}, {1} = app names, {2} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByMany" xml:space="preserve">
+    <value>{0}, {1} and {2} more are using {3}</value>
+    <comment>{0}, {1} = app names, {2} = number of further apps, {3} = "the microphone"</comment>
+  </data>
+  <data name="Common_HighQuality_Title" xml:space="preserve">
+    <value>Keep high-quality audio</value>
+  </data>
+  <data name="Common_HighQuality_Hint" xml:space="preserve">
+    <value>Uses another microphone for calls so sound stays in stereo.</value>
+  </data>
+  <data name="Flyout_AudioReduced" xml:space="preserve">
+    <value>Sound quality is reduced while the {0} microphone is in use.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Common_HeadDetection" xml:space="preserve">
+    <value>Automatic Head Detection</value>
+  </data>
+  <data name="Common_EarDetection" xml:space="preserve">
+    <value>Automatic Ear Detection</value>
+  </data>
+  <data name="Flyout_Wear_PauseHeadset" xml:space="preserve">
+    <value>Pauses media when you take them off.</value>
+  </data>
+  <data name="Flyout_Wear_PauseBuds" xml:space="preserve">
+    <value>Pauses media when you take them out.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeHeadset" xml:space="preserve">
+    <value>Pauses media when you take them off and resumes when you put them back on.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeBuds" xml:space="preserve">
+    <value>Pauses media when you take them out and resumes when you put them back in.</value>
+  </data>
+  <data name="Flyout_Settings" xml:space="preserve">
+    <value>Settings…</value>
+  </data>
+  <data name="Battery_Percent" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>Battery percentage next to the capsule; German uses a no-break space before %</comment>
+  </data>
+  <data name="Battery_Name" xml:space="preserve">
+    <value>Battery {0} percent</value>
+    <comment>Automation name of the battery indicator</comment>
+  </data>
+  <data name="Battery_Name_Charging" xml:space="preserve">
+    <value>Battery {0} percent, charging</value>
+  </data>
+  <data name="Battery_Name_Unknown" xml:space="preserve">
+    <value>Battery level unknown</value>
+  </data>
 </root>
