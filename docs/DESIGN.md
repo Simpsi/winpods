@@ -159,6 +159,26 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
   `WINPODS_RESULT` line, with **Open Log** under it; initial focus is on Done (on the first Undo button that can
   run when opened from the page's Undo row).
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
+- **Tray icon** (#17) — drawn at runtime (`Tray/TrayIconRenderer.cs`, no .ico in the repo) at the size the
+  notification area asks for: `SM_CXSMICON` at the effective DPI of the primary taskbar's monitor (16 / 20 / 24 /
+  32 px), never a scaled 16 px bitmap. A hidden top-level window re-checks the size after `WM_DPICHANGED`,
+  `WM_DISPLAYCHANGE`, `WM_SETTINGCHANGE` and `TaskbarCreated`, and so does every device update.
+  - Colors follow the taskbar (`SystemUsesLightTheme`), not the app theme: glyph `#1C1C1E` on a light taskbar, white
+    on a dark one; `Red` / `Green` come from the token dictionary of the taskbar's theme.
+  - Connected with a known level: a shorter headset above a capsule bar along the bottom edge (2 px tall at 16 px,
+    4 px at 32 px, snapped to whole pixels), filled to the level in 5 % steps (at least 5 % while above 0 %). Fill in
+    the glyph color, `Red` at or below 20 % (like the flyout's battery), `Green` while charging plus a small bolt in
+    the glyph color between the ear cups. The empty track is the glyph color at 35 %, and a one-pixel gap separates
+    it from the fill, so the level reads from the shape, not from color.
+  - Level unknown, or General → "Show battery in tray icon" off (default on, `app-ui.json`, applies right away):
+    the full-size headset without the bar. Disconnected: the full-size headset dimmed (alpha 140), no bar.
+  - High Contrast: system colors only, no alpha: `WindowText` glyph and bolt, `GrayText` track and disconnected
+    glyph, `Highlight` fill for low and charging (as `Tokens.HighContrast.xaml` maps the status colors); the fill's
+    length and the bolt carry the meaning.
+  - A new icon is rendered only when what it shows changes (5 % step, low, charging, connection, size, colors).
+    HICONs are owned by `SafeIconHandle` (`DestroyIcon`) and lent to `NotifyIcon` through `Icon.FromHandle`; the old
+    one is destroyed after the shell has its copy, so re-rendering never leaks GDI handles.
+  - Tooltip: "AirPods Max · 80%", "… · Charging", "WinPods · Not connected" (localized, max. 63 characters).
 - **Tray menu** — WinForms `ContextMenuStrip` painted from the live tokens (`Tray/TrayMenuRenderer.cs`):
   `FlyoutBackground`, `Label` text, `HoverOverlay` rounded highlight inset 4 px, `Separator` hairline, Segoe UI 9 pt,
   32 px rows, no image margin; small rounded corners and a `FlyoutBorder` DWM border on Windows 11. Items: **Open

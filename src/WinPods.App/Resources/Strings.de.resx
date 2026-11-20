@@ -477,6 +477,12 @@
     <value>System ({0})</value>
     <comment>First entry of the Language pop-up; {0} = the language it resolves to, named in that language ("English", "Deutsch")</comment>
   </data>
+  <data name="General_TrayBattery" xml:space="preserve">
+    <value>Batteriestand im Infobereich anzeigen</value>
+  </data>
+  <data name="General_TrayBattery_Description" xml:space="preserve">
+    <value>Ein Balken unter dem Kopfhörer im Infobereich zeigt den Batteriestand.</value>
+  </data>
   <data name="Audio_Output" xml:space="preserve">
     <value>Ausgabe</value>
   </data>

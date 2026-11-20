@@ -22,9 +22,18 @@ public sealed class AppUiSettings
     /// Windows display language. Read once at start-up, so a change takes effect after restarting WinPods.
     /// </summary>
     public string? Language { get; set; }
+
+    /// <summary>
+    /// "Show battery in tray icon" (General): the tray glyph carries a battery bar filled to the level. Applies right
+    /// away. Missing = on.
+    /// </summary>
+    public bool ShowBatteryInTrayIcon { get; set; } = true;
 }
 
-/// <summary>Reads and writes <see cref="AppUiSettings"/> as JSON. Never throws: failures are logged and defaults used.</summary>
+/// <summary>
+/// Reads and writes <see cref="AppUiSettings"/> as JSON. Never throws: failures are logged and defaults used. Callers
+/// read-modify-write (<see cref="Load"/>, change one field, <see cref="Save"/>), so each keeps the others' fields.
+/// </summary>
 public sealed class AppUiSettingsStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
@@ -35,6 +44,12 @@ public sealed class AppUiSettingsStore
     {
         _path = path;
     }
+
+    /// <summary>
+    /// Raised on the saving thread after every <see cref="Save"/> with the settings it was given, also when writing
+    /// the file failed: a change still applies to this run (e.g. the tray icon's battery bar).
+    /// </summary>
+    public event EventHandler<AppUiSettings>? Saved;
 
     /// <summary>%APPDATA%\WinPods\app-ui.json, next to Core's settings.json.</summary>
     public static string DefaultPath => Path.Combine(
@@ -67,5 +82,7 @@ public sealed class AppUiSettingsStore
         {
             Log.Error($"Failed to save {_path}: {ex.Message}");
         }
+
+        Saved?.Invoke(this, settings);
     }
 }

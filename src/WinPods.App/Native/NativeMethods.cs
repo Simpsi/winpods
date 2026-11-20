@@ -35,6 +35,19 @@ internal static class NativeMethods
     internal const int VK_RETURN = 0x0D;
     internal const int VK_SPACE = 0x20;
 
+    // Messages after which the tray icon checks the size the notification area asks for.
+    internal const int WM_SETTINGCHANGE = 0x001A;
+    internal const int WM_DISPLAYCHANGE = 0x007E;
+    internal const int WM_DPICHANGED = 0x02E0;
+
+    internal const long WS_POPUP = 0x80000000L;
+
+    // Small icon width (the notification area's icon size) and per-monitor DPI.
+    internal const int SM_CXSMICON = 49;
+    internal const uint MONITOR_DEFAULTTOPRIMARY = 0x00000001;
+    internal const int MDT_EFFECTIVE_DPI = 0;
+    internal const uint DefaultDpi = 96;
+
     /// <summary>Window class of the primary taskbar, which hosts the notification area.</summary>
     internal const string TaskbarClassName = "Shell_TrayWnd";
 
@@ -66,6 +79,13 @@ internal static class NativeMethods
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct APPBARDATA
     {
         public int cbSize;
@@ -82,6 +102,26 @@ internal static class NativeMethods
 
     [DllImport("shell32.dll")]
     internal static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
+
+    [DllImport("user32.dll")]
+    internal static extern IntPtr MonitorFromPoint(POINT point, uint flags);
+
+    /// <summary>Effective DPI of a monitor (Windows 8.1+). Returns an HRESULT (0 = S_OK).</summary>
+    [DllImport("shcore.dll")]
+    internal static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    /// <summary>A system metric at a given DPI (Windows 10 1607+).</summary>
+    [DllImport("user32.dll")]
+    internal static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetDpiForSystem();
+
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
+    internal static extern uint RegisterWindowMessage(string message);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
