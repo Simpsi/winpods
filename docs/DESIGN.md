@@ -101,7 +101,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
   (Off / Noise Cancellation / Transparency), selected circle filled `Accent`, glyph white.
 - **Card / GroupedList** — inset grouped list like iOS Settings: rows 44 px, hairline separators inset 16 px.
 - **BatteryIndicator** — capsule battery glyph + percent, charging bolt in `Green`.
-- **SettingsRow** — grouped-list row: Body title, optional Footnote description, control on the right.
+- **SettingsRow** — grouped-list row: Body title, optional Footnote description, optional `Note` under it (a
+  Footnote with a link that belongs to this row, e.g. "Open the WinPods releases"), control on the right.
 - **SidebarItem** — settings sidebar page: 24 px rounded icon tile (white glyph on a system color) + name;
   selection is a soft `TertiaryFill` pill so the page content, not the sidebar, wins the eye.
 - **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `AccentFill`
@@ -112,14 +113,36 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **ActivityIndicator** — 16 px `Accent` arc on a `TertiaryLabel` ring, left of the status text it belongs to
   ("Looking for your AirPods Max…"). Not focusable; the text carries the meaning.
 - **StatusIndicator** — 8 px dot + Callout label in `SecondaryLabel` ("● Installed"): `TertiaryLabel` dot for
-  neutral/off, `Green` for done/on, `Orange` for needs attention. The label always carries the meaning; UIA sees
-  one Text element named after the label, so it can be a live region.
+  neutral/off, `Green` for done/on, `Orange` for needs attention. The label always carries the meaning and wraps
+  (the dot stays on the first line); UIA sees one Text element named after the label, so it can be a live region.
 - **DestructiveButton** — `SecondaryButton` shape with `DestructiveText` (systemRed is below 4.5:1 as text). Keep
   destructive rows in their own group, apart from the steps that add things.
+- **Elevated button** — any button that runs something as administrator (UAC) shows the 16 px Windows shield
+  before its label (`ElevatedButtonContent` template, shield from the shell's stock icon). The label stays the
+  string `Content`, so it is the automation name; the shield is decorative. Its tooltip shows the exact command.
+- **Tag** — small capsule next to a title, e.g. "Experimental": `TertiaryFill`, radius 8, padding 8 × 2, Caption 11
+  SemiBold in `Label` (`TagBorder` + `TagText`).
 - **Setup sheet** — modal dialog over the settings window (600 wide, height to content, scrolls on small
-  screens): 48 px `Accent` icon tile + Title2 + Callout intro, then grouped lists. Only the next step's button
-  is filled (`AccentFill`); the rest are gray. A disabled step says why in its description. The outcome of the
-  last action sits next to **Done** (`IsCancel`, Esc) as a live `StatusIndicator`; initial focus is on Done.
+  screens): 48 px `Accent` icon tile + Title2 + "Experimental" tag + Callout intro, then grouped lists:
+  1. **Before you start** — what the change does to the PC, the meaning in the row titles: "Lowers Windows
+     security" (any test-signed driver loads; anti-cheat; not on work or school PCs), "Adds a trusted root
+     certificate" (Trusted Root + Trusted Publishers; Remove Driver takes it out), the watermark, "You can undo
+     this". Footer link to the manual install/undo steps.
+  2. **Steps**, all numbered, including the ones that happen outside WinPods: 1 Get the driver package (releases
+     link under the row; "Included with WinPods." with the path in a tooltip), 2 Suspend BitLocker (protection
+     status read without elevation; "Find your recovery key" link to aka.ms/myrecoverykey), 3 Turn off Secure Boot
+     (status), 4 Turn on test mode, 5 Restart Windows (status), 6 Install the driver. Footer: shields ask for
+     administrator permission and the prompt names "Windows PowerShell".
+  3. **Undo** — red, apart from the steps: Remove Driver and Turn Off Test Mode, both elevated. Footer: restart,
+     then turn Secure Boot back on.
+
+  Only the next step's button is filled (`AccentFill`), and only while it can run (the step style also refuses
+  a filled disabled button); the rest are gray. When the next step happens outside WinPods (Secure Boot in the
+  firmware, the restart), nothing is filled and that row's orange status leads. A disabled step says why in its
+  description. The outcome of the last action sits next to **Done** (`IsCancel`, Esc) as a live
+  `StatusIndicator` ("Couldn't turn on test mode. Secure Boot is on…"), built from the script's exit code and
+  `WINPODS_RESULT` line, with **Open Log** under it; initial focus is on Done (on the first Undo button that can
+  run when opened from the page's Undo row).
 - **Device hero** — our own vector illustration of an over-ear headset (XAML `Path`), no Apple artwork.
 - **Tray menu** — WinForms `ContextMenuStrip` painted from the live tokens (`Tray/TrayMenuRenderer.cs`):
   `FlyoutBackground`, `Label` text, `HoverOverlay` rounded highlight inset 4 px, `Separator` hairline, Segoe UI 9 pt,
@@ -133,8 +156,10 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
    `AutomationProperties.HelpText`, not on the surface.
    - Device hero: illustration, name (Title2, up to two lines, tooltip with the full name), battery, wear status.
    - Noise control: the mode buttons. Temporarily unavailable (e.g. still connecting): disabled buttons with the
-     reason and "Learn more" underneath. No driver on this PC: one compact row instead, "Noise Control / Requires
-     the WinPods driver" with a gray **Set Up…** button (opens the Noise Control page). A change the device rejects
+     reason and "Learn more" underneath. A setup problem (`NoiseControlUnavailableKind`): one compact row instead,
+     "Noise Control / Requires the WinPods driver" with a gray **Set Up…** button (DriverNotInstalled), or "AirPods
+     noise-control service not found" with **Learn More…** (ServiceNotFound); both open the Noise Control page.
+     A model without noise control (NotSupportedByModel) hides the tile. A change the device rejects
      snaps back with an orange-dot note for 4 s ("Couldn't switch to Transparency. Try again.").
    - Microphone row only while an app records (orange dot + app names), like the iOS privacy indicator.
    - "Keep high-quality audio" quick toggle; a Footnote with an orange dot appears under it only while sound is
@@ -151,10 +176,14 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
    Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
    `SidebarBackground` / `GroupedBackground`. One window at a time; Esc closes it.
    - **Noise Control page** — "Status" group: WinPods driver / Test mode / AirPods noise-control service, each a
-     `StatusIndicator`. Below it a Footnote summary with the next step and **Set Up Noise Control…** (the page's
-     primary button until all three are good, then gray), which opens the setup sheet. The flyout's noise-control
-     "Learn more" and "Set Up…" open this page. Anything that runs as administrator (`install.ps1` via UAC) starts
-     only from a sheet button whose label says what happens.
+     `StatusIndicator`. Test mode is green only while the installed driver needs it; on its own it is orange "On,
+     not needed". Below it a Footnote summary with the next step, starting with a bold "Experimental:" while nothing
+     is set up, and an always-gray button: **Set Up…**, or **Manage Driver…** once the driver or test mode is on.
+     Experimental, system-altering entry points are never a page's primary action; the filled step buttons live in
+     the sheet, after the risks. While the driver is installed or test mode is on, an "Undo" group offers
+     **Remove Driver…** / **Turn Off Test Mode…** (red), which opens the sheet on its Undo group. The flyout's
+     noise-control "Learn more", "Learn More…" and "Set Up…" open this page. Anything that runs as administrator
+     (`install.ps1` via UAC) starts only from a sheet button with the shield whose label says what happens.
    - **About page** — "Diagnostics" row: **Export Diagnostics…** toggles to **Cancel** while collecting (same
      button, so focus stays), with a progress bar and "about N seconds left"; when done, File Explorer shows the
      file and the path is on the clipboard.
