@@ -21,6 +21,12 @@ public sealed partial class NoiseControlSetupViewModel
     /// <summary>BitLocker was suspended by a script run in this session (the shell may not be able to tell).</summary>
     private bool _bitLockerSuspended;
 
+    /// <summary>
+    /// The user is undoing (removed the driver, turned test mode off, or opened the sheet from the page's Undo row):
+    /// no step is filled, so the sheet never pushes a reinstall. A setup step that succeeds ends it.
+    /// </summary>
+    private bool _undoing;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPackage), nameof(ShowReleasesLink), nameof(PackageText), nameof(PackageToolTip))]
     private string? _packageFolder;
@@ -237,6 +243,8 @@ public sealed partial class NoiseControlSetupViewModel
 
     private void UpdateBitLockerStep(bool known, BitLockerState bitLocker, string? noScript)
     {
+        // The shell couldn't tell, but the script ran: suspended, or nothing to suspend. Either way the step is done.
+        var doneUnseen = _status?.BitLocker == BitLockerState.Unknown && bitLocker == BitLockerState.Suspended;
         ShowSuspendBitLockerButton = bitLocker is BitLockerState.On or BitLockerState.Unknown;
         BitLockerLevel = bitLocker switch
         {
@@ -244,14 +252,16 @@ public sealed partial class NoiseControlSetupViewModel
             BitLockerState.Suspended or BitLockerState.NotEncrypted => StatusLevel.Positive,
             _ => StatusLevel.Neutral,
         };
-        BitLockerText = !known ? Checking : bitLocker switch
+        BitLockerText = !known ? Checking : doneUnseen ? "Done" : bitLocker switch
         {
             BitLockerState.On => "On",
             BitLockerState.Suspended => "Suspended",
             BitLockerState.NotEncrypted => "Not encrypted",
             _ => "Unknown",
         };
-        BitLockerHint = !known ? Checking : bitLocker switch
+        BitLockerHint = !known ? Checking
+            : doneUnseen ? "Done. If BitLocker protects your drive, it's suspended for the next two restarts and resumes by itself."
+            : bitLocker switch
         {
             BitLockerState.NotEncrypted => "Your Windows drive isn't encrypted, so there's nothing to suspend.",
             BitLockerState.Suspended =>
@@ -271,7 +281,7 @@ public sealed partial class NoiseControlSetupViewModel
     private SetupStep NextStep(bool known, bool installed, bool testMode, bool turningOn, bool turningOff,
         bool secureBoot, BitLockerState bitLocker)
     {
-        if (!known || turningOff || (installed && testMode))
+        if (!known || _undoing || turningOff || (installed && testMode))
             return SetupStep.None;
         if (!HasPackage && (!installed || !HasScript))
             return SetupStep.Package;

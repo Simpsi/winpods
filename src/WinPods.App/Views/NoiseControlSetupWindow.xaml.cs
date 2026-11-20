@@ -44,18 +44,15 @@ public partial class NoiseControlSetupWindow : Window
     /// <summary>Done by default (nothing runs on Enter); the first Undo button that can run when asked for Undo.</summary>
     private void FocusInitialButton(bool showUndo)
     {
-        Button? target = null;
-        if (showUndo)
-        {
-            target = RemoveDriverButton.IsEnabled ? RemoveDriverButton
-                : DisableTestModeButton.IsEnabled ? DisableTestModeButton
-                : null;
-            // Even when neither can run (yet), show the group the user asked for.
-            (target ?? RemoveDriverButton).BringIntoView();
-        }
-
+        Button? target = !showUndo ? null
+            : RemoveDriverButton.IsEnabled ? RemoveDriverButton
+            : DisableTestModeButton.IsEnabled ? DisableTestModeButton
+            : null;
         (target ?? DoneButton).Focus();
-        target?.BringIntoView();
+
+        // Even when neither can run (yet), show the group the user asked for.
+        if (showUndo)
+            (target ?? DisableTestModeButton).BringIntoView();
     }
 
     private void OnChooseFolderClick(object sender, RoutedEventArgs e)

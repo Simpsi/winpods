@@ -74,9 +74,15 @@ public static class InstallScript
     public const string PauseOnError = "-PauseOnError";
     public const string LogPath = "-LogPath";
 
+    /// <summary>
+    /// Opt-in removal of the certificates of released alpha builds. Never passed by the app (not exposed in the UI);
+    /// only recognized in result messages, see <see cref="KeptLegacyCertificates"/>.
+    /// </summary>
+    public const string RemoveLegacyWinPodsCerts = "-RemoveLegacyWinPodsCerts";
+
     // Sentences in the script's messages that tell a terminal user which switch to add; the app has buttons instead.
     private static readonly Regex CommandLineHint = new(
-        @"install\.ps1|(?<![\w-])-(PackageDir|Uninstall|EnableTestSigning|DisableTestSigning|SuspendBitLocker|IUnderstandBitLockerRisk|PauseOnError|LogPath|WhatIf)\b",
+        @"install\.ps1|(?<![\w-])-(PackageDir|Uninstall|EnableTestSigning|DisableTestSigning|SuspendBitLocker|IUnderstandBitLockerRisk|PauseOnError|LogPath|RemoveLegacyWinPodsCerts|WhatIf)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex SentenceBreak = new(@"(?<=[.!?])\s+(?=[A-Z])", RegexOptions.CultureInvariant);
@@ -195,6 +201,13 @@ public static class InstallScript
         var kept = SentenceBreak.Split(message.Trim()).Where(sentence => !CommandLineHint.IsMatch(sentence));
         return string.Join(" ", kept).Trim();
     }
+
+    /// <summary>
+    /// True when install or uninstall kept test certificates of older WinPods releases (the script then suggests
+    /// <see cref="RemoveLegacyWinPodsCerts"/>, which <see cref="ForDisplay"/> drops): they stay trusted roots.
+    /// </summary>
+    public static bool KeptLegacyCertificates(string? message) =>
+        message?.Contains(RemoveLegacyWinPodsCerts, StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Quotes a path for powershell.exe. No trailing backslash inside the quotes ("C:\pkg\" would escape the closing

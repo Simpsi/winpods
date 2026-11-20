@@ -262,21 +262,6 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- The way back, one click from the page (not hidden behind "Set Up"). Opens the sheet on Undo,
-                         where the elevated button names what it runs. -->
-                    <StackPanel Style="{StaticResource SettingsSection}"
-                                Visibility="{Binding Setup.ShowPageUndo, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Undo" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="{Binding Setup.PageUndoTitle}" Description="{Binding Setup.PageUndoDescription}">
-                                <Button Style="{StaticResource DestructiveButton}"
-                                        Content="{Binding Setup.PageUndoButtonText}"
-                                        AutomationProperties.HelpText="{Binding Setup.PageUndoDescription}"
-                                        Command="{Binding Setup.OpenUndoCommand}" />
-                            </controls:SettingsRow>
-                        </Border>
-                    </StackPanel>
-
                     <StackPanel Style="{StaticResource SettingsSection}">
                         <TextBlock Style="{StaticResource SectionHeaderText}" Text="When your AirPods connect" />
                         <Border Style="{StaticResource GroupedList}">
@@ -290,6 +275,21 @@
                         </Border>
                         <TextBlock Style="{StaticResource SectionFooterText}"
                                    Text="Adaptive is only available on AirPods that support it, such as AirPods Pro 2." />
+                    </StackPanel>
+
+                    <!-- The way back, one click from the page (not hidden behind "Set Up"), last on the page like other
+                         destructive groups. Opens the sheet on Undo, where the elevated button names what it runs. -->
+                    <StackPanel Style="{StaticResource SettingsSection}"
+                                Visibility="{Binding Setup.ShowPageUndo, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Undo" />
+                        <Border Style="{StaticResource GroupedList}">
+                            <controls:SettingsRow Title="{Binding Setup.PageUndoTitle}" Description="{Binding Setup.PageUndoDescription}">
+                                <Button Style="{StaticResource DestructiveButton}"
+                                        Content="{Binding Setup.PageUndoButtonText}"
+                                        AutomationProperties.HelpText="{Binding Setup.PageUndoDescription}"
+                                        Command="{Binding Setup.OpenUndoCommand}" />
+                            </controls:SettingsRow>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

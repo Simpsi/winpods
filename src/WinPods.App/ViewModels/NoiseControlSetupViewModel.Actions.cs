@@ -104,10 +104,13 @@ public sealed partial class NoiseControlSetupViewModel
         if (_disposed)
             return;
 
-        // The test mode actions suspend BitLocker too when it protects the drive.
-        if (result.Outcome == DriverActionOutcome.Succeeded
-            && action is DriverAction.SuspendBitLocker or DriverAction.EnableTestMode or DriverAction.DisableTestMode)
-            _bitLockerSuspended = true;
+        if (result.Outcome == DriverActionOutcome.Succeeded)
+        {
+            // The test mode actions suspend BitLocker too when it protects the drive.
+            if (action is DriverAction.SuspendBitLocker or DriverAction.EnableTestMode or DriverAction.DisableTestMode)
+                _bitLockerSuspended = true;
+            _undoing = action is DriverAction.RemoveDriver or DriverAction.DisableTestMode;
+        }
 
         await RefreshAsync();
         ShowOutcome(action, result);
@@ -131,7 +134,10 @@ public sealed partial class NoiseControlSetupViewModel
                 ShowResult(StatusLevel.Warning, FailureMessage(action, result, scriptText), result.LogPath);
                 break;
             default:
-                ShowResult(StatusLevel.Positive, SuccessMessage(action, scriptText), result.LogPath);
+                var message = SuccessMessage(action, scriptText);
+                if (InstallScript.KeptLegacyCertificates(result.Message))
+                    message += " Test certificates of older WinPods releases are still trusted; Open Log lists them.";
+                ShowResult(StatusLevel.Positive, message, result.LogPath);
                 break;
         }
     }

@@ -138,7 +138,9 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 
   Only the next step's button is filled (`AccentFill`), and only while it can run (the step style also refuses
   a filled disabled button); the rest are gray. When the next step happens outside WinPods (Secure Boot in the
-  firmware, the restart), nothing is filled and that row's orange status leads. A disabled step says why in its
+  firmware, the restart), nothing is filled and that row's orange status leads. While the user undoes (after Remove
+  Driver or Turn Off Test Mode, or when opened from the page's Undo row) nothing is filled either, so the sheet
+  never pushes a reinstall. A disabled step says why in its
   description. The outcome of the last action sits next to **Done** (`IsCancel`, Esc) as a live
   `StatusIndicator` ("Couldn't turn on test mode. Secure Boot is on…"), built from the script's exit code and
   `WINPODS_RESULT` line, with **Open Log** under it; initial focus is on Done (on the first Undo button that can
@@ -180,7 +182,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      not needed". Below it a Footnote summary with the next step, starting with a bold "Experimental:" while nothing
      is set up, and an always-gray button: **Set Up…**, or **Manage Driver…** once the driver or test mode is on.
      Experimental, system-altering entry points are never a page's primary action; the filled step buttons live in
-     the sheet, after the risks. While the driver is installed or test mode is on, an "Undo" group offers
+     the sheet, after the risks. While the driver is installed or test mode is on, an "Undo" group (last on the page)
+     offers
      **Remove Driver…** / **Turn Off Test Mode…** (red), which opens the sheet on its Undo group. The flyout's
      noise-control "Learn more", "Learn More…" and "Set Up…" open this page. Anything that runs as administrator
      (`install.ps1` via UAC) starts only from a sheet button with the shield whose label says what happens.

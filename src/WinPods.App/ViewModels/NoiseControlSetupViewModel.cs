@@ -144,6 +144,13 @@ public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisp
     [RelayCommand]
     private void OpenSheet()
     {
+        // "Set Up…" with nothing changed on this PC is a fresh start; "Manage Driver…" keeps an undo in progress.
+        if (_undoing && _status is { DriverInstalled: false, TestModeActive: false } && _setup.PendingTestMode is null)
+        {
+            _undoing = false;
+            UpdateDerived();
+        }
+
         _ = RefreshAsync();
         SheetRequested?.Invoke(this, new SetupSheetRequestedEventArgs(showUndo: false));
     }
@@ -151,6 +158,8 @@ public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisp
     [RelayCommand]
     private void OpenUndo()
     {
+        _undoing = true;
+        UpdateDerived();
         _ = RefreshAsync();
         SheetRequested?.Invoke(this, new SetupSheetRequestedEventArgs(showUndo: true));
     }
