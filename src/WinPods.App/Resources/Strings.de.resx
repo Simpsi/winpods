@@ -270,4 +270,151 @@
   <data name="Battery_Name_Unknown" xml:space="preserve">
     <value>Batteriestand unbekannt</value>
   </data>
+  <data name="Hud_WindowTitle" xml:space="preserve">
+    <value>WinPods-Geräuschkontrolle</value>
+    <comment>Noise-control HUD window title (not shown; read by accessibility tools)</comment>
+  </data>
+  <data name="Hud_Mode_Off" xml:space="preserve">
+    <value>Geräusch­kontrolle aus</value>
+    <comment>HUD mode names (200 px square, Headline). German soft hyphens mark where long words may break.</comment>
+  </data>
+  <data name="Hud_Mode_NoiseCancellation" xml:space="preserve">
+    <value>Geräusch­unterdrückung</value>
+  </data>
+  <data name="Hud_Mode_Transparency" xml:space="preserve">
+    <value>Transparenz­modus</value>
+  </data>
+  <data name="Hud_Mode_Adaptive" xml:space="preserve">
+    <value>Adaptiv</value>
+  </data>
+  <data name="Hud_Error_Off" xml:space="preserve">
+    <value>Geräusch­kontrolle konnte nicht ausgeschaltet werden</value>
+    <comment>HUD messages: one short line, no trailing period</comment>
+  </data>
+  <data name="Hud_Error_NoiseCancellation" xml:space="preserve">
+    <value>Geräusch­unterdrückung konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_Error_Transparency" xml:space="preserve">
+    <value>Transparenz­modus konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_Error_Adaptive" xml:space="preserve">
+    <value>Adaptiver Modus konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_NotConnected" xml:space="preserve">
+    <value>{0} nicht verbunden</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Hud_NoNoiseControl" xml:space="preserve">
+    <value>{0} haben keine Geräusch­kontrolle</value>
+    <comment>{0} = model name (plural: "AirPods have")</comment>
+  </data>
+  <data name="Hud_DriverMissing" xml:space="preserve">
+    <value>Geräusch­kontrolle erfordert den WinPods-Treiber</value>
+  </data>
+  <data name="Hud_ServiceMissing" xml:space="preserve">
+    <value>Geräusch­kontroll­dienst der AirPods nicht gefunden</value>
+  </data>
+  <data name="Hud_Connecting" xml:space="preserve">
+    <value>Verbindung zur Geräusch­kontrolle…</value>
+  </data>
+  <data name="Hud_Unavailable" xml:space="preserve">
+    <value>Geräusch­kontrolle ist gerade nicht verfügbar</value>
+  </data>
+  <data name="Common_ListAnd" xml:space="preserve">
+    <value>{0} und {1}</value>
+    <comment>Joins a list: {0} = "A, B", {1} = last item → "A, B and C"</comment>
+  </data>
+  <data name="Shortcut_Description" xml:space="preserve">
+    <value>Wechselt in jeder App zwischen {0}.</value>
+    <comment>{0} = list of modes ("Off, Noise Cancellation and Transparency")</comment>
+  </data>
+  <data name="Shortcut_RecordingHint" xml:space="preserve">
+    <value>Drücken Sie die Eingabetaste und dann den neuen Kurzbefehl. Esc bricht ab, die Rücktaste schaltet den Kurzbefehl aus.</value>
+  </data>
+  <data name="Shortcut_UseDefault" xml:space="preserve">
+    <value>{0} verwenden</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N")</comment>
+  </data>
+  <data name="Shortcut_ThisShortcut" xml:space="preserve">
+    <value>Dieser Kurzbefehl</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} wird bereits von einer anderen App verwendet. Wählen Sie einen anderen Kurzbefehl.</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N") or "This shortcut"</comment>
+  </data>
+  <data name="Shortcut_Failed" xml:space="preserve">
+    <value>Windows hat {0} nicht akzeptiert. Wählen Sie einen anderen Kurzbefehl.</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N") or "This shortcut"</comment>
+  </data>
+  <data name="Recorder_Empty" xml:space="preserve">
+    <value>Kurzbefehl aufnehmen</value>
+    <comment>Shortcut recorder capsule (about 200 px wide)</comment>
+  </data>
+  <data name="Recorder_Prompt" xml:space="preserve">
+    <value>Kurzbefehl drücken…</value>
+  </data>
+  <data name="Recorder_NeedsModifier" xml:space="preserve">
+    <value>Mit Strg, Alt oder Win</value>
+  </data>
+  <data name="Key_Win" xml:space="preserve">
+    <value>Win</value>
+    <comment>Key names as printed on keyboards in the UI language</comment>
+  </data>
+  <data name="Key_Ctrl" xml:space="preserve">
+    <value>Strg</value>
+  </data>
+  <data name="Key_Alt" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="Key_Shift" xml:space="preserve">
+    <value>Umschalt</value>
+  </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>Leertaste</value>
+  </data>
+  <data name="Key_Enter" xml:space="preserve">
+    <value>Eingabe</value>
+  </data>
+  <data name="Key_Tab" xml:space="preserve">
+    <value>Tab</value>
+  </data>
+  <data name="Key_Backspace" xml:space="preserve">
+    <value>Rücktaste</value>
+  </data>
+  <data name="Key_Esc" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="Key_Insert" xml:space="preserve">
+    <value>Einfg</value>
+  </data>
+  <data name="Key_Delete" xml:space="preserve">
+    <value>Entf</value>
+  </data>
+  <data name="Key_Home" xml:space="preserve">
+    <value>Pos1</value>
+  </data>
+  <data name="Key_End" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="Key_PageUp" xml:space="preserve">
+    <value>Bild auf</value>
+  </data>
+  <data name="Key_PageDown" xml:space="preserve">
+    <value>Bild ab</value>
+  </data>
+  <data name="Key_Left" xml:space="preserve">
+    <value>Nach-links</value>
+  </data>
+  <data name="Key_Right" xml:space="preserve">
+    <value>Nach-rechts</value>
+  </data>
+  <data name="Key_Up" xml:space="preserve">
+    <value>Nach-oben</value>
+  </data>
+  <data name="Key_Down" xml:space="preserve">
+    <value>Nach-unten</value>
+  </data>
+  <data name="Key_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
 </root>

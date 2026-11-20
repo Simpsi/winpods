@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -50,6 +51,8 @@ public partial class NoiseControlHud : Window, INoiseControlHud
         Glyph.Opacity = isProblem ? ProblemGlyphOpacity : 1;
         Card.SetResourceReference(Border.BackgroundProperty, UseTranslucentMaterial() ? "HudMaterialBrush" : "FlyoutBackgroundBrush");
         Message.Text = message;
+        // Soft hyphens are break hints for the 200 px square; screen readers get the plain words.
+        AutomationProperties.SetName(Message, message.Replace("\u00AD", string.Empty, StringComparison.Ordinal));
 
         _hideTimer.Stop();
         _animationVersion++; // a fade-out in progress must not hide the new message

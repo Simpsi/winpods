@@ -543,8 +543,9 @@
                         <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
                         <Border x:Name="RecordingOutline" CornerRadius="8" Opacity="0" BorderThickness="2"
                                 BorderBrush="{DynamicResource AccentBrush}" />
+                        <!-- Wraps rather than trims: "Mit Strg, Alt oder Win" must stay readable in a narrow row. -->
                         <TextBlock Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="Wrap" TextAlignment="Center"
                                    Text="{TemplateBinding DisplayText}" />
                     </Grid>
                     <ControlTemplate.Triggers>
