@@ -102,7 +102,11 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **Card / GroupedList** — inset grouped list like iOS Settings: rows 44 px, hairline separators inset 16 px.
 - **BatteryIndicator** — capsule battery glyph + percent, charging bolt in `Green`.
 - **SettingsRow** — grouped-list row: Body title, optional Footnote description, optional `Note` under it (a
-  Footnote with a link that belongs to this row, e.g. "Open the WinPods releases"), control on the right.
+  Footnote with a link that belongs to this row, e.g. "Open the WinPods releases"), control on the right. When the
+  text would get narrower than 200 DIP (small window, wide pop-up), the control moves under the text, left-aligned
+  (`RowLayoutPanel`; also the Noise Control summary line, at 240). For screen readers the row binds its control's
+  `HelpText` to the description (unless the control sets its own) and names a value shown as `StatusIndicator` or
+  `TextBlock` "Title: value" ("WinPods driver: Installed").
 - **SidebarItem** — settings sidebar page: 24 px rounded icon tile (white glyph on a system color) + name;
   selection is a soft `TertiaryFill` pill so the page content, not the sidebar, wins the eye.
 - **Pop-up button** (ComboBox) — `TertiaryFill` capsule with up/down chevrons; menu rows highlight `AccentFill`
@@ -174,7 +178,10 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      that do not come from a tray click (keyboard, menu, notification, `--demo`) use the taskbar's monitor. The height
      is capped to the work area minus 12 DIP at both ends: hero and footer stay pinned, the tiles between them scroll.
 2. **Settings window** — macOS System Settings layout: left sidebar (device summary, then General, Audio, Wear
-   Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. Windows 11:
+   Detection, Noise Control, Notifications, About), right grouped lists under a Title2 page title. The page title is
+   part of each page (UI Automation does not see text in the TabControl template) and a level 1 heading; section
+   headers are level 2. The sidebar's device name wraps to two lines (then trims) with the full name in a tooltip;
+   its "Not connected" line is `Label`, since gray text on bare Mica can fall below 4.5:1. Windows 11:
    Mica behind the sidebar, `MicaContentTint` over the content pane, dark title bar, rounded corners; Windows 10:
    `SidebarBackground` / `GroupedBackground`. One window at a time; Esc closes it.
    - **Noise Control page** — "Status" group: WinPods driver / Test mode / AirPods noise-control service, each a
@@ -187,9 +194,15 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      **Remove Driver…** / **Turn Off Test Mode…** (red), which opens the sheet on its Undo group. The flyout's
      noise-control "Learn more", "Learn More…" and "Set Up…" open this page. Anything that runs as administrator
      (`install.ps1` via UAC) starts only from a sheet button with the shield whose label says what happens.
-   - **About page** — "Diagnostics" row: **Export Diagnostics…** toggles to **Cancel** while collecting (same
-     button, so focus stays), with a progress bar and "about N seconds left"; when done, File Explorer shows the
-     file and the path is on the clipboard.
+   - **About page** — "Troubleshooting" group: Log files, then "Diagnostics report": **Export Diagnostics** (no
+     ellipsis, no dialog follows) toggles to **Cancel** while collecting (same button, so focus stays), with a
+     progress bar and "about N seconds left" in the description. Then "Hide addresses and device names" (on by
+     default): an App-side pass over the report text keeps only the last byte of every Bluetooth address and turns
+     paired device names into "Device 1", "Device 2"; plain model names ("AirPods Pro") stay. The footer says what
+     the report reveals before anyone exports it. The result appears under the row as a live `StatusIndicator`
+     (saved / "Export cancelled. Nothing was saved." / "Couldn't save the report…" with the next step): on success
+     File Explorer shows the file and **Copy Path** puts its path on the clipboard on request (never silently); a
+     failure offers **Show Details** with the technical error.
 3. **Disconnected state** — hero greyed. For the first 6 s after start: ActivityIndicator + "Looking for your AirPods
    Max…" and no button (it would contradict the search). Then "AirPods Max not connected", a Footnote and the button
    "Open Bluetooth settings"

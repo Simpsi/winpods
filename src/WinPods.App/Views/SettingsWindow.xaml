@@ -33,6 +33,16 @@
             <Setter Property="PanningMode" Value="VerticalOnly" />
         </Style>
 
+        <!-- Page title: part of each page (not the TabControl template), so UI Automation exposes it as the page's
+             level 1 heading; the section headers under it are level 2. Stays put while the page scrolls. -->
+        <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource Title2Text}">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Setter Property="MaxWidth" Value="640" />
+            <Setter Property="Margin" Value="32,24,32,16" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+            <Setter Property="Text" Value="{Binding SelectedItem.Header, RelativeSource={RelativeSource AncestorType=TabControl}}" />
+        </Style>
+
         <!-- Same max width and side margins as the page title, so both line up at any window width. -->
         <Style x:Key="PageContent" TargetType="StackPanel">
             <Setter Property="MaxWidth" Value="640" />
@@ -79,13 +89,18 @@
                                     </controls:HeadsetIllustration.Style>
                                 </controls:HeadsetIllustration>
                                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource HeadlineText}" Text="{Binding DeviceName}" />
+                                    <TextBlock Style="{StaticResource HeadlineText}" Text="{Binding DeviceName}"
+                                               TextWrapping="Wrap" LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                               MaxHeight="38" ToolTip="{Binding DeviceName}" />
                                     <controls:BatteryIndicator Margin="0,4,0,0" HorizontalAlignment="Left"
                                                                FontSize="12" FontWeight="Normal"
                                                                Percent="{Binding BatteryPercent}"
                                                                IsCharging="{Binding IsCharging}"
                                                                Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}" />
+                                    <!-- Label, not SecondaryLabel: the sidebar sits straight on Mica, where gray text
+                                         can drop below 4.5:1 on light, wallpaper-tinted backdrops. -->
                                     <TextBlock Style="{StaticResource FootnoteText}" Margin="0,2,0,0" Text="Not connected"
+                                               Foreground="{DynamicResource LabelBrush}"
                                                Visibility="{Binding IsDisconnected, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
                             </Grid>
@@ -101,15 +116,11 @@
                     <Border Grid.Column="1" BorderThickness="1,0,0,0"
                             BorderBrush="{DynamicResource SeparatorBrush}"
                             Background="{TemplateBinding Background}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title2Text}" MaxWidth="640" Margin="32,24,32,16"
-                                       Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" />
-                            <ContentPresenter x:Name="PART_SelectedContentHost"
-                                              ContentSource="SelectedContent"
-                                              KeyboardNavigation.TabIndex="2"
-                                              KeyboardNavigation.TabNavigation="Local"
-                                              KeyboardNavigation.DirectionalNavigation="Contained" />
-                        </DockPanel>
+                        <ContentPresenter x:Name="PART_SelectedContentHost"
+                                          ContentSource="SelectedContent"
+                                          KeyboardNavigation.TabIndex="2"
+                                          KeyboardNavigation.TabNavigation="Local"
+                                          KeyboardNavigation.DirectionalNavigation="Contained" />
                     </Border>
                 </Grid>
             </ControlTemplate>
@@ -118,292 +129,348 @@
         <!-- ═════════════════════════════ General ═════════════════════════════ -->
         <controls:SidebarItem x:Name="GeneralPage" Header="General" Glyph="&#xE713;"
                               IconBackground="{DynamicResource GrayBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="Launch at startup"
-                                                  Description="Start WinPods in the notification area when you sign in to Windows.">
-                                <controls:ToggleSwitch AutomationProperties.Name="Launch at startup"
-                                                       IsChecked="{Binding LaunchAtStartup}" />
-                            </controls:SettingsRow>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}" Text="{Binding LaunchAtStartupError}"
-                                   Visibility="{Binding HasLaunchAtStartupError, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Launch at startup"
+                                                      Description="Start WinPods in the notification area when you sign in to Windows.">
+                                    <controls:ToggleSwitch AutomationProperties.Name="Launch at startup"
+                                                           IsChecked="{Binding LaunchAtStartup}" />
+                                </controls:SettingsRow>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}" Text="{Binding LaunchAtStartupError}"
+                                       Visibility="{Binding HasLaunchAtStartupError, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
 
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Appearance" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="Theme" Description="System follows the Windows app mode.">
-                                <controls:SegmentedControl Width="216" AutomationProperties.Name="Theme"
-                                                           SelectedIndex="{Binding ThemeIndex}">
-                                    <ListBoxItem Content="System" />
-                                    <ListBoxItem Content="Light" />
-                                    <ListBoxItem Content="Dark" />
-                                </controls:SegmentedControl>
-                            </controls:SettingsRow>
-                        </Border>
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Appearance" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Theme" Description="System follows the Windows app mode.">
+                                    <controls:SegmentedControl Width="216" AutomationProperties.Name="Theme"
+                                                               SelectedIndex="{Binding ThemeIndex}">
+                                        <ListBoxItem Content="System" />
+                                        <ListBoxItem Content="Light" />
+                                        <ListBoxItem Content="Dark" />
+                                    </controls:SegmentedControl>
+                                </controls:SettingsRow>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
 
         <!-- ═════════════════════════════ Audio ═════════════════════════════ -->
         <controls:SidebarItem Header="Audio" Glyph="&#xE767;" IconBackground="{DynamicResource PinkBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Output" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="Switch output automatically"
-                                                  Description="Makes your AirPods the default speaker as soon as they connect.">
-                                <controls:ToggleSwitch AutomationProperties.Name="Switch output automatically"
-                                                       IsChecked="{Binding AutoSwitchOutput}" />
-                            </controls:SettingsRow>
-                        </Border>
-                    </StackPanel>
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Output" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Switch output automatically"
+                                                      Description="Makes your AirPods the default speaker as soon as they connect.">
+                                    <controls:ToggleSwitch AutomationProperties.Name="Switch output automatically"
+                                                           IsChecked="{Binding AutoSwitchOutput}" />
+                                </controls:SettingsRow>
+                            </Border>
+                        </StackPanel>
 
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Microphone" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <StackPanel>
-                                <controls:SettingsRow Title="Show microphone status"
-                                                      Description="Shows which apps are using the microphone in the WinPods panel.">
-                                    <controls:ToggleSwitch AutomationProperties.Name="Show microphone status"
-                                                           IsChecked="{Binding ShowMicrophoneIndicator}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="Keep high-quality audio"
-                                                      Description="Uses another microphone for calls so sound stays in stereo.">
-                                    <controls:ToggleSwitch AutomationProperties.Name="Keep high-quality audio"
-                                                           IsChecked="{Binding KeepHighQualityAudio}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="Microphone for calls" Description="{Binding MicrophoneHint}">
-                                    <ComboBox Width="232" AutomationProperties.Name="Microphone for calls"
-                                              AutomationProperties.HelpText="{Binding MicrophoneHint}"
-                                              ItemTemplate="{StaticResource OptionTemplate}"
-                                              TextSearch.TextPath="Name"
-                                              ItemsSource="{Binding Microphones}"
-                                              SelectedItem="{Binding SelectedMicrophone}"
-                                              IsEnabled="{Binding CanChooseMicrophone}" />
-                                </controls:SettingsRow>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Microphone" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="Show microphone status"
+                                                          Description="Shows which apps are using the microphone in the WinPods panel.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="Show microphone status"
+                                                               IsChecked="{Binding ShowMicrophoneIndicator}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Keep high-quality audio"
+                                                          Description="Uses another microphone for calls so sound stays in stereo.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="Keep high-quality audio"
+                                                               IsChecked="{Binding KeepHighQualityAudio}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Microphone for calls" Description="{Binding MicrophoneHint}">
+                                        <ComboBox Width="232" AutomationProperties.Name="Microphone for calls"
+                                                  ItemTemplate="{StaticResource OptionTemplate}"
+                                                  TextSearch.TextPath="Name"
+                                                  ItemsSource="{Binding Microphones}"
+                                                  SelectedItem="{Binding SelectedMicrophone}"
+                                                  IsEnabled="{Binding CanChooseMicrophone}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
 
         <!-- ═════════════════════════════ Wear Detection ═════════════════════════════ -->
         <controls:SidebarItem Header="Wear Detection" Glyph="&#xE7F6;" IconBackground="{DynamicResource IndigoBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource GroupedList}">
-                            <StackPanel>
-                                <controls:SettingsRow Title="{Binding AutoPauseTitle}">
-                                    <controls:ToggleSwitch AutomationProperties.Name="{Binding AutoPauseTitle}"
-                                                           IsChecked="{Binding AutoPauseOnRemoval}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="{Binding AutoResumeTitle}"
-                                                      Description="Only resumes media that WinPods paused.">
-                                    <controls:ToggleSwitch AutomationProperties.Name="{Binding AutoResumeTitle}"
-                                                           IsChecked="{Binding AutoResumeOnWear}" />
-                                </controls:SettingsRow>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}"
-                                   Text="Works with music and video apps that show up in the Windows media controls." />
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="{Binding AutoPauseTitle}">
+                                        <controls:ToggleSwitch AutomationProperties.Name="{Binding AutoPauseTitle}"
+                                                               IsChecked="{Binding AutoPauseOnRemoval}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="{Binding AutoResumeTitle}"
+                                                          Description="Only resumes media that WinPods paused.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="{Binding AutoResumeTitle}"
+                                                               IsChecked="{Binding AutoResumeOnWear}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}"
+                                       Text="Works with music and video apps that show up in the Windows media controls." />
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
 
         <!-- ═════════════════════════════ Noise Control ═════════════════════════════ -->
         <controls:SidebarItem x:Name="NoiseControlPage" Header="Noise Control" IconGeometry="{StaticResource NoiseCancellationGlyph}"
                               IconBackground="{DynamicResource AccentBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <!-- Driver status: three facts, what they mean together, and the way forward (setup sheet). -->
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Status" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <StackPanel>
-                                <controls:SettingsRow Title="WinPods driver">
-                                    <controls:StatusIndicator Level="{Binding Setup.DriverLevel}" Text="{Binding Setup.DriverText}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="Test mode">
-                                    <controls:StatusIndicator Level="{Binding Setup.TestModeLevel}" Text="{Binding Setup.TestModeText}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="AirPods noise-control service">
-                                    <controls:StatusIndicator Level="{Binding Setup.ServiceLevel}" Text="{Binding Setup.ServiceText}" />
-                                </controls:SettingsRow>
-                            </StackPanel>
-                        </Border>
-                        <Grid Margin="16,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource FootnoteText}" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" TextTrimming="None"><Run FontWeight="SemiBold" Foreground="{DynamicResource LabelBrush}" Text="{Binding Setup.SummaryPrefix, Mode=OneWay}" /><Run Text="{Binding Setup.Summary, Mode=OneWay}" /></TextBlock>
-                            <!-- Always gray: an experimental, system-altering add-on is never the page's primary action.
-                                 The filled step buttons live inside the sheet, after the risks. -->
-                            <Button Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
-                                    Style="{StaticResource SecondaryButton}"
-                                    Content="{Binding Setup.SetupButtonText}"
-                                    AutomationProperties.HelpText="{Binding Setup.Summary}"
-                                    Command="{Binding Setup.OpenSheetCommand}" />
-                        </Grid>
-                    </StackPanel>
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <!-- Driver status: three facts, what they mean together, and the way forward (setup sheet). -->
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Status" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="WinPods driver">
+                                        <controls:StatusIndicator Level="{Binding Setup.DriverLevel}" Text="{Binding Setup.DriverText}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Test mode">
+                                        <controls:StatusIndicator Level="{Binding Setup.TestModeLevel}" Text="{Binding Setup.TestModeText}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="AirPods noise-control service">
+                                        <controls:StatusIndicator Level="{Binding Setup.ServiceLevel}" Text="{Binding Setup.ServiceText}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                            <!-- Summary next to the button; the button moves under it when the page is narrow. -->
+                            <controls:RowLayoutPanel Margin="16,8,0,0" MinTextWidth="240">
+                                <TextBlock Style="{StaticResource FootnoteText}"
+                                           TextWrapping="Wrap" TextTrimming="None"><Run FontWeight="SemiBold" Foreground="{DynamicResource LabelBrush}" Text="{Binding Setup.SummaryPrefix, Mode=OneWay}" /><Run Text="{Binding Setup.Summary, Mode=OneWay}" /></TextBlock>
+                                <!-- Always gray: an experimental, system-altering add-on is never the page's primary action.
+                                     The filled step buttons live inside the sheet, after the risks. -->
+                                <Button Style="{StaticResource SecondaryButton}"
+                                        Content="{Binding Setup.SetupButtonText}"
+                                        AutomationProperties.HelpText="{Binding Setup.Summary}"
+                                        Command="{Binding Setup.OpenSheetCommand}" />
+                            </controls:RowLayoutPanel>
+                        </StackPanel>
 
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="When your AirPods connect" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="Noise control mode" Description="{Binding DefaultNoiseModeHint}">
-                                <ComboBox Width="200" AutomationProperties.Name="Noise control mode when AirPods connect"
-                                          ItemTemplate="{StaticResource OptionTemplate}"
-                                          TextSearch.TextPath="Name"
-                                          ItemsSource="{Binding NoiseModeOptions}"
-                                          SelectedItem="{Binding SelectedDefaultNoiseMode}" />
-                            </controls:SettingsRow>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}"
-                                   Text="Adaptive is only available on AirPods that support it, such as AirPods Pro 2." />
-                    </StackPanel>
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="When your AirPods connect" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Noise control mode" Description="{Binding DefaultNoiseModeHint}">
+                                    <ComboBox Width="200" AutomationProperties.Name="Noise control mode when AirPods connect"
+                                              ItemTemplate="{StaticResource OptionTemplate}"
+                                              TextSearch.TextPath="Name"
+                                              ItemsSource="{Binding NoiseModeOptions}"
+                                              SelectedItem="{Binding SelectedDefaultNoiseMode}" />
+                                </controls:SettingsRow>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}"
+                                       Text="Adaptive is only available on AirPods that support it, such as AirPods Pro 2." />
+                        </StackPanel>
 
-                    <!-- The way back, one click from the page (not hidden behind "Set Up"), last on the page like other
-                         destructive groups. Opens the sheet on Undo, where the elevated button names what it runs. -->
-                    <StackPanel Style="{StaticResource SettingsSection}"
-                                Visibility="{Binding Setup.ShowPageUndo, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Undo" />
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="{Binding Setup.PageUndoTitle}" Description="{Binding Setup.PageUndoDescription}">
-                                <Button Style="{StaticResource DestructiveButton}"
-                                        Content="{Binding Setup.PageUndoButtonText}"
-                                        AutomationProperties.HelpText="{Binding Setup.PageUndoDescription}"
-                                        Command="{Binding Setup.OpenUndoCommand}" />
-                            </controls:SettingsRow>
-                        </Border>
+                        <!-- The way back, one click from the page (not hidden behind "Set Up"), last on the page like other
+                             destructive groups. Opens the sheet on Undo, where the elevated button names what it runs. -->
+                        <StackPanel Style="{StaticResource SettingsSection}"
+                                    Visibility="{Binding Setup.ShowPageUndo, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Undo" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="{Binding Setup.PageUndoTitle}" Description="{Binding Setup.PageUndoDescription}">
+                                    <Button Style="{StaticResource DestructiveButton}"
+                                            Content="{Binding Setup.PageUndoButtonText}"
+                                            Command="{Binding Setup.OpenUndoCommand}" />
+                                </controls:SettingsRow>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
 
         <!-- ═════════════════════════════ Notifications ═════════════════════════════ -->
         <controls:SidebarItem Header="Notifications" Glyph="&#xEA8F;" IconBackground="{DynamicResource RedBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource GroupedList}">
-                            <StackPanel>
-                                <controls:SettingsRow Title="Low battery alert"
-                                                      Description="Get a notification when your AirPods are running low.">
-                                    <controls:ToggleSwitch AutomationProperties.Name="Low battery alert"
-                                                           IsChecked="{Binding LowBatteryNotification}" />
-                                </controls:SettingsRow>
-                                <!-- Dependent row: hidden while the alert is off (iOS Settings pattern). -->
-                                <StackPanel Visibility="{Binding LowBatteryNotification, Converter={StaticResource BoolToVisibility}}">
-                                    <Border Style="{StaticResource GroupedListSeparator}" />
-                                    <controls:SettingsRow Title="Alert below">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Slider Width="180" Minimum="5" Maximum="50"
-                                                    TickFrequency="5" IsSnapToTickEnabled="True"
-                                                    SmallChange="5" LargeChange="10"
-                                                    AutomationProperties.Name="Low battery alert level in percent"
-                                                    Value="{Binding LowBatteryThreshold}" />
-                                            <TextBlock Width="40" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
-                                                       Style="{StaticResource CalloutText}"
-                                                       Text="{Binding LowBatteryThresholdText}" />
-                                        </StackPanel>
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="Low battery alert"
+                                                          Description="Get a notification when your AirPods are running low.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="Low battery alert"
+                                                               IsChecked="{Binding LowBatteryNotification}" />
                                     </controls:SettingsRow>
+                                    <!-- Dependent row: hidden while the alert is off (iOS Settings pattern). -->
+                                    <StackPanel Visibility="{Binding LowBatteryNotification, Converter={StaticResource BoolToVisibility}}">
+                                        <Border Style="{StaticResource GroupedListSeparator}" />
+                                        <controls:SettingsRow Title="Alert below">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Slider Width="180" Minimum="5" Maximum="50"
+                                                        TickFrequency="5" IsSnapToTickEnabled="True"
+                                                        SmallChange="5" LargeChange="10"
+                                                        AutomationProperties.Name="Low battery alert level in percent"
+                                                        Value="{Binding LowBatteryThreshold}" />
+                                                <TextBlock Width="40" Margin="8,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                                                           Style="{StaticResource CalloutText}"
+                                                           Text="{Binding LowBatteryThresholdText}" />
+                                            </StackPanel>
+                                        </controls:SettingsRow>
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}"
-                                   Text="WinPods alerts you once each time the battery drops below this level." />
-                    </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}"
+                                       Text="WinPods alerts you once each time the battery drops below this level." />
+                        </StackPanel>
 
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource GroupedList}">
-                            <controls:SettingsRow Title="Test notification"
-                                                  Description="Check that Windows shows notifications from WinPods.">
-                                <Button Style="{StaticResource SecondaryButton}" Content="Send test"
-                                        Command="{Binding SendTestNotificationCommand}" />
-                            </controls:SettingsRow>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}">
-                            <Run Text="Nothing showed up? Do not disturb may be on, or notifications may be off for WinPods." />
-                            <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNotificationSettingsCommand}">Open notification settings</Hyperlink>
-                        </TextBlock>
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Test notification"
+                                                      Description="Check that Windows shows notifications from WinPods.">
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Send test"
+                                            Command="{Binding SendTestNotificationCommand}" />
+                                </controls:SettingsRow>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}">
+                                <Run Text="Nothing showed up? Do not disturb may be on, or notifications may be off for WinPods." />
+                                <Hyperlink Style="{StaticResource TextLink}" Command="{Binding OpenNotificationSettingsCommand}">Open notification settings</Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
 
         <!-- ═════════════════════════════ About ═════════════════════════════ -->
         <controls:SidebarItem x:Name="AboutPage" Header="About" Glyph="&#xE946;" IconBackground="{DynamicResource GrayBrush}">
-            <ScrollViewer Style="{StaticResource PageScroller}">
-                <StackPanel Style="{StaticResource PageContent}">
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <controls:HeadsetIllustration Width="56" Height="56" VerticalAlignment="Center" />
-                                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource HeadlineText}" Text="WinPods" />
-                                    <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,0,0"
-                                               TextWrapping="Wrap" TextTrimming="None"
-                                               Text="Battery, wear detection and noise control for AirPods on Windows." />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+            <DockPanel>
+                <TextBlock Style="{StaticResource PageTitle}" />
+                <ScrollViewer Style="{StaticResource PageScroller}">
+                    <StackPanel Style="{StaticResource PageContent}">
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <controls:HeadsetIllustration Width="56" Height="56" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource HeadlineText}" Text="WinPods" />
+                                        <TextBlock Style="{StaticResource FootnoteText}" Margin="0,4,0,0"
+                                                   TextWrapping="Wrap" TextTrimming="None"
+                                                   Text="Battery, wear detection and noise control for AirPods on Windows." />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
 
-                    <StackPanel Style="{StaticResource SettingsSection}">
-                        <Border Style="{StaticResource GroupedList}">
-                            <StackPanel>
-                                <controls:SettingsRow Title="Version">
-                                    <TextBlock Style="{StaticResource BodyText}" Foreground="{DynamicResource SecondaryLabelBrush}"
-                                               Text="{Binding VersionText}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="Log files" Description="{Binding LogFolder}">
-                                    <Button Style="{StaticResource SecondaryButton}" Content="Open folder"
-                                            AutomationProperties.Name="Open log folder"
-                                            Command="{Binding OpenLogFolderCommand}" />
-                                </controls:SettingsRow>
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <!-- One button toggles Export / Cancel, so keyboard focus stays put while collecting. -->
-                                <controls:SettingsRow Title="Diagnostics" Description="{Binding Diagnostics.StatusText}">
-                                    <Button Style="{StaticResource SecondaryButton}" MinWidth="148"
-                                            Content="{Binding Diagnostics.ButtonText}"
-                                            AutomationProperties.HelpText="{Binding Diagnostics.StatusText}"
-                                            Command="{Binding Diagnostics.ExportOrCancelCommand}" />
-                                </controls:SettingsRow>
-                                <ProgressBar Margin="16,0,16,12" AutomationProperties.Name="Diagnostics progress"
-                                             Value="{Binding Diagnostics.Progress, Mode=OneWay}"
-                                             Visibility="{Binding Diagnostics.IsExporting, Converter={StaticResource BoolToVisibility}}" />
-                                <Border Style="{StaticResource GroupedListSeparator}" />
-                                <controls:SettingsRow Title="Source code" Description="github.com/Simpsi/winpods">
-                                    <Button Style="{StaticResource SecondaryButton}" Content="View on GitHub"
-                                            Command="{Binding OpenRepositoryCommand}" />
-                                </controls:SettingsRow>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Style="{StaticResource SectionFooterText}"
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="Version">
+                                        <TextBlock Style="{StaticResource BodyText}" Foreground="{DynamicResource SecondaryLabelBrush}"
+                                                   Text="{Binding VersionText}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Source code" Description="github.com/Simpsi/winpods">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="View on GitHub"
+                                                Command="{Binding OpenRepositoryCommand}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Troubleshooting: what a bug report needs. The footer says what the report reveals before
+                             anyone exports it; addresses and device names are hidden unless the user turns that off. -->
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Troubleshooting" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="Log files" Description="{Binding LogFolder}">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Open folder"
+                                                AutomationProperties.Name="Open log folder"
+                                                Command="{Binding OpenLogFolderCommand}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <!-- One button toggles Export / Cancel, so keyboard focus stays put while collecting.
+                                         The countdown stays in the description (HelpText), not in a live region. -->
+                                    <controls:SettingsRow Title="Diagnostics report" Description="{Binding Diagnostics.StatusText}">
+                                        <Button Style="{StaticResource SecondaryButton}" MinWidth="148"
+                                                Content="{Binding Diagnostics.ButtonText}"
+                                                Command="{Binding Diagnostics.ExportOrCancelCommand}" />
+                                    </controls:SettingsRow>
+                                    <!-- Result of the last export (saved / cancelled / failed): a live region, so Narrator
+                                         announces it without moving focus. Its actions sit under it. -->
+                                    <StackPanel Margin="16,0,16,12"
+                                                Visibility="{Binding Diagnostics.HasOutcome, Converter={StaticResource BoolToVisibility}}">
+                                        <controls:StatusIndicator FontSize="12"
+                                                                  AutomationProperties.LiveSetting="Polite"
+                                                                  controls:LiveRegion.Announce="{Binding Diagnostics.OutcomeText}"
+                                                                  Level="{Binding Diagnostics.OutcomeLevel}"
+                                                                  Text="{Binding Diagnostics.OutcomeText}" />
+                                        <StackPanel Orientation="Horizontal" Margin="8,4,0,0"
+                                                    Visibility="{Binding Diagnostics.HasOutcomeActions, Converter={StaticResource BoolToVisibility}}">
+                                            <Button Style="{StaticResource LinkButton}" FontSize="12" Content="Copy Path"
+                                                    AutomationProperties.HelpText="Puts the location of the saved report on the clipboard."
+                                                    Command="{Binding Diagnostics.CopyPathCommand}"
+                                                    Visibility="{Binding Diagnostics.CanCopyPath, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Style="{StaticResource LinkButton}" FontSize="12"
+                                                    Content="{Binding Diagnostics.DetailsButtonText}"
+                                                    Command="{Binding Diagnostics.ToggleDetailsCommand}"
+                                                    Visibility="{Binding Diagnostics.HasErrorDetails, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource FootnoteText}" Margin="16,4,0,0"
+                                                   TextWrapping="Wrap" TextTrimming="None"
+                                                   Text="{Binding Diagnostics.ErrorDetails}"
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   controls:LiveRegion.Announce="{Binding Diagnostics.VisibleErrorDetails}"
+                                                   Visibility="{Binding Diagnostics.IsShowingDetails, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                    <ProgressBar Margin="16,0,16,12" AutomationProperties.Name="Diagnostics progress"
+                                                 Value="{Binding Diagnostics.Progress, Mode=OneWay}"
+                                                 Visibility="{Binding Diagnostics.IsExporting, Converter={StaticResource BoolToVisibility}}" />
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Hide addresses and device names"
+                                                          Description="Bluetooth addresses keep only their last byte, and paired devices become Device 1, Device 2 and so on.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="Hide addresses and device names"
+                                                               IsChecked="{Binding Diagnostics.RedactPersonalData}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}" Text="{Binding Diagnostics.DisclosureText}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource SectionFooterText}" Margin="16,0,16,24"
                                    Text="WinPods is not affiliated with or endorsed by Apple Inc. AirPods is a trademark of Apple Inc., registered in the U.S. and other countries." />
                     </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+                </ScrollViewer>
+            </DockPanel>
         </controls:SidebarItem>
     </TabControl>
 </Window>

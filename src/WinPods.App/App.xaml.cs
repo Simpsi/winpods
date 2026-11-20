@@ -268,7 +268,8 @@ public partial class App : Application
         Exception? failure = null;
         try
         {
-            path = await new DiagnosticsExporter().ExportAsync(CancellationToken.None);
+            var exporter = new DiagnosticsExporter();
+            path = await exporter.SaveAsync(await exporter.CollectAsync(CancellationToken.None));
         }
         catch (Exception ex)
         {

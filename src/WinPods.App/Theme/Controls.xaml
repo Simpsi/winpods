@@ -452,13 +452,11 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:SettingsRow}">
+                    <!-- Text left, control right; the control moves under the text when the row gets too narrow
+                         for both (RowLayoutPanel), so a pop-up never squeezes its label to a word per line. -->
                     <Border Background="Transparent" Padding="{TemplateBinding Padding}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
+                        <controls:RowLayoutPanel>
+                            <StackPanel>
                                 <TextBlock FontSize="14" TextWrapping="Wrap"
                                            Foreground="{TemplateBinding Foreground}"
                                            Text="{TemplateBinding Title}" />
@@ -467,8 +465,8 @@
                                            Text="{TemplateBinding Description}" />
                                 <ContentPresenter x:Name="NotePresenter" Margin="0,4,0,0" Content="{TemplateBinding Note}" />
                             </StackPanel>
-                            <ContentPresenter Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" />
-                        </Grid>
+                            <ContentPresenter />
+                        </controls:RowLayoutPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Description" Value="{x:Null}">

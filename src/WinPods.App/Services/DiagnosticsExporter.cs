@@ -8,17 +8,23 @@ using WinPods.Platform.Windows;
 
 namespace WinPods.App.Services;
 
-/// <summary>Collects the diagnostics report and saves it as a text file (About page and <c>--diagnose</c>).</summary>
+/// <summary>
+/// Collects the diagnostics report and saves it as a text file (About page and <c>--diagnose</c>). Two steps, so the
+/// caller can redact the text in between (<see cref="DiagnosticsRedactor"/>).
+/// </summary>
 public interface IDiagnosticsExporter
 {
     /// <summary>How long one export takes, roughly (the BLE capture). Drives the progress bar.</summary>
     TimeSpan ExpectedDuration { get; }
 
     /// <summary>
-    /// Collects the report and saves it; returns the file path. When <paramref name="ct"/> is cancelled nothing is
-    /// saved and <see cref="OperationCanceledException"/> is thrown. Safe to call from the UI thread.
+    /// Collects the report text. When <paramref name="ct"/> is cancelled <see cref="OperationCanceledException"/> is
+    /// thrown (a partial report is never returned). Safe to call from the UI thread.
     /// </summary>
-    Task<string> ExportAsync(CancellationToken ct);
+    Task<string> CollectAsync(CancellationToken ct);
+
+    /// <summary>Saves <paramref name="report"/> as a new file and returns its path. Safe to call from the UI thread.</summary>
+    Task<string> SaveAsync(string report);
 
     /// <summary>Opens File Explorer with the file selected. Never throws.</summary>
     void Reveal(string path);
@@ -38,19 +44,21 @@ public sealed class DiagnosticsExporter : IDiagnosticsExporter
 
     public TimeSpan ExpectedDuration => CaptureDuration;
 
-    public async Task<string> ExportAsync(CancellationToken ct)
+    public async Task<string> CollectAsync(CancellationToken ct)
     {
         var report = await new WindowsDiagnostics().CollectAsync(CaptureDuration, ct).ConfigureAwait(false);
 
         // A cancelled run returns a partial report; the user asked for nothing, so nothing is saved.
         ct.ThrowIfCancellationRequested();
-        return await SaveAsync(Folder, "diagnostics", report).ConfigureAwait(false);
+        return report;
     }
+
+    public Task<string> SaveAsync(string report) => WriteReportAsync(Folder, "diagnostics", report);
 
     public void Reveal(string path) => RevealInExplorer(path);
 
     /// <summary>Writes <paramref name="text"/> to <c>&lt;folder&gt;\&lt;prefix&gt;-&lt;timestamp&gt;.txt</c> without overwriting anything.</summary>
-    internal static async Task<string> SaveAsync(string folder, string prefix, string text)
+    internal static async Task<string> WriteReportAsync(string folder, string prefix, string text)
     {
         Directory.CreateDirectory(folder);
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
@@ -77,7 +85,8 @@ public sealed class DiagnosticsExporter : IDiagnosticsExporter
     }
 
     /// <summary>
-    /// Puts <paramref name="text"/> on the clipboard (kept after WinPods exits). Another app can hold the clipboard
+    /// Puts <paramref name="text"/> on the clipboard (kept after WinPods exits). Only on request ("Copy Path"): the
+    /// clipboard is the user's. Another app can hold the clipboard
     /// open for a moment, so it retries briefly. UI thread only. Returns false when it gave up.
     /// </summary>
     public static bool TryCopyToClipboard(string text)
