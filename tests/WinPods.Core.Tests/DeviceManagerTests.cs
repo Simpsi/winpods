@@ -71,20 +71,25 @@ public partial class DeviceManagerTests
     }
 
     [Fact]
-    public async Task Broadcast_BelowRssiThreshold_IsIgnoredUntilThresholdChanges()
+    public async Task Broadcast_BelowRssiThreshold_GivesOnlyBatteryUntilThresholdChanges()
     {
         using var h = new Harness(aapAvailable: false);
         await h.Manager.StartAsync();
         h.Connection.Connect(Max);
 
-        h.Advertise(1, -80, MaxWorn80); // default threshold is -75
+        h.Advertise(1, -80, MaxWorn80); // default threshold is -75: a weak broadcast, the name pins the family
 
-        Assert.Equal(BatteryLevel.Unknown, h.Manager.State.Battery.Headset);
-        Assert.Null(h.Manager.State.LastAdvertisement);
+        var state = h.Manager.State;
+        Assert.Equal(new BatteryLevel(80, false), state.Battery.Headset);
+        Assert.Equal(WearState.Unknown, state.Wear);
+        Assert.Null(state.LastAdvertisement);
 
         h.Settings.Update(s => s.RssiThreshold = -85);
 
-        Assert.Equal(80, h.Manager.State.Battery.Headset.Percent);
+        state = h.Manager.State;
+        Assert.Equal(new BatteryLevel(80, false), state.Battery.Headset);
+        Assert.Equal(WearState.Worn, state.Wear);
+        Assert.Equal(h.Time.GetUtcNow(), state.LastAdvertisement);
     }
 
     [Fact]
@@ -133,7 +138,7 @@ public partial class DeviceManagerTests
     }
 
     [Fact]
-    public async Task StaleBroadcast_ExpiresButModelIsKept()
+    public async Task StaleBroadcast_ExpiresButModelAndHeldBatteryAreKept()
     {
         using var h = new Harness(aapAvailable: false);
         await h.Manager.StartAsync();
@@ -147,7 +152,7 @@ public partial class DeviceManagerTests
 
         var state = h.Manager.State;
         Assert.True(state.IsConnected);
-        Assert.Equal(BatteryStatus.Unknown, state.Battery);
+        Assert.Equal(new BatteryStatus { Headset = new BatteryLevel(80, false) }, state.Battery); // held for 10 min
         Assert.Equal(WearState.Unknown, state.Wear);
         Assert.Null(state.LastAdvertisement);
         Assert.Equal(AirPodsModel.AirPodsMax, state.Model);
@@ -791,6 +796,7 @@ public partial class DeviceManagerTests
 
         private readonly object _eventsGate = new();
         private readonly List<DeviceState> _events = new();
+        private readonly List<string> _logs = new();
 
         public Harness(bool aapAvailable = true)
         {
@@ -800,6 +806,11 @@ public partial class DeviceManagerTests
             {
                 lock (_eventsGate)
                     _events.Add(state);
+            };
+            Manager.LogSink = line =>
+            {
+                lock (_eventsGate)
+                    _logs.Add(line);
             };
         }
 
@@ -837,6 +848,16 @@ public partial class DeviceManagerTests
             {
                 lock (_eventsGate)
                     return _events.ToList();
+            }
+        }
+
+        /// <summary>The lines the manager logged through its queue (<see cref="DeviceManager.LogSink"/>), oldest first.</summary>
+        public IReadOnlyList<string> Logs
+        {
+            get
+            {
+                lock (_eventsGate)
+                    return _logs.ToList();
             }
         }
 

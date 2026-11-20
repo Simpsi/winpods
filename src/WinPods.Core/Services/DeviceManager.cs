@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using WinPods.Core.Aap;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Ble;
@@ -16,16 +18,44 @@ namespace WinPods.Core.Services;
 /// <see cref="LastSeenResolution"/> so a stream of identical broadcasts does not flood the UI.
 /// </para>
 /// <para>
-/// BLE matching (no AAP): broadcasts seen within <see cref="BleExpiry"/> with RSSI ≥ <see cref="AppSettings.RssiThreshold"/>
-/// whose model equals <see cref="ConnectedDevice.ModelHint"/> (when known) or whose model family matches the connected
-/// device's name (when the name reveals it); the strongest one wins.
-/// AAP data (exact battery, ear detection, listening mode) overrides BLE data while the AAP channel is up.
+/// BLE matching (no AAP): a broadcast matches the connected device when its model equals
+/// <see cref="ConnectedDevice.ModelHint"/> (when known, the model is pinned exactly) or its model family matches the
+/// device's name (when the name reveals it, the family is pinned); with neither, any model matches. Broadcasts older
+/// than <see cref="BleExpiry"/> are dropped. The strongest matching broadcast with RSSI ≥
+/// <see cref="AppSettings.RssiThreshold"/> is the <em>strong</em> broadcast: only it drives <see cref="DeviceState.Wear"/>,
+/// model identification and <see cref="DeviceState.LastAdvertisement"/>. AAP data (exact battery, ear detection,
+/// listening mode) overrides BLE data while the AAP channel is up.
 /// </para>
 /// <para>
-/// Model priority: <see cref="ConnectedDevice.ModelHint"/> (from the PnP product id), then the model of a matched
-/// broadcast, then the device name. Battery fallback: when no broadcast provides the headset level of a single-battery
-/// model, Windows' own reading (<see cref="ConnectedDevice.BatteryPercent"/>) is used; buds stay unknown because that
-/// single value cannot be attributed to the left or right bud.
+/// Battery, per component (<see cref="BatteryStatus.Headset"/> for single-battery models), from the first source that
+/// knows the level:
+/// <list type="number">
+/// <item>AAP.</item>
+/// <item>The strong broadcast.</item>
+/// <item>Windows' own reading (<see cref="ConnectedDevice.BatteryPercent"/>), single-battery models only: that single
+/// value cannot be attributed to the left or right bud.</item>
+/// <item>Only while there is no strong broadcast, the strongest <em>weak</em> broadcast: seen within
+/// <see cref="BleExpiry"/>, RSSI below the threshold but ≥ <see cref="WeakRssiFloor"/>, and only while the model is
+/// pinned (exact model by the hint, or family by the name).</item>
+/// <item>The held battery: per component, the last known level a strong or weak broadcast reported during this
+/// connection, shown for up to <see cref="BatteryHoldDuration"/> after that broadcast was last seen (charging flag
+/// included). A broadcast of another model replaces the held levels as a whole; they are cleared on disconnect and on a
+/// device change, and the refresh timer expires them.</item>
+/// </list>
+/// A weak or held reading never feeds wear state, model identification or the last-seen time: it could be a
+/// neighbour's AirPods and trigger auto-pause.
+/// </para>
+/// <para>
+/// Model priority: <see cref="ConnectedDevice.ModelHint"/> (from the PnP product id), then the model of the strong
+/// broadcast (kept for the connection after it expires), then the device name.
+/// </para>
+/// <para>
+/// BLE diagnostics, bounded <see cref="Log.Info"/> lines queued under the lock and written outside it: once per
+/// connection the first broadcast used (tier, model id, RSSI, threshold, battery, wear); once per connection and source
+/// the first time the shown battery comes from Windows, a weak broadcast or the held value; and, when no broadcast was
+/// used <see cref="NoMatchLogDelay"/> after connecting (checked by the refresh timer), one summary of what arrived since
+/// the connection started: Apple advertisements (counted before parsing), proximity messages, and per model id (at most
+/// <see cref="MaxStatsModelIds"/>) the count, the RSSI range and why it was not used.
 /// </para>
 /// <para>
 /// <see cref="DeviceState.ContainerId"/> is the connected device's <see cref="ConnectedDevice.ContainerId"/> normalized to a
@@ -64,6 +94,18 @@ public sealed class DeviceManager : IDeviceManager
     /// <summary>Upper bound of the retry backoff.</summary>
     internal static readonly TimeSpan RetryMaxDelay = TimeSpan.FromSeconds(60);
 
+    /// <summary>Weakest RSSI (dBm) of a broadcast below <see cref="AppSettings.RssiThreshold"/> that may still give the battery.</summary>
+    internal const short WeakRssiFloor = -100;
+
+    /// <summary>How long a broadcast battery level is held after the broadcast that reported it was last seen.</summary>
+    internal static readonly TimeSpan BatteryHoldDuration = TimeSpan.FromMinutes(10);
+
+    /// <summary>When no broadcast was used this long after connecting, a summary of what arrived is logged once.</summary>
+    internal static readonly TimeSpan NoMatchLogDelay = TimeSpan.FromSeconds(60);
+
+    /// <summary>Bound of the per-model-id statistics behind the no-match summary.</summary>
+    internal const int MaxStatsModelIds = 16;
+
     internal const string DefaultTransportUnavailableReason = "Noise control is not available on this PC.";
     internal const string ConnectingReason = "Connecting to AirPods noise control…";
     internal const string RetryPendingReason = "Still connecting to AirPods noise control…";
@@ -83,7 +125,9 @@ public sealed class DeviceManager : IDeviceManager
 
     // ── Guarded by _gate ─────────────────────────────────────────────────────
     private readonly Queue<DeviceState> _pendingEvents = new();
+    private readonly Queue<string> _pendingLogs = new(); // written by FlushLogs, outside the lock
     private readonly Dictionary<ulong, BleEntry> _broadcasts = new();
+    private readonly Dictionary<ushort, BroadcastStats> _broadcastStats = new(); // by model id, for the no-match summary
     private DeviceState _state;
     private bool _dispatching;
     private bool _started;
@@ -109,7 +153,23 @@ public sealed class DeviceManager : IDeviceManager
     private IReadOnlyList<AapBatteryComponent>? _aapBattery;
     private AapEarDetectionNotification? _aapEar;
     private NoiseControlMode? _aapNoiseControl;
+
+    // Battery fallbacks and BLE diagnostics of the current connection, reset on every device change.
+    private ushort? _heldModelId;          // model id of the broadcasts the held levels came from
+    private HeldLevel _heldLeft;
+    private HeldLevel _heldRight;
+    private HeldLevel _heldCase;
+    private HeldLevel _heldHeadset;
+    private DateTimeOffset _connectedAt;
+    private bool _broadcastUsed;           // a strong or weak broadcast was used (and logged)
+    private bool _noMatchLogged;           // the no-match summary was logged
+    private BatterySources _loggedSources; // fallback sources of the shown battery that were logged
+    private int _proximityMessages;        // parsed while collecting statistics
+    private int _unlistedMessages;         // of model ids beyond MaxStatsModelIds
     // ─────────────────────────────────────────────────────────────────────────
+
+    // Apple advertisements since the device connected, counted before parsing (Interlocked, not under _gate).
+    private long _appleAdvertisements;
 
     public DeviceManager(
         IConnectionMonitor connectionMonitor,
@@ -160,6 +220,9 @@ public sealed class DeviceManager : IDeviceManager
     }
 
     public event EventHandler<DeviceState>? StateChanged;
+
+    /// <summary>Also receives each line written by <see cref="FlushLogs"/>, after <see cref="Log.Info"/>. For tests.</summary>
+    internal Action<string>? LogSink { get; set; }
 
     public Task StartAsync(CancellationToken ct = default)
     {
@@ -323,9 +386,12 @@ public sealed class DeviceManager : IDeviceManager
                 _identifiedModel = AirPodsModel.Unknown;
                 ResetAapData_NoLock();
                 ResetRetry_NoLock();
+                ResetConnectionBle_NoLock(_time.GetUtcNow());
                 _noiseControlSent = false;
                 ApplyTransport_NoLock(transport);
                 _aapLink = device is not null && _transportAvailable ? AapLink.Connecting : AapLink.None;
+                // Queued, so the lines the first state of this connection logs come after it.
+                _pendingLogs.Enqueue(device is null ? "AirPods disconnected" : $"AirPods connected: {device.Name}");
             }
             else
             {
@@ -338,7 +404,6 @@ public sealed class DeviceManager : IDeviceManager
 
         if (deviceChanged)
         {
-            Log.Info(device is null ? "AirPods disconnected" : $"AirPods connected: {device.Name}");
             _ = RunAapSessionAsync(device, previous, generation);
         }
         else if (lateSession is not null)
@@ -349,7 +414,11 @@ public sealed class DeviceManager : IDeviceManager
 
     private void OnAdvertisementReceived(object? sender, AppleAdvertisement advertisement)
     {
-        if (advertisement?.ManufacturerData is null
+        if (advertisement is null)
+            return;
+
+        Interlocked.Increment(ref _appleAdvertisements); // Before parsing: the no-match summary reports every one.
+        if (advertisement.ManufacturerData is null
             || !ProximityPairingParser.TryParse(advertisement.ManufacturerData, out var message))
             return;
 
@@ -358,6 +427,7 @@ public sealed class DeviceManager : IDeviceManager
             if (_disposed)
                 return;
             _broadcasts[advertisement.Address] = new BleEntry(message, advertisement.Rssi, _time.GetUtcNow());
+            RecordBroadcast_NoLock(message, advertisement.Rssi);
             Recompute_NoLock();
         }
         DispatchPending();
@@ -476,7 +546,8 @@ public sealed class DeviceManager : IDeviceManager
                     return;
                 lateSession = UpdateTransport_NoLock(transport);
                 generation = _generation;
-                Recompute_NoLock();
+                Recompute_NoLock(); // Also expires stale broadcasts and held battery levels.
+                LogNoMatchSummary_NoLock(_time.GetUtcNow());
             }
             DispatchPending();
 
@@ -876,20 +947,22 @@ public sealed class DeviceManager : IDeviceManager
             };
         }
 
-        var broadcast = SelectBroadcast_NoLock(now);
-        if (broadcast is not null && broadcast.Message.Model != AirPodsModel.Unknown)
-            _identifiedModel = broadcast.Message.Model; // Kept for this connection after the broadcast expires.
+        // Only the strong broadcast is trusted with wear, model and last-seen time. A weak one could be a neighbour's
+        // AirPods (and trigger auto-pause), so it only fills in the battery.
+        var strong = SelectBroadcast_NoLock(now, BroadcastTier.Strong);
+        var weak = strong is null ? SelectBroadcast_NoLock(now, BroadcastTier.Weak) : null;
+        if (strong is not null && strong.Message.Model != AirPodsModel.Unknown)
+            _identifiedModel = strong.Message.Model; // Kept for this connection after the broadcast expires.
+        var used = strong ?? weak;
+        if (used is not null)
+            UseBroadcast_NoLock(used, isWeak: strong is null);
+        ExpireHeldBattery_NoLock(now);
 
         var model = CurrentModel_NoLock();
         var capabilities = AirPodsModelInfo.GetCapabilities(model);
+        var battery = ComposeBattery_NoLock(now, strong, weak, capabilities.HasSingleBattery);
 
-        var battery = broadcast?.Message.Battery ?? BatteryStatus.Unknown;
-        if (capabilities.HasSingleBattery && !battery.Headset.IsKnown && WindowsBatteryPercent(_device) is { } windowsPercent)
-            battery = battery with { Headset = new BatteryLevel(windowsPercent, false) };
-        if (_aapBattery is { } components)
-            battery = MergeAapBattery(battery, components, capabilities.HasSingleBattery);
-
-        var wear = broadcast?.Message.Wear ?? WearState.Unknown;
+        var wear = strong?.Message.Wear ?? WearState.Unknown;
         if (_aapEar is { } ear && MapEarDetection(ear, capabilities.HasSingleBattery) is var aapWear && aapWear != WearState.Unknown)
             wear = aapWear;
 
@@ -907,9 +980,162 @@ public sealed class DeviceManager : IDeviceManager
             NoiseControlUnavailableReason = noiseControl.Reason,
             NoiseControlUnavailableKind = noiseControl.Kind,
             Microphone = _microphone,
-            LastAdvertisement = broadcast?.SeenAt,
+            LastAdvertisement = strong?.SeenAt,
             ContainerId = ContainerIds.Normalize(_device.ContainerId),
         };
+    }
+
+    /// <summary>
+    /// Per component, the first source that knows the level wins: AAP, the strong broadcast, Windows' reading
+    /// (single-battery models only), the weak broadcast (null while there is a strong one), the held battery.
+    /// </summary>
+    private BatteryStatus ComposeBattery_NoLock(DateTimeOffset now, BleEntry? strong, BleEntry? weak, bool singleBattery)
+    {
+        var unknown = BatteryStatus.Unknown;
+        var aap = _aapBattery is { } components ? MergeAapBattery(unknown, components, singleBattery) : unknown;
+        var fromStrong = strong?.Message.Battery ?? unknown;
+        var windows = singleBattery && WindowsBatteryPercent(_device) is { } percent
+            ? new BatteryStatus { Headset = new BatteryLevel(percent, false) }
+            : unknown;
+        var fromWeak = weak?.Message.Battery ?? unknown;
+        var held = new BatteryStatus
+        {
+            Left = _heldLeft.Level,
+            Right = _heldRight.Level,
+            Case = _heldCase.Level,
+            Headset = _heldHeadset.Level,
+        };
+
+        var shown = BatterySources.None;
+        var left = PickLevel(ref shown, aap.Left, fromStrong.Left, windows.Left, fromWeak.Left, held.Left);
+        var right = PickLevel(ref shown, aap.Right, fromStrong.Right, windows.Right, fromWeak.Right, held.Right);
+        var caseLevel = PickLevel(ref shown, aap.Case, fromStrong.Case, windows.Case, fromWeak.Case, held.Case);
+        var headset = PickLevel(ref shown, aap.Headset, fromStrong.Headset, windows.Headset, fromWeak.Headset, held.Headset);
+
+        LogBatterySources_NoLock(now, shown, windows, weak, held);
+        return new BatteryStatus { Left = left, Right = right, Case = caseLevel, Headset = headset };
+    }
+
+    /// <summary>The first known level in source order; adds its source to <paramref name="shown"/>.</summary>
+    private static BatteryLevel PickLevel(
+        ref BatterySources shown, BatteryLevel aap, BatteryLevel strong, BatteryLevel windows, BatteryLevel weak, BatteryLevel held)
+    {
+        if (aap.IsKnown)
+        {
+            shown |= BatterySources.Aap;
+            return aap;
+        }
+        if (strong.IsKnown)
+        {
+            shown |= BatterySources.StrongBroadcast;
+            return strong;
+        }
+        if (windows.IsKnown)
+        {
+            shown |= BatterySources.Windows;
+            return windows;
+        }
+        if (weak.IsKnown)
+        {
+            shown |= BatterySources.WeakBroadcast;
+            return weak;
+        }
+        if (held.IsKnown)
+        {
+            shown |= BatterySources.Held;
+            return held;
+        }
+        return BatteryLevel.Unknown;
+    }
+
+    /// <summary>
+    /// <paramref name="entry"/> (the strong broadcast, or without one the weak broadcast) provides this connection's
+    /// battery: holds its levels and logs the first broadcast used.
+    /// </summary>
+    private void UseBroadcast_NoLock(BleEntry entry, bool isWeak)
+    {
+        HoldBattery_NoLock(entry);
+        if (_broadcastUsed)
+            return;
+
+        _broadcastUsed = true;
+        _broadcastStats.Clear(); // No no-match summary for this connection any more.
+        var message = entry.Message;
+        _pendingLogs.Enqueue(isWeak
+            ? string.Create(CultureInfo.InvariantCulture,
+                $"BLE: first broadcast used: weak, {DescribeModel(message.ModelId)}, RSSI {entry.Rssi} dBm (threshold {_rssiThreshold} dBm, floor {WeakRssiFloor} dBm), battery {DescribeBattery(message.Battery)}, wear {message.Wear} (ignored)")
+            : string.Create(CultureInfo.InvariantCulture,
+                $"BLE: first broadcast used: strong, {DescribeModel(message.ModelId)}, RSSI {entry.Rssi} dBm (threshold {_rssiThreshold} dBm), battery {DescribeBattery(message.Battery)}, wear {message.Wear}"));
+    }
+
+    /// <summary>
+    /// Holds the known levels of a used broadcast with the time it was last seen. A level the broadcast does not know
+    /// leaves the held one in place; a broadcast of another model replaces all held levels, so levels of two models
+    /// never mix.
+    /// </summary>
+    private void HoldBattery_NoLock(BleEntry entry)
+    {
+        var message = entry.Message;
+        if (_heldModelId != message.ModelId)
+        {
+            ClearHeldBattery_NoLock();
+            _heldModelId = message.ModelId;
+        }
+
+        _heldLeft = Hold(_heldLeft, message.Battery.Left, entry.SeenAt);
+        _heldRight = Hold(_heldRight, message.Battery.Right, entry.SeenAt);
+        _heldCase = Hold(_heldCase, message.Battery.Case, entry.SeenAt);
+        _heldHeadset = Hold(_heldHeadset, message.Battery.Headset, entry.SeenAt);
+
+        static HeldLevel Hold(HeldLevel held, BatteryLevel level, DateTimeOffset seenAt) =>
+            level.IsKnown ? new HeldLevel(level, seenAt) : held;
+    }
+
+    /// <summary>Drops held levels whose broadcast was last seen more than <see cref="BatteryHoldDuration"/> ago.</summary>
+    private void ExpireHeldBattery_NoLock(DateTimeOffset now)
+    {
+        _heldLeft = Expire(_heldLeft, now);
+        _heldRight = Expire(_heldRight, now);
+        _heldCase = Expire(_heldCase, now);
+        _heldHeadset = Expire(_heldHeadset, now);
+
+        static HeldLevel Expire(HeldLevel held, DateTimeOffset at) =>
+            held.Level.IsKnown && at - held.SeenAt > BatteryHoldDuration ? default : held;
+    }
+
+    private void ClearHeldBattery_NoLock()
+    {
+        _heldModelId = null;
+        _heldLeft = default;
+        _heldRight = default;
+        _heldCase = default;
+        _heldHeadset = default;
+    }
+
+    /// <summary>When the newest held level's broadcast was last seen; null when nothing is held.</summary>
+    private DateTimeOffset? HeldSeenAt_NoLock()
+    {
+        DateTimeOffset? newest = null;
+        foreach (var held in new[] { _heldLeft, _heldRight, _heldCase, _heldHeadset })
+        {
+            if (held.Level.IsKnown && (newest is null || held.SeenAt > newest.Value))
+                newest = held.SeenAt;
+        }
+        return newest;
+    }
+
+    /// <summary>A device connected, disconnected or changed: forgets the held battery and restarts the BLE diagnostics.</summary>
+    private void ResetConnectionBle_NoLock(DateTimeOffset now)
+    {
+        ClearHeldBattery_NoLock();
+        _connectedAt = now;
+        _broadcastUsed = false;
+        _noMatchLogged = false;
+        _loggedSources = BatterySources.None;
+        _broadcastStats.Clear();
+        _proximityMessages = 0;
+        _unlistedMessages = 0;
+        Interlocked.Exchange(ref _appleAdvertisements, 0);
     }
 
     /// <summary>
@@ -974,24 +1200,182 @@ public sealed class DeviceManager : IDeviceManager
         _ => NoiseControlUnavailableKind.Other,
     };
 
-    private BleEntry? SelectBroadcast_NoLock(DateTimeOffset now)
+    /// <summary>
+    /// The strongest broadcast of the connected device's model (<see cref="ModelPin.Matches"/>) seen within
+    /// <see cref="BleExpiry"/> whose RSSI is in the tier's range: ≥ <see cref="AppSettings.RssiThreshold"/> for
+    /// <see cref="BroadcastTier.Strong"/>; below it but ≥ <see cref="WeakRssiFloor"/> for <see cref="BroadcastTier.Weak"/>,
+    /// which also needs a pinned model: a weak broadcast of any model could be anyone's.
+    /// </summary>
+    private BleEntry? SelectBroadcast_NoLock(DateTimeOffset now, BroadcastTier tier)
     {
-        // The PnP model hint is exact, so it filters by model; the name only reveals the family.
-        var hint = ModelHint(_device);
-        var family = hint == AirPodsModel.Unknown ? FamilyFromName(_device?.Name) : ModelFamily.Unknown;
+        var pin = CurrentPin_NoLock();
+        if (tier == BroadcastTier.Weak && !pin.IsPinned)
+            return null;
+
         BleEntry? best = null;
         foreach (var entry in _broadcasts.Values)
         {
-            if (now - entry.SeenAt > BleExpiry || entry.Rssi < _rssiThreshold)
+            if (now - entry.SeenAt > BleExpiry || !pin.Matches(entry.Message.Model))
                 continue;
-            if (hint != AirPodsModel.Unknown && entry.Message.Model != hint)
-                continue;
-            if (family != ModelFamily.Unknown && FamilyOf(entry.Message.Model) != family)
+            var inRange = tier == BroadcastTier.Strong
+                ? entry.Rssi >= _rssiThreshold
+                : entry.Rssi < _rssiThreshold && entry.Rssi >= WeakRssiFloor;
+            if (!inRange)
                 continue;
             if (best is null || entry.Rssi > best.Rssi)
                 best = entry;
         }
         return best;
+    }
+
+    /// <summary>The PnP model hint is exact, so it pins the model; otherwise the name may pin the family.</summary>
+    private ModelPin CurrentPin_NoLock()
+    {
+        var hint = ModelHint(_device);
+        return new ModelPin(hint, hint == AirPodsModel.Unknown ? FamilyFromName(_device?.Name) : ModelFamily.Unknown);
+    }
+
+    // ── BLE diagnostics (bounded: a few lines per connection, never one per advertisement) ──
+
+    /// <summary>
+    /// Counts a proximity message and why it cannot be used, for the no-match summary. Only while a device is connected
+    /// and the summary may still be needed; at most <see cref="MaxStatsModelIds"/> model ids are kept apart.
+    /// </summary>
+    private void RecordBroadcast_NoLock(ProximityPairingMessage message, short rssi)
+    {
+        if (_device is null || _broadcastUsed || _noMatchLogged)
+            return;
+
+        _proximityMessages++;
+        if (!_broadcastStats.TryGetValue(message.ModelId, out var stats))
+        {
+            if (_broadcastStats.Count >= MaxStatsModelIds)
+            {
+                _unlistedMessages++;
+                return;
+            }
+            stats = new BroadcastStats();
+            _broadcastStats.Add(message.ModelId, stats);
+        }
+        stats.Add(rssi, Reject_NoLock(message.Model, rssi));
+    }
+
+    /// <summary>Why a broadcast with this model and RSSI cannot give the battery now; None when it can.</summary>
+    private BroadcastRejection Reject_NoLock(AirPodsModel model, short rssi)
+    {
+        var pin = CurrentPin_NoLock();
+        if (!pin.Matches(model))
+            return BroadcastRejection.OtherModel;
+        if (rssi >= _rssiThreshold)
+            return BroadcastRejection.None;
+        if (rssi < WeakRssiFloor)
+            return BroadcastRejection.BelowFloor;
+        return pin.IsPinned ? BroadcastRejection.None : BroadcastRejection.NotPinned;
+    }
+
+    /// <summary>
+    /// Called by the refresh timer: once per connection, when no broadcast was used <see cref="NoMatchLogDelay"/> after
+    /// connecting, logs what arrived since the connection started.
+    /// </summary>
+    private void LogNoMatchSummary_NoLock(DateTimeOffset now)
+    {
+        if (_device is null || _broadcastUsed || _noMatchLogged || now - _connectedAt < NoMatchLogDelay)
+            return;
+
+        _noMatchLogged = true;
+        var appleAdvertisements = Interlocked.Read(ref _appleAdvertisements);
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture,
+            $"BLE: no usable broadcast {(now - _connectedAt).TotalSeconds:0} s after connecting ({CurrentPin_NoLock().Describe()}, threshold {_rssiThreshold} dBm, floor {WeakRssiFloor} dBm): ");
+        text.Append(CultureInfo.InvariantCulture,
+            $"{appleAdvertisements} Apple advertisements, {_proximityMessages} proximity messages");
+        foreach (var (modelId, stats) in _broadcastStats.OrderByDescending(pair => pair.Value.Count).ThenBy(pair => pair.Key))
+        {
+            text.Append(CultureInfo.InvariantCulture,
+                $"; {DescribeModel(modelId)}: count {stats.Count}, RSSI {stats.MinRssi}…{stats.MaxRssi} dBm, {DescribeRejections(stats.Rejections)}");
+        }
+        if (_unlistedMessages > 0)
+            text.Append(CultureInfo.InvariantCulture, $"; {_unlistedMessages} messages of further model ids");
+
+        _pendingLogs.Enqueue(text.ToString());
+        _broadcastStats.Clear(); // Not needed any more for this connection.
+    }
+
+    /// <summary>Logs, once per connection and source, that the shown battery comes from Windows, a weak broadcast or the held value.</summary>
+    private void LogBatterySources_NoLock(DateTimeOffset now, BatterySources shown, BatteryStatus windows, BleEntry? weak, BatteryStatus held)
+    {
+        var first = shown & ~_loggedSources & (BatterySources.Windows | BatterySources.WeakBroadcast | BatterySources.Held);
+        if (first == BatterySources.None)
+            return;
+        _loggedSources |= first;
+
+        if ((first & BatterySources.Windows) != 0)
+            _pendingLogs.Enqueue($"Battery: showing Windows' reading: {DescribeBattery(windows)}");
+
+        if ((first & BatterySources.WeakBroadcast) != 0 && weak is not null)
+        {
+            _pendingLogs.Enqueue(string.Create(CultureInfo.InvariantCulture,
+                $"Battery: showing a weak broadcast ({DescribeModel(weak.Message.ModelId)}, RSSI {weak.Rssi} dBm): {DescribeBattery(weak.Message.Battery)}"));
+        }
+
+        if ((first & BatterySources.Held) != 0)
+        {
+            var age = HeldSeenAt_NoLock() is { } seenAt ? (now - seenAt).TotalSeconds : 0;
+            _pendingLogs.Enqueue(string.Create(CultureInfo.InvariantCulture,
+                $"Battery: showing the held broadcast reading (last seen {age:0} s ago): {DescribeBattery(held)}"));
+        }
+    }
+
+    /// <summary>Writes the queued log lines outside the lock, in order. Called by <see cref="DispatchPending"/>.</summary>
+    private void FlushLogs()
+    {
+        string[] lines;
+        lock (_gate)
+        {
+            if (_pendingLogs.Count == 0)
+                return;
+            lines = _pendingLogs.ToArray();
+            _pendingLogs.Clear();
+        }
+
+        var sink = LogSink;
+        foreach (var line in lines)
+        {
+            Log.Info(line);
+            sink?.Invoke(line);
+        }
+    }
+
+    private static string DescribeModel(ushort modelId) =>
+        string.Create(CultureInfo.InvariantCulture, $"{ProximityPairingParser.GetModel(modelId)} (0x{modelId:X4})");
+
+    /// <summary>Known components, e.g. "headset 80%" or "left 90%, right 90%, case 50% charging"; "unknown" when none is known.</summary>
+    private static string DescribeBattery(BatteryStatus battery)
+    {
+        var parts = new List<string>(4);
+        Add(parts, "left", battery.Left);
+        Add(parts, "right", battery.Right);
+        Add(parts, "case", battery.Case);
+        Add(parts, "headset", battery.Headset);
+        return parts.Count == 0 ? "unknown" : string.Join(", ", parts);
+
+        static void Add(List<string> list, string component, BatteryLevel level)
+        {
+            if (level.Percent is { } percent)
+                list.Add(string.Create(CultureInfo.InvariantCulture, $"{component} {percent}%{(level.IsCharging ? " charging" : "")}"));
+        }
+    }
+
+    private static string DescribeRejections(BroadcastRejection rejections)
+    {
+        var reasons = new List<string>(3);
+        if ((rejections & BroadcastRejection.OtherModel) != 0)
+            reasons.Add("other model");
+        if ((rejections & BroadcastRejection.NotPinned) != 0)
+            reasons.Add("below threshold with model not pinned");
+        if ((rejections & BroadcastRejection.BelowFloor) != 0)
+            reasons.Add("below floor");
+        return reasons.Count == 0 ? "usable" : string.Join(" / ", reasons);
     }
 
     private void PruneBroadcasts_NoLock(DateTimeOffset now)
@@ -1011,11 +1395,12 @@ public sealed class DeviceManager : IDeviceManager
     // ── Event dispatch ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// Raises queued snapshots in order, outside the lock. If another thread (or an outer frame of this thread, when a
-    /// handler causes a change) is already dispatching, it picks up the queued snapshots.
+    /// Writes queued log lines, then raises queued snapshots in order, outside the lock. If another thread (or an outer
+    /// frame of this thread, when a handler causes a change) is already dispatching, it picks up the queued snapshots.
     /// </summary>
     private void DispatchPending()
     {
+        FlushLogs();
         lock (_gate)
         {
             if (_dispatching)
@@ -1203,6 +1588,42 @@ public sealed class DeviceManager : IDeviceManager
 
     private sealed record BleEntry(ProximityPairingMessage Message, short Rssi, DateTimeOffset SeenAt);
 
+    /// <summary>A battery level from a used broadcast and when that broadcast was last seen; default: nothing held.</summary>
+    private readonly record struct HeldLevel(BatteryLevel Level, DateTimeOffset SeenAt);
+
+    /// <summary>What the connected device reveals about its model: the exact PnP model, else the family from its name.</summary>
+    private readonly record struct ModelPin(AirPodsModel Hint, ModelFamily Family)
+    {
+        /// <summary>The model is known exactly (hint) or by family (name). Weak broadcasts are used only then.</summary>
+        public bool IsPinned => Hint != AirPodsModel.Unknown || Family != ModelFamily.Unknown;
+
+        /// <summary>Exact match with a hint, family match with a name family, any model when nothing is pinned.</summary>
+        public bool Matches(AirPodsModel model) =>
+            Hint != AirPodsModel.Unknown ? model == Hint : Family == ModelFamily.Unknown || FamilyOf(model) == Family;
+
+        public string Describe() =>
+            Hint != AirPodsModel.Unknown ? $"PnP model {Hint}"
+            : Family != ModelFamily.Unknown ? $"name family {Family}"
+            : "model not pinned";
+    }
+
+    /// <summary>No-match summary data of one model id.</summary>
+    private sealed class BroadcastStats
+    {
+        public int Count { get; private set; }
+        public short MinRssi { get; private set; } = short.MaxValue;
+        public short MaxRssi { get; private set; } = short.MinValue;
+        public BroadcastRejection Rejections { get; private set; }
+
+        public void Add(short rssi, BroadcastRejection rejection)
+        {
+            Count++;
+            MinRssi = Math.Min(MinRssi, rssi);
+            MaxRssi = Math.Max(MaxRssi, rssi);
+            Rejections |= rejection;
+        }
+    }
+
     private readonly record struct TransportInfo(bool Available, string? UnavailableReason, AapUnavailableKind UnavailableKind);
 
     /// <summary>Result of <see cref="GetNoiseControlAvailability_NoLock"/>: Kind is None exactly when Available.</summary>
@@ -1235,5 +1656,42 @@ public sealed class DeviceManager : IDeviceManager
         Regular,
         Pro,
         Max,
+    }
+
+    private enum BroadcastTier
+    {
+        /// <summary>RSSI ≥ the threshold: battery, wear, model and last-seen time.</summary>
+        Strong,
+
+        /// <summary>RSSI below the threshold but ≥ <see cref="WeakRssiFloor"/>, model pinned: battery only.</summary>
+        Weak,
+    }
+
+    /// <summary>Sources of the shown battery levels (<see cref="ComposeBattery_NoLock"/>).</summary>
+    [Flags]
+    private enum BatterySources
+    {
+        None = 0,
+        Aap = 1,
+        StrongBroadcast = 2,
+        Windows = 4,
+        WeakBroadcast = 8,
+        Held = 16,
+    }
+
+    /// <summary>Why proximity messages could not give the battery (no-match summary).</summary>
+    [Flags]
+    private enum BroadcastRejection
+    {
+        None = 0,
+
+        /// <summary>The device's model is pinned (hint or name family) and the broadcast is another model.</summary>
+        OtherModel = 1,
+
+        /// <summary>RSSI below the threshold, and the weak tier needs a pinned model.</summary>
+        NotPinned = 2,
+
+        /// <summary>RSSI below <see cref="WeakRssiFloor"/>.</summary>
+        BelowFloor = 4,
     }
 }

@@ -46,9 +46,30 @@ Windows exposes only RFCOMM to user mode. AAP runs on L2CAP, so noise control ne
 
 ## Device identification (no AAP)
 
-BLE uses a random resolvable address, so it cannot be matched to the classic address directly. Heuristic:
-connected classic device named like AirPods **and** proximity broadcast with matching model, RSSI ≥ threshold,
-seen within the last ~30 s. The strongest matching broadcast wins.
+BLE uses a random resolvable address, so it cannot be matched to the classic address directly. Heuristic
+(`DeviceManager`): a proximity broadcast matches the connected classic device when its model equals the PnP model
+hint (the model is *pinned* exactly) or its family matches the device name ("AirPods Max", "AirPods Pro" pin the
+family); with neither, any model matches. Broadcasts older than 30 s are dropped. The strongest matching broadcast
+with RSSI ≥ `RssiThreshold` (default -75 dBm) is the **strong** broadcast — the only one that drives wear state,
+model identification and `LastAdvertisement`.
+
+Battery, per component (`Headset` for single-battery models), from the first source that knows the level:
+
+| # | Source | Rule |
+|---|---|---|
+| 1 | AAP | exact levels while the AAP channel is up |
+| 2 | Strong broadcast | see above |
+| 3 | Windows' reading | `ConnectedDevice.BatteryPercent`; single-battery models only (one value can't be attributed to a bud) |
+| 4 | Weak broadcast | only without a strong broadcast: ≤ 30 s old, RSSI below the threshold but ≥ -100 dBm, model pinned (hint: exact model, name: family); strongest wins; never when nothing is pinned |
+| 5 | Held battery | per component, the last known level from a strong or weak broadcast of this connection, for up to 10 min after that broadcast was last seen (charging flag included); a broadcast of another model replaces it as a whole; cleared on disconnect and device change |
+
+A weak or held reading never feeds wear state: it could be a neighbour's AirPods and trigger auto-pause.
+
+BLE diagnostics in `winpods.log` (a few lines per connection, never one per advertisement): the first broadcast used
+(tier, model id, RSSI, threshold, battery, wear); the first time the battery comes from Windows, a weak broadcast or
+the held value; and, if no broadcast was used 60 s after connecting, one summary of what arrived since the connection
+started — Apple advertisements, proximity messages and, per model id, count, RSSI range and why it was not used
+(other model / below threshold with model not pinned / below floor).
 
 ## The HFP problem (why the mic matters)
 
