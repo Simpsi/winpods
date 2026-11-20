@@ -188,7 +188,7 @@
     <value>Verbindung zur Geräuschkontrolle der AirPods wird noch hergestellt…</value>
   </data>
   <data name="Noise_Reason_ConnectingShort" xml:space="preserve">
-    <value>Verbindung zur Geräuschkontrolle…</value>
+    <value>Verbindung zur Geräuschkontrolle wird hergestellt…</value>
   </data>
   <data name="Noise_Reason_NotConnected" xml:space="preserve">
     <value>Die Geräuschkontrolle ist nicht verbunden.</value>
@@ -242,16 +242,16 @@
     <value>Automatische Ohrerkennung</value>
   </data>
   <data name="Flyout_Wear_PauseHeadset" xml:space="preserve">
-    <value>Pausiert die Wiedergabe, wenn Sie sie absetzen.</value>
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods absetzen.</value>
   </data>
   <data name="Flyout_Wear_PauseBuds" xml:space="preserve">
-    <value>Pausiert die Wiedergabe, wenn Sie sie herausnehmen.</value>
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods herausnehmen.</value>
   </data>
   <data name="Flyout_Wear_PauseResumeHeadset" xml:space="preserve">
-    <value>Pausiert die Wiedergabe, wenn Sie sie absetzen, und setzt sie fort, wenn Sie sie wieder aufsetzen.</value>
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods absetzen, und setzt sie fort, wenn Sie sie wieder aufsetzen.</value>
   </data>
   <data name="Flyout_Wear_PauseResumeBuds" xml:space="preserve">
-    <value>Pausiert die Wiedergabe, wenn Sie sie herausnehmen, und setzt sie fort, wenn Sie sie wieder einsetzen.</value>
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods herausnehmen, und setzt sie fort, wenn Sie sie wieder einsetzen.</value>
   </data>
   <data name="Flyout_Settings" xml:space="preserve">
     <value>Einstellungen…</value>
@@ -315,7 +315,7 @@
     <value>Geräusch­kontroll­dienst der AirPods nicht gefunden</value>
   </data>
   <data name="Hud_Connecting" xml:space="preserve">
-    <value>Verbindung zur Geräusch­kontrolle…</value>
+    <value>Verbindung zur Geräusch­kontrolle wird hergestellt…</value>
   </data>
   <data name="Hud_Unavailable" xml:space="preserve">
     <value>Geräusch­kontrolle ist gerade nicht verfügbar</value>
@@ -521,16 +521,16 @@
     <comment>{0} = model name</comment>
   </data>
   <data name="Wear_PauseHeadset" xml:space="preserve">
-    <value>Wiedergabe pausieren, wenn Sie sie absetzen</value>
+    <value>Wiedergabe pausieren, wenn Sie die AirPods absetzen</value>
   </data>
   <data name="Wear_PauseBuds" xml:space="preserve">
-    <value>Wiedergabe pausieren, wenn Sie sie herausnehmen</value>
+    <value>Wiedergabe pausieren, wenn Sie die AirPods herausnehmen</value>
   </data>
   <data name="Wear_ResumeHeadset" xml:space="preserve">
-    <value>Fortsetzen, wenn Sie sie wieder aufsetzen</value>
+    <value>Fortsetzen, wenn Sie die AirPods wieder aufsetzen</value>
   </data>
   <data name="Wear_ResumeBuds" xml:space="preserve">
-    <value>Fortsetzen, wenn Sie sie wieder einsetzen</value>
+    <value>Fortsetzen, wenn Sie die AirPods wieder einsetzen</value>
   </data>
   <data name="Wear_Resume_Description" xml:space="preserve">
     <value>Setzt nur Wiedergaben fort, die WinPods pausiert hat.</value>
@@ -605,7 +605,7 @@
     <comment>Automation name of the slider</comment>
   </data>
   <data name="Notif_Footer" xml:space="preserve">
-    <value>WinPods weist Sie jedes Mal einmal darauf hin, wenn die Batterie unter diesen Wert fällt.</value>
+    <value>WinPods weist Sie jedes Mal, wenn die Batterie unter diesen Wert fällt, einmal darauf hin.</value>
   </data>
   <data name="Notif_Test" xml:space="preserve">
     <value>Testbenachrichtigung</value>
@@ -731,7 +731,7 @@
     <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet. Schalten Sie danach Secure Boot in den Firmware-Einstellungen Ihres PCs wieder ein.</value>
   </data>
   <data name="Setup_Summary_TurningOn" xml:space="preserve">
-    <value>Starten Sie Windows neu, um den Testmodus fertig einzuschalten, und installieren Sie dann den Treiber.</value>
+    <value>Starten Sie Windows neu, um das Einschalten des Testmodus abzuschließen, und installieren Sie dann den Treiber.</value>
   </data>
   <data name="Setup_Summary_NotSetUp" xml:space="preserve">
     <value>Die Geräuschkontrolle unter Windows erfordert den WinPods-Bluetooth-Treiber, der nur im Testmodus von Windows läuft.</value>
@@ -782,7 +782,7 @@
     <value>Testmodus ausschalten…</value>
   </data>
   <data name="Setup_Package_Download" xml:space="preserve">
-    <value>Laden Sie {0}.zip aus den WinPods-Releases, entpacken Sie die Datei und wählen Sie dann den Ordner aus.</value>
+    <value>Laden Sie {0}.zip aus den WinPods-Releases herunter, entpacken Sie die Datei und wählen Sie dann den Ordner aus.</value>
     <comment>{0} = package name (WinPodsAap-x64-testsigned)</comment>
   </data>
   <data name="Setup_Package_Included" xml:space="preserve">
@@ -793,7 +793,7 @@
     <comment>{0} = package name</comment>
   </data>
   <data name="Setup_NoScript" xml:space="preserve">
-    <value>Wählen Sie zuerst das Treiberpaket aus, es enthält das Setup-Skript.</value>
+    <value>Wählen Sie zuerst das Treiberpaket aus; es enthält das Setup-Skript.</value>
   </data>
   <data name="Setup_TurnedOn" xml:space="preserve">
     <value>Eingeschaltet</value>
@@ -825,10 +825,10 @@
     <value>Nach Schritt 4</value>
   </data>
   <data name="Setup_Restart_HintTurningOn" xml:space="preserve">
-    <value>Starten Sie Windows neu, um den Testmodus fertig einzuschalten, und installieren Sie dann hier den Treiber.</value>
+    <value>Starten Sie Windows neu, um das Einschalten des Testmodus abzuschließen, und installieren Sie dann hier den Treiber.</value>
   </data>
   <data name="Setup_Restart_HintTurningOff" xml:space="preserve">
-    <value>Starten Sie Windows neu, um den Testmodus fertig auszuschalten.</value>
+    <value>Starten Sie Windows neu, um das Ausschalten des Testmodus abzuschließen.</value>
   </data>
   <data name="Setup_Restart_HintTestMode" xml:space="preserve">
     <value>Windows läuft im Testmodus.</value>
@@ -840,7 +840,7 @@
     <value>Der Testmodus wird beim nächsten Neustart ausgeschaltet, Windows würde den Treiber also nicht laden.</value>
   </data>
   <data name="Setup_Install_RestartFirst" xml:space="preserve">
-    <value>Starten Sie Windows zuerst neu, um den Testmodus fertig einzuschalten.</value>
+    <value>Starten Sie Windows zuerst neu, um das Einschalten des Testmodus abzuschließen.</value>
   </data>
   <data name="Setup_Install_TestModeFirst" xml:space="preserve">
     <value>Schalten Sie zuerst den Testmodus ein und starten Sie Windows neu.</value>
@@ -870,7 +870,7 @@
     <value>Führt das Setup-Skript als Administrator aus und hält BitLocker bei Bedarf vorher an. Wird nach einem Neustart von Windows wirksam.</value>
   </data>
   <data name="Setup_DisableTestMode_Installed" xml:space="preserve">
-    <value>Die Geräuschkontrolle funktioniert dann nicht mehr. Entfernen Sie zuerst den Treiber, um alles vollständig zu entfernen.</value>
+    <value>Die Geräuschkontrolle funktioniert dann nicht mehr. Entfernen Sie zuerst den Treiber, damit nichts zurückbleibt.</value>
   </data>
   <data name="Setup_BitLocker_Suspended" xml:space="preserve">
     <value>Angehalten</value>
@@ -897,7 +897,7 @@
     <value>Ist Ihr Laufwerk verschlüsselt (BitLocker oder Geräteverschlüsselung), kann Windows nach dem Aus- oder Einschalten von Secure Boot beim nächsten Start nach Ihrem Wiederherstellungsschlüssel fragen. Halten Sie den Schutz vorher an; er wird nach zwei Neustarts automatisch fortgesetzt.</value>
   </data>
   <data name="Setup_Waiting" xml:space="preserve">
-    <value>Warten auf das PowerShell-Fenster mit Administratorrechten…</value>
+    <value>Warten, bis das PowerShell-Fenster mit Administratorrechten fertig ist…</value>
   </data>
   <data name="Setup_Declined" xml:space="preserve">
     <value>Sie haben die Administratorabfrage abgelehnt, daher wurde nichts geändert.</value>
