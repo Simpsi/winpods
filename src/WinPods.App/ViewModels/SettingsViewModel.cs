@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Diagnostics;
@@ -251,7 +252,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void SendTestNotification() =>
-        _notifications.Show("Test notification", "Low battery alerts from WinPods will look like this.");
+        _notifications.Show(L.Get("Notify_Test_Title"), L.Get("Notify_Test_Message"));
 
     // ── Device state → properties ─────────────────────────────────────────────────────────────────────────────
 

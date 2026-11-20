@@ -9,6 +9,10 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Strings.resx is English: no "en" satellite assembly is looked for. Strings.de.resx becomes de\WinPods.resources.dll
+         (bundled by single-file publish). Both are embedded by the SDK's default resx glob and read through
+         Resources/L.cs, without a designer-generated class. -->
+    <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
   <ItemGroup>
     <!-- WinForms is only used for NotifyIcon; keep its namespaces out of the global scope to avoid WPF name clashes. -->

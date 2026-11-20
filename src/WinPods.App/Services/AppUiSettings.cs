@@ -16,6 +16,12 @@ public sealed class AppUiSettings
     /// Empty = turned off by the user; missing or null = the default.
     /// </summary>
     public string? NoiseControlHotkey { get; set; } = HotkeyGesture.DefaultNoiseControl.ToString();
+
+    /// <summary>
+    /// UI language: <see cref="Resources.L.English"/> ("en"), <see cref="Resources.L.German"/> ("de"), or null for the
+    /// Windows display language. Read once at start-up, so a change takes effect after restarting WinPods.
+    /// </summary>
+    public string? Language { get; set; }
 }
 
 /// <summary>Reads and writes <see cref="AppUiSettings"/> as JSON. Never throws: failures are logged and defaults used.</summary>

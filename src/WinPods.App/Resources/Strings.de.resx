@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German UI strings. Read through WinPods.App.Resources.L (no designer-generated class). Formal "Sie", macOS-style German; same keys and {0} placeholders as Strings.resx. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>WinPods öffnen</value>
+    <comment>Tray icon menu: bold default item</comment>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>Einstellungen…</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>WinPods beenden</value>
+  </data>
+  <data name="Tray_Tooltip_Battery" xml:space="preserve">
+    <value>{0} · {1} %</value>
+    <comment>Tray tooltip: {0} = device name, {1} = battery percent. Max. 63 characters in total.</comment>
+  </data>
+  <data name="Tray_Tooltip_BatteryCharging" xml:space="preserve">
+    <value>{0} · {1} % · Lädt</value>
+  </data>
+  <data name="Tray_Tooltip_NotConnected" xml:space="preserve">
+    <value>WinPods · Nicht verbunden</value>
+  </data>
+  <data name="Notify_LowBattery_Title" xml:space="preserve">
+    <value>Batterie schwach</value>
+    <comment>Notification title; replaces Core's English "Low battery"</comment>
+  </data>
+  <data name="Notify_LowBattery_Message" xml:space="preserve">
+    <value>{0}: noch {1} % Batterieladung</value>
+    <comment>{0} = model or device name, {1} = battery percent (number only)</comment>
+  </data>
+  <data name="Notify_Test_Title" xml:space="preserve">
+    <value>Testbenachrichtigung</value>
+  </data>
+  <data name="Notify_Test_Message" xml:space="preserve">
+    <value>So sehen die Hinweise von WinPods bei schwacher Batterie aus.</value>
+  </data>
+  <data name="Diagnose_Title" xml:space="preserve">
+    <value>WinPods-Diagnose</value>
+    <comment>WinPods.exe --diagnose message box</comment>
+  </data>
+  <data name="Diagnose_Saved" xml:space="preserve">
+    <value>Diagnosebericht gespeichert unter:
+{0}</value>
+    <comment>{0} = file path</comment>
+  </data>
+  <data name="Diagnose_Redacted" xml:space="preserve">
+    <value>Bluetooth-Adressen und Gerätenamen sind ausgeblendet. Für den vollständigen Bericht führen Sie „WinPods.exe --diagnose --no-redact“ aus.</value>
+  </data>
+  <data name="Diagnose_Full" xml:space="preserve">
+    <value>Dies ist der vollständige Bericht: Er enthält Bluetooth-Adressen und die Namen gekoppelter und naher Geräte. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diagnose_Copied" xml:space="preserve">
+    <value>Der Pfad wurde in die Zwischenablage kopiert.</value>
+  </data>
+  <data name="Diagnose_ShowInExplorer" xml:space="preserve">
+    <value>Datei im Explorer anzeigen?</value>
+  </data>
+  <data name="Diagnose_Failed" xml:space="preserve">
+    <value>WinPods konnte den Diagnosebericht nicht speichern. Es wurde nichts gespeichert.</value>
+    <comment>Followed by the technical error on its own line</comment>
+  </data>
+</root>
