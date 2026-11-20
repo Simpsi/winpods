@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinPods.App.Controls;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Diagnostics;
 using WinPods.Core.Models;
@@ -24,7 +25,7 @@ public sealed class SetupSheetRequestedEventArgs : EventArgs
 /// </summary>
 public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisposable
 {
-    private const string Checking = "Checking…";
+    private static readonly string Checking = L.Get("Setup_Checking");
 
     private readonly IDriverSetupService _setup;
     private readonly string? _bundledPackage;
@@ -62,15 +63,15 @@ public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisp
 
     /// <summary>What the three facts mean together, and the next step.</summary>
     [ObservableProperty]
-    private string _summary = "Checking the WinPods driver…";
+    private string _summary = L.Get("Setup_Summary_Checking");
 
     /// <summary>The page's gray entry button: "Set Up…" before anything is changed, "Manage Driver…" afterwards.</summary>
     [ObservableProperty]
-    private string _setupButtonText = "Set Up…";
+    private string _setupButtonText = L.Get("Setup_SetUp");
 
     /// <summary>The sheet's title, matching the button that opened it.</summary>
     [ObservableProperty]
-    private string _sheetTitle = "Set Up Noise Control";
+    private string _sheetTitle = L.Get("Setup_SheetTitle_SetUp");
 
     // ── Page "Undo" row: the way back is one click from the page, not hidden behind "Set Up" ──────────────────
 
@@ -180,7 +181,7 @@ public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisp
         var notSetUp = known && !installed && !testMode && !turningOn;
 
         DriverLevel = installed ? StatusLevel.Positive : StatusLevel.Neutral;
-        DriverText = !known ? Checking : installed ? "Installed" : "Not installed";
+        DriverText = !known ? Checking : installed ? L.Get("Setup_Installed") : L.Get("Setup_NotInstalled");
 
         // Test mode is only "good" while the driver needs it; on its own it just lowers the PC's protection.
         TestModeLevel = !known ? StatusLevel.Neutral
@@ -188,50 +189,44 @@ public sealed partial class NoiseControlSetupViewModel : ObservableObject, IDisp
             : testMode ? StatusLevel.Positive
             : StatusLevel.Neutral;
         TestModeText = !known ? Checking
-            : turningOff ? "Off after restart"
-            : turningOn ? "On after restart"
-            : testMode && !installed ? "On, not needed"
-            : testMode ? "On"
-            : "Off";
+            : turningOff ? L.Get("Setup_OffAfterRestart")
+            : turningOn ? L.Get("Setup_OnAfterRestart")
+            : testMode && !installed ? L.Get("Setup_OnNotNeeded")
+            : testMode ? L.Get("Setup_On")
+            : L.Get("Setup_Off");
 
         ServiceLevel = service ? StatusLevel.Positive : installed && testMode ? StatusLevel.Warning : StatusLevel.Neutral;
-        ServiceText = !known ? Checking : service ? "Found" : "Not found";
+        ServiceText = !known ? Checking : service ? L.Get("Setup_Found") : L.Get("Setup_NotFound");
 
-        SummaryPrefix = notSetUp ? "Experimental: " : string.Empty;
-        Summary = !known ? "Checking the WinPods driver…"
-            : turningOff && installed
-                ? "Test mode turns off when you restart Windows, and the driver stops loading. Remove the driver too if you don't plan to use it again."
-            : turningOff ? "Test mode turns off when you restart Windows. Then turn Secure Boot back on in your PC's firmware settings."
+        SummaryPrefix = notSetUp ? L.Get("Setup_ExperimentalPrefix") + " " : string.Empty;
+        Summary = !known ? L.Get("Setup_Summary_Checking")
+            : turningOff && installed ? L.Get("Setup_Summary_TurningOffInstalled")
+            : turningOff ? L.Get("Setup_Summary_TurningOff")
             : installed && testMode && service ? ReadySummary()
-            : turningOn ? "Restart Windows to finish turning on test mode, then install the driver."
-            : notSetUp ? "noise control from Windows needs the WinPods Bluetooth driver, which only runs in Windows test mode."
-            : !installed
-                ? "Test mode is still on, but the WinPods driver isn't installed. Turn test mode off below if you don't plan to reinstall."
-            : !testMode ? "The driver is installed, but Windows only loads it in test mode."
-            : $"Connect your {_modelName} once, so Windows finds their noise-control service.";
+            : turningOn ? L.Get("Setup_Summary_TurningOn")
+            : notSetUp ? L.Get("Setup_Summary_NotSetUp")
+            : !installed ? L.Get("Setup_Summary_TestModeLeft")
+            : !testMode ? L.Get("Setup_Summary_NeedsTestMode")
+            : L.Format("Setup_Summary_ConnectOnce", _modelName);
 
         var changed = installed || testMode || turningOn;
-        SetupButtonText = changed ? "Manage Driver…" : "Set Up…";
-        SheetTitle = changed ? "Manage the WinPods Driver" : "Set Up Noise Control";
+        SetupButtonText = changed ? L.Get("Setup_ManageDriver") : L.Get("Setup_SetUp");
+        SheetTitle = changed ? L.Get("Setup_SheetTitle_Manage") : L.Get("Setup_SheetTitle_SetUp");
 
         var canTurnOff = (testMode && !turningOff) || turningOn;
         ShowPageUndo = known && (installed || canTurnOff);
-        PageUndoTitle = installed ? "Remove the driver" : "Turn off test mode";
-        PageUndoDescription = installed
-            ? "Takes out the driver and its test certificate. Then turn off test mode."
-            : "Without the driver, test mode only lowers your PC's protection. Turning it off takes effect after a restart.";
-        PageUndoButtonText = installed ? "Remove Driver…" : "Turn Off Test Mode…";
+        PageUndoTitle = installed ? L.Get("Setup_RemoveTitle") : L.Get("Setup_TurnOffTitle");
+        PageUndoDescription = installed ? L.Get("Setup_PageUndo_RemoveDescription") : L.Get("Setup_PageUndo_TurnOffDescription");
+        PageUndoButtonText = installed ? L.Get("Setup_PageUndo_RemoveButton") : L.Get("Setup_PageUndo_TurnOffButton");
 
         UpdateSheet(installed, testMode, turningOn, turningOff);
     }
 
     private string ReadySummary() =>
-        _isConnected && _noiseControlAvailable
-            ? "Noise control is ready. Switch modes from the WinPods panel in the notification area."
-        : _unavailableKind == NoiseControlUnavailableKind.NotSupportedByModel
-            ? $"The driver is ready, but your {_modelName} don't support noise control."
-        : !_isConnected ? $"The driver is ready. Connect your {_modelName} to use noise control."
-        : $"The driver is ready. WinPods is connecting to the noise control of your {_modelName}.";
+        _isConnected && _noiseControlAvailable ? L.Get("Setup_Ready")
+        : _unavailableKind == NoiseControlUnavailableKind.NotSupportedByModel ? L.Format("Setup_Ready_NotSupported", _modelName)
+        : !_isConnected ? L.Format("Setup_Ready_Connect", _modelName)
+        : L.Format("Setup_Ready_Connecting", _modelName);
 
     private string? SafeFindBundledPackage()
     {

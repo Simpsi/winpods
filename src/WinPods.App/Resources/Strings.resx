@@ -672,4 +672,434 @@
   <data name="About_Trademark" xml:space="preserve">
     <value>WinPods is not affiliated with or endorsed by Apple Inc. AirPods is a trademark of Apple Inc., registered in the U.S. and other countries.</value>
   </data>
+  <data name="Setup_Checking" xml:space="preserve">
+    <value>Checking…</value>
+    <comment>Noise Control page status rows and setup sheet</comment>
+  </data>
+  <data name="Setup_Summary_Checking" xml:space="preserve">
+    <value>Checking the WinPods driver…</value>
+  </data>
+  <data name="Setup_SetUp" xml:space="preserve">
+    <value>Set Up…</value>
+    <comment>Page button before anything is changed</comment>
+  </data>
+  <data name="Setup_ManageDriver" xml:space="preserve">
+    <value>Manage Driver…</value>
+    <comment>Page button once the driver or test mode is on</comment>
+  </data>
+  <data name="Setup_SheetTitle_SetUp" xml:space="preserve">
+    <value>Set Up Noise Control</value>
+  </data>
+  <data name="Setup_SheetTitle_Manage" xml:space="preserve">
+    <value>Manage the WinPods Driver</value>
+  </data>
+  <data name="Setup_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Setup_NotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Setup_OffAfterRestart" xml:space="preserve">
+    <value>Off after restart</value>
+  </data>
+  <data name="Setup_OnAfterRestart" xml:space="preserve">
+    <value>On after restart</value>
+  </data>
+  <data name="Setup_OnNotNeeded" xml:space="preserve">
+    <value>On, not needed</value>
+  </data>
+  <data name="Setup_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Setup_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Setup_Found" xml:space="preserve">
+    <value>Found</value>
+  </data>
+  <data name="Setup_NotFound" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="Setup_ExperimentalPrefix" xml:space="preserve">
+    <value>Experimental:</value>
+    <comment>Bold, in front of Setup_Summary_NotSetUp (a space is added after it)</comment>
+  </data>
+  <data name="Setup_Summary_TurningOffInstalled" xml:space="preserve">
+    <value>Test mode turns off when you restart Windows, and the driver stops loading. Remove the driver too if you don't plan to use it again.</value>
+  </data>
+  <data name="Setup_Summary_TurningOff" xml:space="preserve">
+    <value>Test mode turns off when you restart Windows. Then turn Secure Boot back on in your PC's firmware settings.</value>
+  </data>
+  <data name="Setup_Summary_TurningOn" xml:space="preserve">
+    <value>Restart Windows to finish turning on test mode, then install the driver.</value>
+  </data>
+  <data name="Setup_Summary_NotSetUp" xml:space="preserve">
+    <value>noise control from Windows needs the WinPods Bluetooth driver, which only runs in Windows test mode.</value>
+    <comment>Follows Setup_ExperimentalPrefix, hence lowercase in English</comment>
+  </data>
+  <data name="Setup_Summary_TestModeLeft" xml:space="preserve">
+    <value>Test mode is still on, but the WinPods driver isn't installed. Turn test mode off below if you don't plan to reinstall.</value>
+  </data>
+  <data name="Setup_Summary_NeedsTestMode" xml:space="preserve">
+    <value>The driver is installed, but Windows only loads it in test mode.</value>
+  </data>
+  <data name="Setup_Summary_ConnectOnce" xml:space="preserve">
+    <value>Connect your {0} once, so Windows finds their noise-control service.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready" xml:space="preserve">
+    <value>Noise control is ready. Switch modes from the WinPods panel in the notification area.</value>
+  </data>
+  <data name="Setup_Ready_NotSupported" xml:space="preserve">
+    <value>The driver is ready, but your {0} don't support noise control.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connect" xml:space="preserve">
+    <value>The driver is ready. Connect your {0} to use noise control.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connecting" xml:space="preserve">
+    <value>The driver is ready. WinPods is connecting to the noise control of your {0}.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_RemoveTitle" xml:space="preserve">
+    <value>Remove the driver</value>
+    <comment>Undo row titles (page and sheet)</comment>
+  </data>
+  <data name="Setup_TurnOffTitle" xml:space="preserve">
+    <value>Turn off test mode</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveDescription" xml:space="preserve">
+    <value>Takes out the driver and its test certificate. Then turn off test mode.</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffDescription" xml:space="preserve">
+    <value>Without the driver, test mode only lowers your PC's protection. Turning it off takes effect after a restart.</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveButton" xml:space="preserve">
+    <value>Remove Driver…</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffButton" xml:space="preserve">
+    <value>Turn Off Test Mode…</value>
+  </data>
+  <data name="Setup_Package_Download" xml:space="preserve">
+    <value>Download {0}.zip from the WinPods releases, extract it, then choose the folder.</value>
+    <comment>{0} = package name (WinPodsAap-x64-testsigned)</comment>
+  </data>
+  <data name="Setup_Package_Included" xml:space="preserve">
+    <value>Included with WinPods.</value>
+  </data>
+  <data name="Setup_Package_Invalid" xml:space="preserve">
+    <value>That folder doesn't contain the driver package (WinPodsAap.inf, .sys and .cat). Choose the extracted {0} folder.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_NoScript" xml:space="preserve">
+    <value>Choose the driver package first; the setup script comes with it.</value>
+  </data>
+  <data name="Setup_TurnedOn" xml:space="preserve">
+    <value>Turned on</value>
+  </data>
+  <data name="Setup_TestMode_TurnsOff" xml:space="preserve">
+    <value>Test mode turns off when you restart Windows.</value>
+  </data>
+  <data name="Setup_TestMode_IsOn" xml:space="preserve">
+    <value>Test mode is on. Windows shows “Test Mode” on the desktop while it is.</value>
+    <comment>“Test Mode” = the watermark Windows shows; German Windows shows „Testmodus“</comment>
+  </data>
+  <data name="Setup_TestMode_TurnedOn" xml:space="preserve">
+    <value>Turned on. It takes effect when you restart Windows.</value>
+  </data>
+  <data name="Setup_TestMode_SecureBootFirst" xml:space="preserve">
+    <value>Turn off Secure Boot first (step 3).</value>
+  </data>
+  <data name="Setup_TestMode_Runs" xml:space="preserve">
+    <value>Runs the setup script as administrator to turn on test mode. If BitLocker protects your drive, it's suspended for the next two restarts first.</value>
+  </data>
+  <data name="Setup_Restart_Waiting" xml:space="preserve">
+    <value>Waiting for restart</value>
+  </data>
+  <data name="Setup_Done" xml:space="preserve">
+    <value>Done</value>
+    <comment>Step status</comment>
+  </data>
+  <data name="Setup_Restart_AfterStep4" xml:space="preserve">
+    <value>After step 4</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOn" xml:space="preserve">
+    <value>Restart Windows to finish turning on test mode, then come back here to install the driver.</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOff" xml:space="preserve">
+    <value>Restart Windows to finish turning off test mode.</value>
+  </data>
+  <data name="Setup_Restart_HintTestMode" xml:space="preserve">
+    <value>Windows is running in test mode.</value>
+  </data>
+  <data name="Setup_Restart_HintDefault" xml:space="preserve">
+    <value>Windows applies test mode when it restarts.</value>
+  </data>
+  <data name="Setup_Install_TurningOff" xml:space="preserve">
+    <value>Test mode turns off at the next restart, so Windows wouldn't load the driver.</value>
+  </data>
+  <data name="Setup_Install_RestartFirst" xml:space="preserve">
+    <value>Restart Windows first to finish turning on test mode.</value>
+  </data>
+  <data name="Setup_Install_TestModeFirst" xml:space="preserve">
+    <value>Turn on test mode and restart Windows first.</value>
+  </data>
+  <data name="Setup_Install_PackageFirst" xml:space="preserve">
+    <value>Choose the driver package first (step 1).</value>
+  </data>
+  <data name="Setup_Install_Installed" xml:space="preserve">
+    <value>Installed. Install again to update the driver; older WinPods test certificates are replaced.</value>
+  </data>
+  <data name="Setup_Install_Runs" xml:space="preserve">
+    <value>Runs the setup script as administrator. It adds the driver's test certificate to Windows' trusted root certificates and installs the driver. Remove Driver takes both out again.</value>
+  </data>
+  <data name="Setup_Install_KeepFolder" xml:space="preserve">
+    <value>Keep this folder: Remove Driver needs it.</value>
+  </data>
+  <data name="Setup_Remove_NotInstalled" xml:space="preserve">
+    <value>The driver isn't installed.</value>
+  </data>
+  <data name="Setup_Remove_Runs" xml:space="preserve">
+    <value>Runs the setup script as administrator. Removes the driver and every WinPods test certificate from the trusted root certificates.</value>
+  </data>
+  <data name="Setup_DisableTestMode_IsOff" xml:space="preserve">
+    <value>Test mode is off.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Runs" xml:space="preserve">
+    <value>Runs the setup script as administrator; it suspends BitLocker first if needed. Takes effect after you restart Windows.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Installed" xml:space="preserve">
+    <value>Noise control stops working. Remove the driver first to clean up completely.</value>
+  </data>
+  <data name="Setup_BitLocker_Suspended" xml:space="preserve">
+    <value>Suspended</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncrypted" xml:space="preserve">
+    <value>Not encrypted</value>
+  </data>
+  <data name="Setup_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Setup_BitLocker_DoneHint" xml:space="preserve">
+    <value>Done. If BitLocker protects your drive, it's suspended for the next two restarts and resumes by itself.</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncryptedHint" xml:space="preserve">
+    <value>Your Windows drive isn't encrypted, so there's nothing to suspend.</value>
+  </data>
+  <data name="Setup_BitLocker_SuspendedHint" xml:space="preserve">
+    <value>BitLocker is suspended and resumes by itself after the next restarts. Suspend it again if you change firmware settings another day.</value>
+  </data>
+  <data name="Setup_BitLocker_OnHint" xml:space="preserve">
+    <value>BitLocker protects your Windows drive. Turning Secure Boot off or on would make Windows ask for the 48-digit recovery key at the next start. Suspend it for the next two restarts first; it resumes by itself.</value>
+  </data>
+  <data name="Setup_BitLocker_UnknownHint" xml:space="preserve">
+    <value>If your drive is encrypted (BitLocker or Device encryption), turning Secure Boot off or on can make Windows ask for your recovery key at the next start. Suspend protection first; it resumes by itself after two restarts.</value>
+  </data>
+  <data name="Setup_Waiting" xml:space="preserve">
+    <value>Waiting for the administrator PowerShell window to finish…</value>
+  </data>
+  <data name="Setup_Declined" xml:space="preserve">
+    <value>You declined the administrator prompt, so nothing was changed.</value>
+  </data>
+  <data name="Setup_PowerShellDidntStart" xml:space="preserve">
+    <value>Windows PowerShell didn't start.</value>
+  </data>
+  <data name="Setup_Fail_SuspendBitLocker" xml:space="preserve">
+    <value>Couldn't suspend BitLocker.</value>
+  </data>
+  <data name="Setup_Fail_EnableTestMode" xml:space="preserve">
+    <value>Couldn't turn on test mode.</value>
+  </data>
+  <data name="Setup_Fail_InstallDriver" xml:space="preserve">
+    <value>Couldn't install the driver.</value>
+  </data>
+  <data name="Setup_Fail_RemoveDriver" xml:space="preserve">
+    <value>Couldn't remove the driver.</value>
+  </data>
+  <data name="Setup_Fail_DisableTestMode" xml:space="preserve">
+    <value>Couldn't turn off test mode.</value>
+  </data>
+  <data name="Setup_Fail_OldScript" xml:space="preserve">
+    <value>The setup script stopped before it started. The driver package may be from an older WinPods version.</value>
+  </data>
+  <data name="Setup_Fail_ExitCode" xml:space="preserve">
+    <value>The setup script stopped with exit code {0}.</value>
+    <comment>{0} = exit code</comment>
+  </data>
+  <data name="Setup_Next_PackageIncomplete" xml:space="preserve">
+    <value>Choose the extracted {0} folder.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_CertificateInvalid" xml:space="preserve">
+    <value>Download {0}.zip again.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_SecureBootOn" xml:space="preserve">
+    <value>Suspend BitLocker, turn off Secure Boot in your PC's firmware settings, then try again.</value>
+  </data>
+  <data name="Setup_Next_BitLockerOn" xml:space="preserve">
+    <value>Suspend BitLocker (step 2), then try again.</value>
+  </data>
+  <data name="Setup_Next_BitLockerManual" xml:space="preserve">
+    <value>If your drive is encrypted, suspend BitLocker in Control Panel &gt; BitLocker Drive Encryption, then try again.</value>
+  </data>
+  <data name="Setup_Done_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker is suspended for the next two restarts. You can change Secure Boot in your firmware settings now.</value>
+  </data>
+  <data name="Setup_Done_EnableTestMode" xml:space="preserve">
+    <value>Test mode is turned on. Restart Windows, then come back to install the driver.</value>
+  </data>
+  <data name="Setup_Done_InstallWaiting" xml:space="preserve">
+    <value>The driver is installed. Noise control turns on once Windows finds your {0}; connect them if they aren't.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Done_Install" xml:space="preserve">
+    <value>The driver is installed.</value>
+  </data>
+  <data name="Setup_Done_Remove" xml:space="preserve">
+    <value>The driver and its test certificates are removed.</value>
+  </data>
+  <data name="Setup_Done_DisableTestMode" xml:space="preserve">
+    <value>Test mode turns off when you restart Windows. Then turn Secure Boot back on in your firmware settings.</value>
+  </data>
+  <data name="Setup_Done_TestModeStillOn" xml:space="preserve">
+    <value>Test mode is still on: turn it off below if you don't plan to reinstall.</value>
+  </data>
+  <data name="Setup_Done_LegacyCerts" xml:space="preserve">
+    <value>Test certificates of older WinPods releases are still trusted; Open Log lists them.</value>
+  </data>
+  <data name="Setup_ScriptMessage" xml:space="preserve">
+    <value>Message from the setup script (English):</value>
+    <comment>Heading above install.ps1's own message, which is always English (shown only when the UI language isn't English)</comment>
+  </data>
+  <data name="Setup_OpenLog" xml:space="preserve">
+    <value>Open Log</value>
+  </data>
+  <data name="Setup_OpenLog_Name" xml:space="preserve">
+    <value>Open the setup log</value>
+    <comment>Automation name of the Open Log link</comment>
+  </data>
+  <data name="Setup_DoneButton" xml:space="preserve">
+    <value>Done</value>
+    <comment>Closes the sheet (Esc)</comment>
+  </data>
+  <data name="Setup_Experimental" xml:space="preserve">
+    <value>Experimental</value>
+    <comment>Tag next to the sheet title</comment>
+  </data>
+  <data name="Setup_Intro" xml:space="preserve">
+    <value>Switching between Noise Cancellation and Transparency from Windows needs the experimental WinPods Bluetooth driver. Microsoft hasn't signed it, so Windows only loads it in test mode, a developer setting that lowers your PC's protection against harmful drivers. Everything else in WinPods works without it.</value>
+  </data>
+  <data name="Setup_BeforeYouStart" xml:space="preserve">
+    <value>Before you start</value>
+  </data>
+  <data name="Setup_Risk_Security" xml:space="preserve">
+    <value>Lowers Windows security</value>
+  </data>
+  <data name="Setup_Risk_Security_Desc" xml:space="preserve">
+    <value>In test mode, Windows loads any test-signed driver, not only WinPods'. Some games' anti-cheat won't start. Don't use it on a work or school PC.</value>
+  </data>
+  <data name="Setup_Risk_Certificate" xml:space="preserve">
+    <value>Adds a trusted root certificate</value>
+  </data>
+  <data name="Setup_Risk_Certificate_Desc" xml:space="preserve">
+    <value>Installing adds the driver's test certificate to this PC's Trusted Root Certification Authorities and Trusted Publishers. Remove Driver takes it out again, with every older WinPods test certificate.</value>
+    <comment>Store names as German Windows shows them</comment>
+  </data>
+  <data name="Setup_Risk_Watermark" xml:space="preserve">
+    <value>Windows shows a watermark</value>
+  </data>
+  <data name="Setup_Risk_Watermark_Desc" xml:space="preserve">
+    <value>“Test Mode” stays in the corner of the desktop for as long as test mode is on.</value>
+  </data>
+  <data name="Setup_Risk_Undo" xml:space="preserve">
+    <value>You can undo this</value>
+  </data>
+  <data name="Setup_Risk_Undo_Desc" xml:space="preserve">
+    <value>Remove the driver and turn off test mode under Undo, restart, then turn Secure Boot back on.</value>
+  </data>
+  <data name="Setup_GuideLink" xml:space="preserve">
+    <value>Read the manual install and undo steps</value>
+  </data>
+  <data name="Setup_Steps" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="Setup_Step1" xml:space="preserve">
+    <value>1. Get the driver package</value>
+  </data>
+  <data name="Setup_ReleasesLink" xml:space="preserve">
+    <value>Open the WinPods releases</value>
+  </data>
+  <data name="Setup_ChooseFolder" xml:space="preserve">
+    <value>Choose Folder…</value>
+  </data>
+  <data name="Setup_ChooseFolderTitle" xml:space="preserve">
+    <value>Choose the extracted {0} folder</value>
+    <comment>Title of the folder dialog; {0} = package name</comment>
+  </data>
+  <data name="Setup_Step2" xml:space="preserve">
+    <value>2. Suspend BitLocker</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink" xml:space="preserve">
+    <value>Find your recovery key</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink_Help" xml:space="preserve">
+    <value>Opens aka.ms/myrecoverykey in your browser.</value>
+  </data>
+  <data name="Setup_RecoveryKeyAfter" xml:space="preserve">
+    <value> (aka.ms/myrecoverykey) before you change firmware settings.</value>
+    <comment>Follows the "Find your recovery key" link (starts with a space)</comment>
+  </data>
+  <data name="Setup_SuspendBitLocker" xml:space="preserve">
+    <value>Suspend BitLocker</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step3" xml:space="preserve">
+    <value>3. Turn off Secure Boot</value>
+  </data>
+  <data name="Setup_Step3_Desc" xml:space="preserve">
+    <value>Secure Boot makes sure only trusted software starts with your PC, and Windows won't turn on test mode while it's on. Turn it off in your PC's firmware (UEFI) settings; how depends on your PC maker. Turn it back on when you stop using the driver.</value>
+  </data>
+  <data name="Setup_Step4" xml:space="preserve">
+    <value>4. Turn on test mode</value>
+  </data>
+  <data name="Setup_EnableTestMode" xml:space="preserve">
+    <value>Enable Test Mode</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step5" xml:space="preserve">
+    <value>5. Restart Windows</value>
+  </data>
+  <data name="Setup_Step6" xml:space="preserve">
+    <value>6. Install the driver</value>
+  </data>
+  <data name="Setup_InstallDriver" xml:space="preserve">
+    <value>Install Driver</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_StepsFooter" xml:space="preserve">
+    <value>Buttons with a shield ask for administrator permission. The Windows prompt names “Windows PowerShell”: that's the WinPods setup script. A PowerShell window opens and closes when it's done.</value>
+  </data>
+  <data name="Setup_RemoveDriver" xml:space="preserve">
+    <value>Remove Driver</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_DisableTestMode" xml:space="preserve">
+    <value>Turn Off Test Mode</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_UndoFooter" xml:space="preserve">
+    <value>Then restart Windows and turn Secure Boot back on in your PC's firmware settings.</value>
+  </data>
+  <data name="Setup_ChoosePackageFirst" xml:space="preserve">
+    <value>Choose the driver package first.</value>
+  </data>
+  <data name="Setup_ScriptMissing" xml:space="preserve">
+    <value>{0} wasn't found in {1}. Download the driver package again.</value>
+    <comment>{0} = install.ps1, {1} = folder path</comment>
+  </data>
+  <data name="Setup_OutdatedScript" xml:space="preserve">
+    <value>The setup script in this driver package is from an older WinPods version. Download the current driver package from the WinPods releases.</value>
+  </data>
 </root>

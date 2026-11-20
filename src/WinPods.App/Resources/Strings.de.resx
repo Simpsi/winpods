@@ -672,4 +672,434 @@
   <data name="About_Trademark" xml:space="preserve">
     <value>WinPods steht in keiner Verbindung zu Apple Inc. und wird nicht von Apple unterstützt. AirPods ist eine Marke der Apple Inc., die in den USA und weiteren Ländern eingetragen ist.</value>
   </data>
+  <data name="Setup_Checking" xml:space="preserve">
+    <value>Wird geprüft…</value>
+    <comment>Noise Control page status rows and setup sheet</comment>
+  </data>
+  <data name="Setup_Summary_Checking" xml:space="preserve">
+    <value>WinPods-Treiber wird geprüft…</value>
+  </data>
+  <data name="Setup_SetUp" xml:space="preserve">
+    <value>Einrichten…</value>
+    <comment>Page button before anything is changed</comment>
+  </data>
+  <data name="Setup_ManageDriver" xml:space="preserve">
+    <value>Treiber verwalten…</value>
+    <comment>Page button once the driver or test mode is on</comment>
+  </data>
+  <data name="Setup_SheetTitle_SetUp" xml:space="preserve">
+    <value>Geräuschkontrolle einrichten</value>
+  </data>
+  <data name="Setup_SheetTitle_Manage" xml:space="preserve">
+    <value>WinPods-Treiber verwalten</value>
+  </data>
+  <data name="Setup_Installed" xml:space="preserve">
+    <value>Installiert</value>
+  </data>
+  <data name="Setup_NotInstalled" xml:space="preserve">
+    <value>Nicht installiert</value>
+  </data>
+  <data name="Setup_OffAfterRestart" xml:space="preserve">
+    <value>Aus nach Neustart</value>
+  </data>
+  <data name="Setup_OnAfterRestart" xml:space="preserve">
+    <value>Ein nach Neustart</value>
+  </data>
+  <data name="Setup_OnNotNeeded" xml:space="preserve">
+    <value>Ein, nicht benötigt</value>
+  </data>
+  <data name="Setup_On" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="Setup_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Setup_Found" xml:space="preserve">
+    <value>Gefunden</value>
+  </data>
+  <data name="Setup_NotFound" xml:space="preserve">
+    <value>Nicht gefunden</value>
+  </data>
+  <data name="Setup_ExperimentalPrefix" xml:space="preserve">
+    <value>Experimentell:</value>
+    <comment>Bold, in front of Setup_Summary_NotSetUp (a space is added after it)</comment>
+  </data>
+  <data name="Setup_Summary_TurningOffInstalled" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet, und der Treiber wird nicht mehr geladen. Entfernen Sie auch den Treiber, wenn Sie ihn nicht mehr verwenden möchten.</value>
+  </data>
+  <data name="Setup_Summary_TurningOff" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet. Schalten Sie danach Secure Boot in den Firmware-Einstellungen Ihres PCs wieder ein.</value>
+  </data>
+  <data name="Setup_Summary_TurningOn" xml:space="preserve">
+    <value>Starten Sie Windows neu, um den Testmodus fertig einzuschalten, und installieren Sie dann den Treiber.</value>
+  </data>
+  <data name="Setup_Summary_NotSetUp" xml:space="preserve">
+    <value>Die Geräuschkontrolle unter Windows erfordert den WinPods-Bluetooth-Treiber, der nur im Testmodus von Windows läuft.</value>
+    <comment>Follows Setup_ExperimentalPrefix, hence lowercase in English</comment>
+  </data>
+  <data name="Setup_Summary_TestModeLeft" xml:space="preserve">
+    <value>Der Testmodus ist noch eingeschaltet, aber der WinPods-Treiber ist nicht installiert. Schalten Sie den Testmodus unten aus, wenn Sie den Treiber nicht neu installieren möchten.</value>
+  </data>
+  <data name="Setup_Summary_NeedsTestMode" xml:space="preserve">
+    <value>Der Treiber ist installiert, aber Windows lädt ihn nur im Testmodus.</value>
+  </data>
+  <data name="Setup_Summary_ConnectOnce" xml:space="preserve">
+    <value>Verbinden Sie Ihre {0} einmal, damit Windows ihren Geräuschkontrolldienst findet.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist bereit. Wechseln Sie die Modi im WinPods-Fenster im Infobereich.</value>
+  </data>
+  <data name="Setup_Ready_NotSupported" xml:space="preserve">
+    <value>Der Treiber ist bereit, aber Ihre {0} unterstützen keine Geräuschkontrolle.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connect" xml:space="preserve">
+    <value>Der Treiber ist bereit. Verbinden Sie Ihre {0}, um die Geräuschkontrolle zu verwenden.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connecting" xml:space="preserve">
+    <value>Der Treiber ist bereit. WinPods verbindet sich mit der Geräuschkontrolle Ihrer {0}.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_RemoveTitle" xml:space="preserve">
+    <value>Treiber entfernen</value>
+    <comment>Undo row titles (page and sheet)</comment>
+  </data>
+  <data name="Setup_TurnOffTitle" xml:space="preserve">
+    <value>Testmodus ausschalten</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveDescription" xml:space="preserve">
+    <value>Entfernt den Treiber und sein Testzertifikat. Schalten Sie danach den Testmodus aus.</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffDescription" xml:space="preserve">
+    <value>Ohne den Treiber senkt der Testmodus nur den Schutz Ihres PCs. Das Ausschalten wird nach einem Neustart wirksam.</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveButton" xml:space="preserve">
+    <value>Treiber entfernen…</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffButton" xml:space="preserve">
+    <value>Testmodus ausschalten…</value>
+  </data>
+  <data name="Setup_Package_Download" xml:space="preserve">
+    <value>Laden Sie {0}.zip aus den WinPods-Releases, entpacken Sie die Datei und wählen Sie dann den Ordner aus.</value>
+    <comment>{0} = package name (WinPodsAap-x64-testsigned)</comment>
+  </data>
+  <data name="Setup_Package_Included" xml:space="preserve">
+    <value>In WinPods enthalten.</value>
+  </data>
+  <data name="Setup_Package_Invalid" xml:space="preserve">
+    <value>Dieser Ordner enthält das Treiberpaket nicht (WinPodsAap.inf, .sys und .cat). Wählen Sie den entpackten Ordner {0} aus.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_NoScript" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus, es enthält das Setup-Skript.</value>
+  </data>
+  <data name="Setup_TurnedOn" xml:space="preserve">
+    <value>Eingeschaltet</value>
+  </data>
+  <data name="Setup_TestMode_TurnsOff" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet.</value>
+  </data>
+  <data name="Setup_TestMode_IsOn" xml:space="preserve">
+    <value>Der Testmodus ist eingeschaltet. Solange er aktiv ist, zeigt Windows „Testmodus“ auf dem Desktop an.</value>
+    <comment>“Test Mode” = the watermark Windows shows; German Windows shows „Testmodus“</comment>
+  </data>
+  <data name="Setup_TestMode_TurnedOn" xml:space="preserve">
+    <value>Eingeschaltet. Wird beim Neustart von Windows wirksam.</value>
+  </data>
+  <data name="Setup_TestMode_SecureBootFirst" xml:space="preserve">
+    <value>Schalten Sie zuerst Secure Boot aus (Schritt 3).</value>
+  </data>
+  <data name="Setup_TestMode_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus, um den Testmodus einzuschalten. Schützt BitLocker Ihr Laufwerk, wird es vorher für die nächsten zwei Neustarts angehalten.</value>
+  </data>
+  <data name="Setup_Restart_Waiting" xml:space="preserve">
+    <value>Wartet auf Neustart</value>
+  </data>
+  <data name="Setup_Done" xml:space="preserve">
+    <value>Erledigt</value>
+    <comment>Step status</comment>
+  </data>
+  <data name="Setup_Restart_AfterStep4" xml:space="preserve">
+    <value>Nach Schritt 4</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOn" xml:space="preserve">
+    <value>Starten Sie Windows neu, um den Testmodus fertig einzuschalten, und installieren Sie dann hier den Treiber.</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOff" xml:space="preserve">
+    <value>Starten Sie Windows neu, um den Testmodus fertig auszuschalten.</value>
+  </data>
+  <data name="Setup_Restart_HintTestMode" xml:space="preserve">
+    <value>Windows läuft im Testmodus.</value>
+  </data>
+  <data name="Setup_Restart_HintDefault" xml:space="preserve">
+    <value>Windows übernimmt den Testmodus beim Neustart.</value>
+  </data>
+  <data name="Setup_Install_TurningOff" xml:space="preserve">
+    <value>Der Testmodus wird beim nächsten Neustart ausgeschaltet, Windows würde den Treiber also nicht laden.</value>
+  </data>
+  <data name="Setup_Install_RestartFirst" xml:space="preserve">
+    <value>Starten Sie Windows zuerst neu, um den Testmodus fertig einzuschalten.</value>
+  </data>
+  <data name="Setup_Install_TestModeFirst" xml:space="preserve">
+    <value>Schalten Sie zuerst den Testmodus ein und starten Sie Windows neu.</value>
+  </data>
+  <data name="Setup_Install_PackageFirst" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus (Schritt 1).</value>
+  </data>
+  <data name="Setup_Install_Installed" xml:space="preserve">
+    <value>Installiert. Installieren Sie erneut, um den Treiber zu aktualisieren; ältere WinPods-Testzertifikate werden ersetzt.</value>
+  </data>
+  <data name="Setup_Install_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus. Es fügt das Testzertifikat des Treibers den vertrauenswürdigen Stammzertifikaten von Windows hinzu und installiert den Treiber. „Treiber entfernen“ nimmt beides wieder heraus.</value>
+  </data>
+  <data name="Setup_Install_KeepFolder" xml:space="preserve">
+    <value>Behalten Sie diesen Ordner: „Treiber entfernen“ benötigt ihn.</value>
+  </data>
+  <data name="Setup_Remove_NotInstalled" xml:space="preserve">
+    <value>Der Treiber ist nicht installiert.</value>
+  </data>
+  <data name="Setup_Remove_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus. Entfernt den Treiber und alle WinPods-Testzertifikate aus den vertrauenswürdigen Stammzertifikaten.</value>
+  </data>
+  <data name="Setup_DisableTestMode_IsOff" xml:space="preserve">
+    <value>Der Testmodus ist ausgeschaltet.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus und hält BitLocker bei Bedarf vorher an. Wird nach einem Neustart von Windows wirksam.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Installed" xml:space="preserve">
+    <value>Die Geräuschkontrolle funktioniert dann nicht mehr. Entfernen Sie zuerst den Treiber, um alles vollständig zu entfernen.</value>
+  </data>
+  <data name="Setup_BitLocker_Suspended" xml:space="preserve">
+    <value>Angehalten</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncrypted" xml:space="preserve">
+    <value>Nicht verschlüsselt</value>
+  </data>
+  <data name="Setup_Unknown" xml:space="preserve">
+    <value>Unbekannt</value>
+  </data>
+  <data name="Setup_BitLocker_DoneHint" xml:space="preserve">
+    <value>Erledigt. Schützt BitLocker Ihr Laufwerk, ist es für die nächsten zwei Neustarts angehalten und wird danach automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncryptedHint" xml:space="preserve">
+    <value>Ihr Windows-Laufwerk ist nicht verschlüsselt, es gibt also nichts anzuhalten.</value>
+  </data>
+  <data name="Setup_BitLocker_SuspendedHint" xml:space="preserve">
+    <value>BitLocker ist angehalten und wird nach den nächsten Neustarts automatisch fortgesetzt. Halten Sie es erneut an, wenn Sie die Firmware-Einstellungen an einem anderen Tag ändern.</value>
+  </data>
+  <data name="Setup_BitLocker_OnHint" xml:space="preserve">
+    <value>BitLocker schützt Ihr Windows-Laufwerk. Wenn Sie Secure Boot aus- oder einschalten, fragt Windows beim nächsten Start nach dem 48-stelligen Wiederherstellungsschlüssel. Halten Sie BitLocker vorher für die nächsten zwei Neustarts an; es wird danach automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_BitLocker_UnknownHint" xml:space="preserve">
+    <value>Ist Ihr Laufwerk verschlüsselt (BitLocker oder Geräteverschlüsselung), kann Windows nach dem Aus- oder Einschalten von Secure Boot beim nächsten Start nach Ihrem Wiederherstellungsschlüssel fragen. Halten Sie den Schutz vorher an; er wird nach zwei Neustarts automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_Waiting" xml:space="preserve">
+    <value>Warten auf das PowerShell-Fenster mit Administratorrechten…</value>
+  </data>
+  <data name="Setup_Declined" xml:space="preserve">
+    <value>Sie haben die Administratorabfrage abgelehnt, daher wurde nichts geändert.</value>
+  </data>
+  <data name="Setup_PowerShellDidntStart" xml:space="preserve">
+    <value>Windows PowerShell wurde nicht gestartet.</value>
+  </data>
+  <data name="Setup_Fail_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker konnte nicht angehalten werden.</value>
+  </data>
+  <data name="Setup_Fail_EnableTestMode" xml:space="preserve">
+    <value>Der Testmodus konnte nicht eingeschaltet werden.</value>
+  </data>
+  <data name="Setup_Fail_InstallDriver" xml:space="preserve">
+    <value>Der Treiber konnte nicht installiert werden.</value>
+  </data>
+  <data name="Setup_Fail_RemoveDriver" xml:space="preserve">
+    <value>Der Treiber konnte nicht entfernt werden.</value>
+  </data>
+  <data name="Setup_Fail_DisableTestMode" xml:space="preserve">
+    <value>Der Testmodus konnte nicht ausgeschaltet werden.</value>
+  </data>
+  <data name="Setup_Fail_OldScript" xml:space="preserve">
+    <value>Das Setup-Skript wurde vor dem Start beendet. Das Treiberpaket stammt möglicherweise von einer älteren WinPods-Version.</value>
+  </data>
+  <data name="Setup_Fail_ExitCode" xml:space="preserve">
+    <value>Das Setup-Skript wurde mit dem Exitcode {0} beendet.</value>
+    <comment>{0} = exit code</comment>
+  </data>
+  <data name="Setup_Next_PackageIncomplete" xml:space="preserve">
+    <value>Wählen Sie den entpackten Ordner {0} aus.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_CertificateInvalid" xml:space="preserve">
+    <value>Laden Sie {0}.zip erneut herunter.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_SecureBootOn" xml:space="preserve">
+    <value>Halten Sie BitLocker an, schalten Sie Secure Boot in den Firmware-Einstellungen Ihres PCs aus und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Next_BitLockerOn" xml:space="preserve">
+    <value>Halten Sie BitLocker an (Schritt 2) und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Next_BitLockerManual" xml:space="preserve">
+    <value>Ist Ihr Laufwerk verschlüsselt, halten Sie BitLocker unter Systemsteuerung &gt; BitLocker-Laufwerkverschlüsselung an und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Done_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker ist für die nächsten zwei Neustarts angehalten. Sie können Secure Boot jetzt in den Firmware-Einstellungen ändern.</value>
+  </data>
+  <data name="Setup_Done_EnableTestMode" xml:space="preserve">
+    <value>Der Testmodus ist eingeschaltet. Starten Sie Windows neu und installieren Sie dann hier den Treiber.</value>
+  </data>
+  <data name="Setup_Done_InstallWaiting" xml:space="preserve">
+    <value>Der Treiber ist installiert. Die Geräuschkontrolle wird aktiv, sobald Windows Ihre {0} findet; verbinden Sie sie gegebenenfalls.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Done_Install" xml:space="preserve">
+    <value>Der Treiber ist installiert.</value>
+  </data>
+  <data name="Setup_Done_Remove" xml:space="preserve">
+    <value>Der Treiber und seine Testzertifikate wurden entfernt.</value>
+  </data>
+  <data name="Setup_Done_DisableTestMode" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet. Schalten Sie danach Secure Boot in den Firmware-Einstellungen wieder ein.</value>
+  </data>
+  <data name="Setup_Done_TestModeStillOn" xml:space="preserve">
+    <value>Der Testmodus ist noch eingeschaltet: Schalten Sie ihn unten aus, wenn Sie den Treiber nicht neu installieren möchten.</value>
+  </data>
+  <data name="Setup_Done_LegacyCerts" xml:space="preserve">
+    <value>Testzertifikate älterer WinPods-Versionen sind weiterhin vertrauenswürdig; „Protokoll öffnen“ listet sie auf.</value>
+  </data>
+  <data name="Setup_ScriptMessage" xml:space="preserve">
+    <value>Meldung des Setup-Skripts (Englisch):</value>
+    <comment>Heading above install.ps1's own message, which is always English (shown only when the UI language isn't English)</comment>
+  </data>
+  <data name="Setup_OpenLog" xml:space="preserve">
+    <value>Protokoll öffnen</value>
+  </data>
+  <data name="Setup_OpenLog_Name" xml:space="preserve">
+    <value>Setup-Protokoll öffnen</value>
+    <comment>Automation name of the Open Log link</comment>
+  </data>
+  <data name="Setup_DoneButton" xml:space="preserve">
+    <value>Fertig</value>
+    <comment>Closes the sheet (Esc)</comment>
+  </data>
+  <data name="Setup_Experimental" xml:space="preserve">
+    <value>Experimentell</value>
+    <comment>Tag next to the sheet title</comment>
+  </data>
+  <data name="Setup_Intro" xml:space="preserve">
+    <value>Um unter Windows zwischen Geräuschunterdrückung und Transparenzmodus zu wechseln, ist der experimentelle WinPods-Bluetooth-Treiber nötig. Microsoft hat ihn nicht signiert, daher lädt Windows ihn nur im Testmodus – einer Entwicklereinstellung, die den Schutz Ihres PCs vor schädlichen Treibern senkt. Alles andere in WinPods funktioniert ohne ihn.</value>
+  </data>
+  <data name="Setup_BeforeYouStart" xml:space="preserve">
+    <value>Bevor Sie beginnen</value>
+  </data>
+  <data name="Setup_Risk_Security" xml:space="preserve">
+    <value>Senkt die Sicherheit von Windows</value>
+  </data>
+  <data name="Setup_Risk_Security_Desc" xml:space="preserve">
+    <value>Im Testmodus lädt Windows jeden testsignierten Treiber, nicht nur den von WinPods. Der Anti-Cheat mancher Spiele startet dann nicht. Verwenden Sie ihn nicht auf einem Arbeits- oder Schul-PC.</value>
+  </data>
+  <data name="Setup_Risk_Certificate" xml:space="preserve">
+    <value>Fügt ein vertrauenswürdiges Stammzertifikat hinzu</value>
+  </data>
+  <data name="Setup_Risk_Certificate_Desc" xml:space="preserve">
+    <value>Die Installation fügt das Testzertifikat des Treibers den „Vertrauenswürdigen Stammzertifizierungsstellen“ und „Vertrauenswürdigen Herausgebern“ dieses PCs hinzu. „Treiber entfernen“ nimmt es zusammen mit allen älteren WinPods-Testzertifikaten wieder heraus.</value>
+    <comment>Store names as German Windows shows them</comment>
+  </data>
+  <data name="Setup_Risk_Watermark" xml:space="preserve">
+    <value>Windows zeigt ein Wasserzeichen</value>
+  </data>
+  <data name="Setup_Risk_Watermark_Desc" xml:space="preserve">
+    <value>„Testmodus“ steht in der Ecke des Desktops, solange der Testmodus eingeschaltet ist.</value>
+  </data>
+  <data name="Setup_Risk_Undo" xml:space="preserve">
+    <value>Sie können das rückgängig machen</value>
+  </data>
+  <data name="Setup_Risk_Undo_Desc" xml:space="preserve">
+    <value>Entfernen Sie unter „Rückgängig machen“ den Treiber und schalten Sie den Testmodus aus, starten Sie neu und schalten Sie dann Secure Boot wieder ein.</value>
+  </data>
+  <data name="Setup_GuideLink" xml:space="preserve">
+    <value>Anleitung zum manuellen Installieren und Entfernen lesen</value>
+  </data>
+  <data name="Setup_Steps" xml:space="preserve">
+    <value>Schritte</value>
+  </data>
+  <data name="Setup_Step1" xml:space="preserve">
+    <value>1. Treiberpaket besorgen</value>
+  </data>
+  <data name="Setup_ReleasesLink" xml:space="preserve">
+    <value>WinPods-Releases öffnen</value>
+  </data>
+  <data name="Setup_ChooseFolder" xml:space="preserve">
+    <value>Ordner auswählen…</value>
+  </data>
+  <data name="Setup_ChooseFolderTitle" xml:space="preserve">
+    <value>Entpackten Ordner {0} auswählen</value>
+    <comment>Title of the folder dialog; {0} = package name</comment>
+  </data>
+  <data name="Setup_Step2" xml:space="preserve">
+    <value>2. BitLocker anhalten</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink" xml:space="preserve">
+    <value>Wiederherstellungsschlüssel finden</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink_Help" xml:space="preserve">
+    <value>Öffnet aka.ms/myrecoverykey in Ihrem Browser.</value>
+  </data>
+  <data name="Setup_RecoveryKeyAfter" xml:space="preserve">
+    <value> (aka.ms/myrecoverykey), bevor Sie Firmware-Einstellungen ändern.</value>
+    <comment>Follows the "Find your recovery key" link (starts with a space)</comment>
+  </data>
+  <data name="Setup_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker anhalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step3" xml:space="preserve">
+    <value>3. Secure Boot ausschalten</value>
+  </data>
+  <data name="Setup_Step3_Desc" xml:space="preserve">
+    <value>Secure Boot sorgt dafür, dass nur vertrauenswürdige Software mit Ihrem PC startet, und solange es eingeschaltet ist, schaltet Windows den Testmodus nicht ein. Schalten Sie es in den Firmware-Einstellungen (UEFI) Ihres PCs aus; wie das geht, hängt vom Hersteller ab. Schalten Sie es wieder ein, wenn Sie den Treiber nicht mehr verwenden.</value>
+  </data>
+  <data name="Setup_Step4" xml:space="preserve">
+    <value>4. Testmodus einschalten</value>
+  </data>
+  <data name="Setup_EnableTestMode" xml:space="preserve">
+    <value>Testmodus einschalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step5" xml:space="preserve">
+    <value>5. Windows neu starten</value>
+  </data>
+  <data name="Setup_Step6" xml:space="preserve">
+    <value>6. Treiber installieren</value>
+  </data>
+  <data name="Setup_InstallDriver" xml:space="preserve">
+    <value>Treiber installieren</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_StepsFooter" xml:space="preserve">
+    <value>Schaltflächen mit Schild fragen nach Administratorrechten. Die Windows-Abfrage nennt „Windows PowerShell“: Das ist das Setup-Skript von WinPods. Ein PowerShell-Fenster öffnet sich und schließt sich wieder, wenn es fertig ist.</value>
+  </data>
+  <data name="Setup_RemoveDriver" xml:space="preserve">
+    <value>Treiber entfernen</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_DisableTestMode" xml:space="preserve">
+    <value>Testmodus ausschalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_UndoFooter" xml:space="preserve">
+    <value>Starten Sie danach Windows neu und schalten Sie Secure Boot in den Firmware-Einstellungen Ihres PCs wieder ein.</value>
+  </data>
+  <data name="Setup_ChoosePackageFirst" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus.</value>
+  </data>
+  <data name="Setup_ScriptMissing" xml:space="preserve">
+    <value>{0} wurde in {1} nicht gefunden. Laden Sie das Treiberpaket erneut herunter.</value>
+    <comment>{0} = install.ps1, {1} = folder path</comment>
+  </data>
+  <data name="Setup_OutdatedScript" xml:space="preserve">
+    <value>Das Setup-Skript in diesem Treiberpaket stammt von einer älteren WinPods-Version. Laden Sie das aktuelle Treiberpaket aus den WinPods-Releases herunter.</value>
+  </data>
 </root>

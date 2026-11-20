@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
+using WinPods.App.Resources;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Diagnostics;
 
@@ -20,9 +21,6 @@ public sealed class WindowsDriverSetup : IDriverSetupService
     private const string ControlKey = @"SYSTEM\CurrentControlSet\Control";
     private const string SecureBootKey = @"SYSTEM\CurrentControlSet\Control\SecureBoot\State";
     private const int ErrorCancelled = 1223; // the user declined the UAC prompt
-
-    private const string OutdatedScript =
-        "The setup script in this driver package is from an older WinPods version. Download the current driver package from the WinPods releases.";
 
     private static readonly string[] PackageFiles = { "WinPodsAap.inf", "WinPodsAap.sys", "WinPodsAap.cat" };
 
@@ -89,7 +87,7 @@ public sealed class WindowsDriverSetup : IDriverSetupService
     public async Task<DriverActionResult> RunAsync(DriverAction action, string? packageFolder)
     {
         if (InstallScript.NeedsPackage(action) && packageFolder is null)
-            return new DriverActionResult(DriverActionOutcome.NotStarted, Message: "Choose the driver package first.");
+            return new DriverActionResult(DriverActionOutcome.NotStarted, Message: L.Get("Setup_ChoosePackageFirst"));
 
         var script = FindScript(packageFolder, out var problem);
         if (script is null)
@@ -111,7 +109,7 @@ public sealed class WindowsDriverSetup : IDriverSetupService
         {
             using var process = Process.Start(start);
             if (process is null)
-                return new DriverActionResult(DriverActionOutcome.NotStarted, Message: "Windows PowerShell didn't start.");
+                return new DriverActionResult(DriverActionOutcome.NotStarted, Message: L.Get("Setup_PowerShellDidntStart"));
 
             await process.WaitForExitAsync().ConfigureAwait(false);
             var exitCode = process.ExitCode;
@@ -161,20 +159,20 @@ public sealed class WindowsDriverSetup : IDriverSetupService
 
         if (packageFolder is null)
         {
-            problem = "Choose the driver package first; the setup script comes with it.";
+            problem = L.Get("Setup_NoScript");
             return null;
         }
 
         var script = Path.Combine(packageFolder, InstallScript.FileName);
         if (!File.Exists(script))
         {
-            problem = $"{InstallScript.FileName} wasn't found in {packageFolder}. Download the driver package again.";
+            problem = L.Format("Setup_ScriptMissing", InstallScript.FileName, packageFolder);
             return null;
         }
 
         if (!InstallScript.IsCompatible(script))
         {
-            problem = OutdatedScript;
+            problem = L.Get("Setup_OutdatedScript");
             return null;
         }
 

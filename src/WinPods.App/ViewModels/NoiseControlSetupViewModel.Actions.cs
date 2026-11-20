@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinPods.App.Controls;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Diagnostics;
 
@@ -8,7 +9,9 @@ namespace WinPods.App.ViewModels;
 
 // Running the elevated steps and reporting their outcome next to Done: the script's own result line (WINPODS_RESULT),
 // put in the sheet's words, plus "Open Log" for the transcript. The result line is a live region, so screen readers
-// announce "waiting…" and the outcome without focus moving.
+// announce "waiting…" and the outcome without focus moving. install.ps1 writes English: in English its message is part
+// of the outcome; in other languages the outcome is the sheet's own (localized) text and the script's message is shown
+// as it is under a localized heading (ResultDetails).
 public sealed partial class NoiseControlSetupViewModel
 {
     private const string GuideUri = "https://github.com/Simpsi/winpods/blob/main/docs/DRIVER.md#5-install-test-signing-development-machines-only";
@@ -31,7 +34,14 @@ public sealed partial class NoiseControlSetupViewModel
     [NotifyCanExecuteChangedFor(nameof(OpenLogCommand))]
     private string? _resultLogPath;
 
+    /// <summary>install.ps1's own (English) message when the UI language isn't English; empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResultDetails))]
+    private string _resultDetails = string.Empty;
+
     public bool HasResult => !string.IsNullOrEmpty(ResultMessage);
+
+    public bool HasResultDetails => !string.IsNullOrEmpty(ResultDetails);
 
     public bool HasResultLog => ResultLogPath is not null;
 
@@ -84,7 +94,7 @@ public sealed partial class NoiseControlSetupViewModel
     private async Task RunAsync(DriverAction action)
     {
         IsBusy = true;
-        ShowResult(StatusLevel.Neutral, "Waiting for the administrator PowerShell window to finish…", logPath: null);
+        ShowResult(StatusLevel.Neutral, L.Get("Setup_Waiting"), logPath: null);
         DriverActionResult result;
         try
         {
@@ -121,86 +131,97 @@ public sealed partial class NoiseControlSetupViewModel
     private void ShowOutcome(DriverAction action, DriverActionResult result)
     {
         var scriptText = InstallScript.ForDisplay(result.Message);
+        // The script's message is English: inline in English, under its own heading in other languages.
+        var inline = L.IsEnglish ? scriptText : string.Empty;
+        var details = L.IsEnglish ? null : scriptText;
         switch (result.Outcome)
         {
             case DriverActionOutcome.Cancelled:
-                ShowResult(StatusLevel.Neutral, "You declined the administrator prompt, so nothing was changed.", logPath: null);
+                ShowResult(StatusLevel.Neutral, L.Get("Setup_Declined"), logPath: null);
                 break;
             case DriverActionOutcome.NotStarted:
+                // Not the script's text: WinPods' own reason (localized) or the system's error message.
                 ShowResult(StatusLevel.Warning,
-                    $"Couldn't {ActionPhrase(action)}. {result.Message ?? "Windows PowerShell didn't start."}", logPath: null);
+                    $"{FailureLead(action)} {result.Message ?? L.Get("Setup_PowerShellDidntStart")}", logPath: null);
                 break;
             case DriverActionOutcome.Failed:
-                ShowResult(StatusLevel.Warning, FailureMessage(action, result, scriptText), result.LogPath);
+                ShowResult(StatusLevel.Warning, FailureMessage(action, result, scriptText, inline), result.LogPath, details);
                 break;
             default:
-                var message = SuccessMessage(action, scriptText);
+                var message = SuccessMessage(action, inline);
                 if (InstallScript.KeptLegacyCertificates(result.Message))
-                    message += " Test certificates of older WinPods releases are still trusted; Open Log lists them.";
-                ShowResult(StatusLevel.Positive, message, result.LogPath);
+                    message += " " + L.Get("Setup_Done_LegacyCerts");
+                ShowResult(StatusLevel.Positive, message, result.LogPath, details);
                 break;
         }
     }
 
-    private static string ActionPhrase(DriverAction action) => action switch
+    /// <summary>"Couldn't install the driver." for each action.</summary>
+    private static string FailureLead(DriverAction action) => action switch
     {
-        DriverAction.SuspendBitLocker => "suspend BitLocker",
-        DriverAction.EnableTestMode => "turn on test mode",
-        DriverAction.InstallDriver => "install the driver",
-        DriverAction.RemoveDriver => "remove the driver",
-        _ => "turn off test mode",
+        DriverAction.SuspendBitLocker => L.Get("Setup_Fail_SuspendBitLocker"),
+        DriverAction.EnableTestMode => L.Get("Setup_Fail_EnableTestMode"),
+        DriverAction.InstallDriver => L.Get("Setup_Fail_InstallDriver"),
+        DriverAction.RemoveDriver => L.Get("Setup_Fail_RemoveDriver"),
+        _ => L.Get("Setup_Fail_DisableTestMode"),
     };
 
-    /// <summary>"Couldn't …." + the script's explanation + what to do in this sheet. "Open Log" has the rest.</summary>
-    private string FailureMessage(DriverAction action, DriverActionResult result, string scriptText)
+    /// <summary>
+    /// "Couldn't …." + the explanation + what to do in this sheet. "Open Log" has the rest. <paramref name="inline"/>
+    /// is the script's message when it belongs in the sentence (English), else empty; without it the sheet explains.
+    /// </summary>
+    private string FailureMessage(DriverAction action, DriverActionResult result, string scriptText, string inline)
     {
         var code = (InstallExitCode)result.ExitCode;
-        var detail = scriptText.Length > 0 ? scriptText
+        var detail = inline.Length > 0 ? inline
+            : scriptText.Length > 0 ? string.Empty // shown under its heading
             : code == InstallExitCode.Unexpected && result.LogPath is null
                 // PowerShell couldn't bind the parameters (an older script) or the script never ran elevated.
-                ? "The setup script stopped before it started. The driver package may be from an older WinPods version."
-            : $"The setup script stopped with exit code {result.ExitCode}.";
+                ? L.Get("Setup_Fail_OldScript")
+            : L.Format("Setup_Fail_ExitCode", result.ExitCode);
         var next = code switch
         {
-            InstallExitCode.PackageIncomplete => $" Choose the extracted {PackageName} folder.",
-            InstallExitCode.CertificateInvalid => $" Download {PackageName}.zip again.",
-            InstallExitCode.TestModeOff => " Turn on test mode and restart Windows first.",
-            InstallExitCode.SecureBootOn => " Suspend BitLocker, turn off Secure Boot in your PC's firmware settings, then try again.",
-            InstallExitCode.BitLockerOn => " Suspend BitLocker (step 2), then try again.",
+            InstallExitCode.PackageIncomplete => L.Format("Setup_Next_PackageIncomplete", PackageName),
+            InstallExitCode.CertificateInvalid => L.Format("Setup_Next_CertificateInvalid", PackageName),
+            InstallExitCode.TestModeOff => L.Get("Setup_Install_TestModeFirst"),
+            InstallExitCode.SecureBootOn => L.Get("Setup_Next_SecureBootOn"),
+            InstallExitCode.BitLockerOn => L.Get("Setup_Next_BitLockerOn"),
             InstallExitCode.BitLockerUnknown or InstallExitCode.BitLockerSuspendFailed
-                when !detail.Contains("Control Panel", StringComparison.OrdinalIgnoreCase)
-                => " If your drive is encrypted, suspend BitLocker in Control Panel > BitLocker Drive Encryption, then try again.",
+                when !scriptText.Contains("Control Panel", StringComparison.OrdinalIgnoreCase)
+                => L.Get("Setup_Next_BitLockerManual"),
             _ => string.Empty,
         };
-        return $"Couldn't {ActionPhrase(action)}. {detail}{next}";
+        return string.Join(" ", new[] { FailureLead(action), detail, next }.Where(part => part.Length > 0));
     }
 
-    private string SuccessMessage(DriverAction action, string scriptText)
+    /// <param name="inline">The script's message when it is the outcome (English), else empty: the sheet's own text.</param>
+    private string SuccessMessage(DriverAction action, string inline)
     {
-        var text = scriptText.Length > 0 ? scriptText : action switch
+        var text = inline.Length > 0 ? inline : action switch
         {
-            DriverAction.SuspendBitLocker =>
-                "BitLocker is suspended for the next two restarts. You can change Secure Boot in your firmware settings now.",
-            DriverAction.EnableTestMode => "Test mode is turned on. Restart Windows, then come back to install the driver.",
+            DriverAction.SuspendBitLocker => L.Get("Setup_Done_SuspendBitLocker"),
+            DriverAction.EnableTestMode => L.Get("Setup_Done_EnableTestMode"),
             DriverAction.InstallDriver => _status is { ServiceFound: false }
-                ? $"The driver is installed. Noise control turns on once Windows finds your {_modelName}; connect them if they aren't."
-                : "The driver is installed.",
-            DriverAction.RemoveDriver => "The driver and its test certificates are removed.",
-            _ => "Test mode turns off when you restart Windows. Then turn Secure Boot back on in your firmware settings.",
+                ? L.Format("Setup_Done_InstallWaiting", _modelName)
+                : L.Get("Setup_Done_Install"),
+            DriverAction.RemoveDriver => L.Get("Setup_Done_Remove"),
+            _ => L.Get("Setup_Done_DisableTestMode"),
         };
 
         if (action == DriverAction.RemoveDriver && _status is { TestModeActive: true } && _setup.PendingTestMode != false)
-            text += " Test mode is still on: turn it off below if you don't plan to reinstall.";
+            text += " " + L.Get("Setup_Done_TestModeStillOn");
         return text;
     }
 
     /// <summary>
     /// Clears first, so the same message twice (e.g. declining UAC again) is announced again, and the indicator is
-    /// laid out before <c>LiveRegion.Announce</c> raises its event.
+    /// laid out before <c>LiveRegion.Announce</c> raises its event. <paramref name="details"/>: install.ps1's English
+    /// message, shown under a heading when the UI language isn't English.
     /// </summary>
-    private void ShowResult(StatusLevel level, string message, string? logPath)
+    private void ShowResult(StatusLevel level, string message, string? logPath, string? details = null)
     {
         ResultMessage = string.Empty;
+        ResultDetails = details ?? string.Empty;
         ResultLogPath = logPath;
         ResultLevel = level;
         ResultMessage = message;
