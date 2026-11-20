@@ -268,7 +268,7 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, _hotkey, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {
