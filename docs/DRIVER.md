@@ -314,7 +314,7 @@ PowerShell** (5.1, the one `runas` starts); it keeps `#Requires -RunAsAdministra
 4. Pair the AirPods in Settings and connect them once. Device Manager then shows a devnode
    `BTHENUM\{74EC2172-0BAD-4D01-8F77-997B2BE0722A}_VID&0001004C_PID&…` without a driver.
 5. `.\install.ps1`. The script first checks that `WinPodsAap.cer` signed `WinPodsAap.cat`; it refuses to trust
-   any other certificate. It then removes every older WinPods test certificate (§5.5), trusts
+   any other certificate. It then removes the older WinPods test certificates it can prove are WinPods' (§5.5), trusts
    `WinPodsAap.cer` in `LocalMachine\Root` and `LocalMachine\TrustedPublisher`, and runs
    `pnputil /add-driver WinPodsAap.inf /install`. Last, it lists the AAP devnodes and the driver each one uses.
 6. Check that Device Manager shows "WinPods AAP (AirPods accessory protocol)" under *Bluetooth* without an
@@ -328,7 +328,8 @@ To install a newer build, repeat step 5.
    - checks BitLocker first; if that check refuses, nothing is removed,
    - removes every `WinPodsAap.inf` package: `Get-WindowsDriver` finds the `oemNN.inf`, then
      `pnputil /delete-driver oemNN.inf /uninstall /force` removes it,
-   - removes every WinPods test certificate,
+   - removes the WinPods test certificates (§5.5). If you installed a released package (`v0.1.0-alpha.2`)
+     with an older script, add `-RemoveLegacyWinPodsCerts` to remove its certificate too,
    - runs `bcdedit /set testsigning off`. If removing the driver failed, it skips this and leaves the boot
      configuration unchanged.
 2. Restart, then turn Secure Boot back on in the firmware settings. BitLocker resumes by itself after the
@@ -343,7 +344,8 @@ To install a newer build, repeat step 5.
 | *(no action switch)* | **Install** (§5.1 step 5). Needs test mode (exit 20 otherwise) and a complete package. |
 | `-EnableTestSigning` | `bcdedit /set testsigning on`, nothing else. Does nothing (exit 0) if the current boot is already in test mode. Exit 21 while Secure Boot is on. Runs the BitLocker check first. Restart afterwards. |
 | `-DisableTestSigning` | `bcdedit /set testsigning off`, after the BitLocker check. Does nothing (exit 0) if Secure Boot is on and test mode is not active, because Windows ignores test signing then. Restart afterwards and turn Secure Boot back on. |
-| `-Uninstall` | Removes all `WinPodsAap.inf` packages and all WinPods test certificates. With `-DisableTestSigning`, the same run turns test mode off afterwards. |
+| `-Uninstall` | Removes all `WinPodsAap.inf` packages and the provably-WinPods test certificates (§5.5). With `-DisableTestSigning`, the same run turns test mode off afterwards. |
+| `-RemoveLegacyWinPodsCerts` | Only with install or `-Uninstall`: also remove the certificates of released WinPods packages, matched by their hardcoded thumbprints (§5.5). Without it they are listed as "not removed (use -RemoveLegacyWinPodsCerts)", and the result message says how many were kept. |
 | `-SuspendBitLocker` | With `-EnableTestSigning` / `-DisableTestSigning`: suspend BitLocker for the next **2** restarts before `bcdedit` runs (`Suspend-BitLocker -RebootCount 2`, or `manage-bde -protectors -disable C: -RebootCount 2`). An existing suspension is renewed. **On its own:** only suspend, e.g. before you change Secure Boot in the firmware. |
 | `-IUnderstandBitLockerRisk` | Only with `-EnableTestSigning` / `-DisableTestSigning`: continue when the BitLocker status **cannot be determined**. It never overrides a drive that is known to be protected. |
 | `-PackageDir <folder>` | Package folder. Default: the script's folder. Required for install. `-Uninstall` uses it, if it exists, to recognize that build's certificate. The other actions ignore it. |
@@ -355,12 +357,14 @@ To install a newer build, repeat step 5.
 
 - Exactly one action.
 - On the two test mode actions, optionally `-SuspendBitLocker`, `-IUnderstandBitLockerRisk`, or both.
+- On install and `-Uninstall`, optionally `-RemoveLegacyWinPodsCerts`.
 - `-PackageDir`, `-LogPath`, `-PauseOnError` and `-WhatIf` on any action.
 - `-Uninstall -DisableTestSigning` is the one combined action.
 
 Everything else exits with 2. Examples: `-EnableTestSigning -DisableTestSigning`,
-`-EnableTestSigning -Uninstall`, `-IUnderstandBitLockerRisk` without a test mode action, or
-`-Uninstall -SuspendBitLocker` without `-DisableTestSigning`.
+`-EnableTestSigning -Uninstall`, `-IUnderstandBitLockerRisk` without a test mode action,
+`-Uninstall -SuspendBitLocker` without `-DisableTestSigning`, or `-RemoveLegacyWinPodsCerts` with
+`-EnableTestSigning`, with `-DisableTestSigning` alone, or with `-SuspendBitLocker` alone.
 
 ### 5.4 Result line, log and exit codes
 
@@ -413,21 +417,34 @@ decrypted drive and a suspended one.
 ### 5.5 Test certificates
 
 The WDK test-signs every CI build with a new self-signed certificate,
-`CN="WDKTestCert runneradmin,<FILETIME>"`. `runneradmin` is the GitHub runner account; this was checked on
-the `v0.1.0-alpha.1` and `alpha.2` packages. The private key dies with the runner. Trusting the
-certificate as a root on a dev machine is acceptable for testing. **It is not a distribution mechanism.**
+`CN="WDKTestCert runneradmin,<FILETIME>"`. `runneradmin` is the GitHub runner account. The private key dies
+with the runner. Trusting the certificate as a root on a dev machine is acceptable for testing. **It is not a
+distribution mechanism.**
 
-Install and `-Uninstall` remove from `LocalMachine\Root` and `LocalMachine\TrustedPublisher` every
-certificate that
+Other projects built on GitHub-hosted Windows runners get the same kind of subject. The script therefore
+removes only certificates it can prove are WinPods'. It looks in `LocalMachine\Root` and
+`LocalMachine\TrustedPublisher` and lists every match in the log with its action and reason:
 
-1. signed this package's catalog or a `WinPodsAap.inf` package in the driver store,
-2. has the friendly name `WinPods AAP test certificate`, which the script gives every certificate it trusts,
-   or
-3. is self-signed with the subject `WDKTestCert runneradmin,<digits>` (all builds published so far).
+| Certificate | Default | With `-RemoveLegacyWinPodsCerts` |
+|---|---|---|
+| Signed this package's catalog, or a `WinPodsAap.inf` package in the driver store | removed | removed |
+| Has the friendly name `WinPods AAP test certificate`, which the script gives every certificate it trusts | removed | removed |
+| Signer of a released WinPods package, matched by thumbprint (below) | listed as "not removed (use -RemoveLegacyWinPodsCerts)" | removed |
+| Any other self-signed `WDKTestCert runneradmin,<digits>` certificate | listed as "not provably WinPods; not removed" | listed, not removed |
 
-Install keeps the certificate it is about to trust. Rule 3 also matches WDK test certificates of other
-projects built on GitHub-hosted Windows runners. The log lists every removed certificate with the rule that
-matched it.
+Install never removes the certificate it is about to trust. Reinstalling a newer build still replaces the
+previous build's certificate, because the previous package is in the driver store (rule 1).
+
+Signers of the released driver packages, read from each release zip's `.cer` and checked against its `.cat`.
+`v0.1.0-alpha.1` shipped no driver package.
+
+| Release package | Subject | Thumbprint (SHA-1) |
+|---|---|---|
+| `v0.1.0-alpha.2` x64 | `WDKTestCert runneradmin,134395985897874732` | `2924E615707C84D918C71CEA3A123B5ED814CD7B` |
+| `v0.1.0-alpha.2` ARM64 | `WDKTestCert runneradmin,134395985863530623` | `A5A1B548561EC11C69E52689342FF71DF110F2B1` |
+
+Older installers trusted these certificates without the friendly name. Packages from this version on are
+marked when they are trusted, so later releases don't need entries here.
 
 ### 5.6 CI checks
 
@@ -439,9 +456,17 @@ The `install-script` job in `driver.yml` runs on Windows PowerShell 5.1:
   on the disposable, elevated runner.
 
 The test script covers usage errors, package and certificate checks, and `-WhatIf` runs of every boot path.
-It also runs a real `-Uninstall`. That uninstall must remove the package's CI certificate and a marked
-certificate, and must keep unrelated certificates. Each run must end with a `WINPODS_RESULT` line that
-matches its exit code and appears in its log.
+It also runs real uninstalls against these certificates:
+
+- a marked certificate,
+- the build's own CI certificate,
+- the real `v0.1.0-alpha.2` x64 certificate, which the job downloads from the release,
+- a `WDKTestCert someone,…` decoy and an unrelated certificate.
+
+The default uninstall must remove only the marked certificate. With `-PackageDir` pointing at the package,
+the CI certificate goes too. The alpha.2 certificate goes only with `-RemoveLegacyWinPodsCerts`. The decoys
+survive every run. Each run must end with a `WINPODS_RESULT` line that matches its exit code and appears in
+its log.
 
 ## 6. Risks
 
