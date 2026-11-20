@@ -40,6 +40,12 @@ namespace WinPods.Core.Services;
 /// setup, a disconnect or a device change, and Dispose cancels a pending retry. While the transport is unavailable
 /// nothing is retried: its return starts a session right away.
 /// </para>
+/// <para>
+/// Noise control availability, <see cref="DeviceState.NoiseControlUnavailableReason"/> and
+/// <see cref="DeviceState.NoiseControlUnavailableKind"/> are always decided together, by the first matching rule of
+/// <see cref="GetNoiseControlAvailability_NoLock"/>: DriverNotInstalled &gt; ServiceNotFound &gt; NotSupportedByModel &gt;
+/// NotConnected &gt; Connecting &gt; Other. The kind is None exactly when noise control is available.
+/// </para>
 /// </remarks>
 public sealed class DeviceManager : IDeviceManager
 {
@@ -88,6 +94,7 @@ public sealed class DeviceManager : IDeviceManager
     private NoiseControlMode? _defaultNoiseControl;
     private bool _transportAvailable;
     private string? _transportUnavailableReason;
+    private AapUnavailableKind _transportUnavailableKind;
     private MicrophoneUsage _microphone = MicrophoneUsage.Idle;
 
     private ConnectedDevice? _device;
@@ -809,6 +816,7 @@ public sealed class DeviceManager : IDeviceManager
     {
         _transportAvailable = transport.Available;
         _transportUnavailableReason = transport.UnavailableReason;
+        _transportUnavailableKind = transport.UnavailableKind;
     }
 
     /// <summary>
@@ -859,10 +867,12 @@ public sealed class DeviceManager : IDeviceManager
 
         if (_device is null)
         {
+            var disconnected = GetNoiseControlAvailability_NoLock(AirPodsModel.Unknown, capabilities: null);
             return new DeviceState
             {
                 Microphone = _microphone,
-                NoiseControlUnavailableReason = _transportAvailable ? null : TransportReason_NoLock(),
+                NoiseControlUnavailableReason = disconnected.Reason,
+                NoiseControlUnavailableKind = disconnected.Kind,
             };
         }
 
@@ -883,7 +893,7 @@ public sealed class DeviceManager : IDeviceManager
         if (_aapEar is { } ear && MapEarDetection(ear, capabilities.HasSingleBattery) is var aapWear && aapWear != WearState.Unknown)
             wear = aapWear;
 
-        var (available, reason) = GetNoiseControlAvailability_NoLock(model, capabilities);
+        var noiseControl = GetNoiseControlAvailability_NoLock(model, capabilities);
 
         return new DeviceState
         {
@@ -893,33 +903,76 @@ public sealed class DeviceManager : IDeviceManager
             Battery = battery,
             Wear = wear,
             NoiseControl = _aapNoiseControl,
-            NoiseControlAvailable = available,
-            NoiseControlUnavailableReason = reason,
+            NoiseControlAvailable = noiseControl.Available,
+            NoiseControlUnavailableReason = noiseControl.Reason,
+            NoiseControlUnavailableKind = noiseControl.Kind,
             Microphone = _microphone,
             LastAdvertisement = broadcast?.SeenAt,
             ContainerId = ContainerIds.Normalize(_device.ContainerId),
         };
     }
 
-    private (bool Available, string? Reason) GetNoiseControlAvailability_NoLock(AirPodsModel model, ModelCapabilities capabilities)
+    /// <summary>
+    /// Whether noise control can be used and, if not, the reason text and its kind, decided together so they never
+    /// disagree. The first matching rule wins:
+    /// <list type="number">
+    /// <item>Transport unavailable with kind DriverNotInstalled or ServiceNotFound: that kind with the transport's text,
+    /// also while no device is connected (the UI offers setup before the AirPods connect).</item>
+    /// <item>The connected model is known and has no noise control: NotSupportedByModel.</item>
+    /// <item>No device connected: NotConnected. The text stays the transport's while it is unavailable, null otherwise.</item>
+    /// <item>Session starting or retry pending: Connecting.</item>
+    /// <item>Transport unavailable for any other reason (including an undefined or None kind): Other with its text.
+    /// Without a transport there is no session either, but the transport is the cause.</item>
+    /// <item>No session: NotConnected.</item>
+    /// <item>Session ready: available, kind None.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="capabilities">Capabilities of <paramref name="model"/>; null while no device is connected.</param>
+    private NoiseControlAvailability GetNoiseControlAvailability_NoLock(AirPodsModel model, ModelCapabilities? capabilities)
     {
         if (!_transportAvailable)
-            return (false, TransportReason_NoLock());
-
-        if (model != AirPodsModel.Unknown && !capabilities.SupportsNoiseCancellation && !capabilities.SupportsTransparency)
-            return (false, $"{capabilities.DisplayName} does not support noise control.");
-
-        return _aapLink switch
         {
-            AapLink.Ready => (true, null),
-            AapLink.Connecting => (false, ConnectingReason),
-            AapLink.RetryPending => (false, RetryPendingReason),
-            _ => (false, NotConnectedReason),
-        };
+            var transportKind = TransportKind_NoLock();
+            if (transportKind != NoiseControlUnavailableKind.Other) // DriverNotInstalled or ServiceNotFound
+                return NoiseControlAvailability.Unavailable(transportKind, TransportReason_NoLock());
+        }
+
+        if (capabilities is not null && model != AirPodsModel.Unknown
+            && !capabilities.SupportsNoiseCancellation && !capabilities.SupportsTransparency)
+        {
+            return NoiseControlAvailability.Unavailable(
+                NoiseControlUnavailableKind.NotSupportedByModel, $"{capabilities.DisplayName} does not support noise control.");
+        }
+
+        if (_device is null)
+        {
+            return NoiseControlAvailability.Unavailable(
+                NoiseControlUnavailableKind.NotConnected, _transportAvailable ? null : TransportReason_NoLock());
+        }
+
+        if (_aapLink == AapLink.Connecting)
+            return NoiseControlAvailability.Unavailable(NoiseControlUnavailableKind.Connecting, ConnectingReason);
+        if (_aapLink == AapLink.RetryPending)
+            return NoiseControlAvailability.Unavailable(NoiseControlUnavailableKind.Connecting, RetryPendingReason);
+
+        if (!_transportAvailable)
+            return NoiseControlAvailability.Unavailable(NoiseControlUnavailableKind.Other, TransportReason_NoLock());
+
+        return _aapLink == AapLink.Ready
+            ? NoiseControlAvailability.Ready
+            : NoiseControlAvailability.Unavailable(NoiseControlUnavailableKind.NotConnected, NotConnectedReason);
     }
 
     private string TransportReason_NoLock() =>
         string.IsNullOrWhiteSpace(_transportUnavailableReason) ? DefaultTransportUnavailableReason : _transportUnavailableReason;
+
+    /// <summary>The unavailable transport's kind; None (a transport that contradicts itself) and undefined values are Other.</summary>
+    private NoiseControlUnavailableKind TransportKind_NoLock() => _transportUnavailableKind switch
+    {
+        AapUnavailableKind.DriverNotInstalled => NoiseControlUnavailableKind.DriverNotInstalled,
+        AapUnavailableKind.ServiceNotFound => NoiseControlUnavailableKind.ServiceNotFound,
+        _ => NoiseControlUnavailableKind.Other,
+    };
 
     private BleEntry? SelectBroadcast_NoLock(DateTimeOffset now)
     {
@@ -1107,16 +1160,19 @@ public sealed class DeviceManager : IDeviceManager
         _ => ModelFamily.Regular,
     };
 
+    /// <summary>Reads availability and, only while unavailable, the reason and its kind. A transport that throws is unavailable (Other).</summary>
     private TransportInfo ReadTransport()
     {
         try
         {
-            return new TransportInfo(_aap.IsAvailable, _aap.UnavailableReason);
+            return _aap.IsAvailable
+                ? new TransportInfo(true, null, AapUnavailableKind.None)
+                : new TransportInfo(false, _aap.UnavailableReason, _aap.UnavailableKind);
         }
         catch (Exception ex)
         {
             Log.Warn($"Failed to query the AAP transport: {ex.Message}");
-            return new TransportInfo(false, null);
+            return new TransportInfo(false, null, AapUnavailableKind.Other);
         }
     }
 
@@ -1147,7 +1203,16 @@ public sealed class DeviceManager : IDeviceManager
 
     private sealed record BleEntry(ProximityPairingMessage Message, short Rssi, DateTimeOffset SeenAt);
 
-    private readonly record struct TransportInfo(bool Available, string? UnavailableReason);
+    private readonly record struct TransportInfo(bool Available, string? UnavailableReason, AapUnavailableKind UnavailableKind);
+
+    /// <summary>Result of <see cref="GetNoiseControlAvailability_NoLock"/>: Kind is None exactly when Available.</summary>
+    private readonly record struct NoiseControlAvailability(bool Available, string? Reason, NoiseControlUnavailableKind Kind)
+    {
+        public static NoiseControlAvailability Ready => new(true, null, NoiseControlUnavailableKind.None);
+
+        public static NoiseControlAvailability Unavailable(NoiseControlUnavailableKind kind, string? reason) =>
+            new(false, reason, kind);
+    }
 
     private enum AapLink
     {
