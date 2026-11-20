@@ -26,7 +26,7 @@ Platform classes (used by `App.xaml.cs`). Do not change it without an issue labe
   `using`s, nullable annotations, WPF XAML namespaces, and WinRT type names. If `dotnet` exists at `~/.dotnet/dotnet`
   or on PATH, build before pushing.
 - Never add heavy dependencies. Allowed: CommunityToolkit.Mvvm, xUnit. Anything else needs dispatcher approval.
-- Code, comments, docs, issues: English. UI strings: English for now (German localization is a roadmap item).
+- Code, comments, docs, issues: English. UI strings: never hard-code — add keys to `src/WinPods.App/Resources/Strings.resx` **and** `Strings.de.resx` (use `L.Get(...)` / `{l:Loc Key}`; German uses "Sie"). See docs/DESIGN.md "Localization".
 - No Apple logos, Apple artwork or SF fonts in the repo. Apple-*style* (HIG) visuals drawn by us are fine.
 
 ## Docs
