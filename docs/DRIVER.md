@@ -114,7 +114,8 @@ Other load mechanisms we looked at:
 | `driver/WinPodsAap/L2cap.c` | Channel state machine, open/close/transfer BRBs, indication callback |
 | `driver/WinPodsAap/WinPodsAap.inf` | Binds to `BTHENUM\{74ec2172-0bad-4d01-8f77-997b2be0722a}`, device SDDL, KMDF 1.15 |
 | `driver/WinPodsAap/WinPodsAap.vcxproj` | KMDF project, x64 + ARM64, Debug/Release, test-signed |
-| `driver/WinPodsAap/install.ps1` | Test-mode install and uninstall |
+| `driver/WinPodsAap/install.ps1` | Install/uninstall, test mode on/off, BitLocker check, certificate cleanup (§5) |
+| `driver/tests/Test-InstallScript.ps1` | CI smoke tests for `install.ps1` (§5.6) |
 
 ### 2.2 Device interface and IOCTLs
 
@@ -248,8 +249,16 @@ and stays a raw pipe: Core sends the handshake and notification requests from PR
 - **Reader.** One background thread issues one blocking `RECEIVE` (2048-byte buffer) at a time and raises
   `PacketReceived` with a copy of the bytes. When `RECEIVE` fails without us stopping it, the driver has
   closed the channel (remote disconnect, link loss, sleep, removal): the reader logs `GET_STATUS.LastStatus`,
-  sends `DISCONNECT`, closes the handle and raises `ConnectionChanged(false)`. Core reconnects on the next
-  `IConnectionMonitor` connect.
+  sends `DISCONNECT`, closes the handle and raises `ConnectionChanged(false)`. Core's `DeviceManager` then
+  reconnects on its own. It starts an AAP session in three cases: a device connects, the transport reconnects
+  by itself, or the driver interface becomes available while a device is connected. The last case is checked
+  on the 5 s refresh, so a driver that is installed while the AirPods are connected is picked up without a
+  reconnect. A failed connect or setup, or a channel that closes while the device stays connected, is
+  retried with backoff (2 s, 4 s, 8 s … capped at 60 s). The backoff restarts after a successful setup, a
+  disconnect or a device change. Nothing is retried while the transport is unavailable; its return starts a
+  session right away. The default noise mode (`DefaultNoiseControlOnConnect`) is applied once per device
+  connection, after the first successful setup. A session re-established after a dropped channel keeps
+  whatever mode was set in the meantime.
 - **SendAsync.** 1–2048 bytes, `SEND` with a 5 s timeout. Throws `InvalidOperationException` when no channel
   is open and `IOException` when the driver rejects the packet; Core catches and logs both.
 - **DisconnectAsync / DisposeAsync.** `CancelIoEx`, `DISCONNECT` (3 s), join the reader for up to 2 s while
@@ -264,9 +273,10 @@ and stays a raw pipe: Core sends the handshake and notification requests from PR
   runner image ships Visual Studio 2022 17.14 with the Spectre-mitigated libraries, **Windows Driver Kit
   10.1.26100.4202, the WDK VS extension 10.0.26100.16** and SDK 10.0.26100.0 [17], so no WDK download is
   needed. The workflow builds `driver\WinPodsAap\WinPodsAap.vcxproj` with `msbuild` and uploads the
-  test-signed package (`.sys`, `.inf`, `.cat`, `.cer`, `.pdb`, `install.ps1`) as an artifact. It runs only
-  when `driver/**` or the workflow changes. The .NET workflow (`ci.yml`) is untouched, and the driver
-  project is not part of `WinPods.slnx`.
+  test-signed package (`.sys`, `.inf`, `.cat`, `.cer`, `.pdb`, `install.ps1`) as an artifact. A second job,
+  `install-script`, lints and smoke-tests `install.ps1` against that package (§5.6). Release packages are
+  attached only when both jobs pass. The workflow runs only when `driver/**` or the workflow changes. The .NET
+  workflow (`ci.yml`) is untouched, and the driver project is not part of `WinPods.slnx`.
 - **WDK tooling quirks on this image:**
   - The MSBuild InfVerif task cannot load `x86\InfVerif.dll`. It logs an error without failing the
     build, so the workflow runs the standalone `infverif.exe /w` (Windows Driver rules) on the stamped
@@ -283,28 +293,180 @@ and stays a raw pipe: Core sends the handshake and notification requests from PR
 
 ## 5. Install (test signing, development machines only)
 
-> Test mode lowers system security. Use a spare machine or VM with Bluetooth passthrough. Before you
-> disable Secure Boot, back up the BitLocker recovery key. Some anti-cheat software refuses to run in
-> test mode.
+> Test mode lowers system security. Use a spare machine or VM with Bluetooth passthrough. Some anti-cheat
+> software refuses to run in test mode. Have the BitLocker recovery key at hand before you change Secure Boot
+> or the boot configuration (<https://aka.ms/myrecoverykey>, or `manage-bde -protectors -get C:` as
+> administrator).
 
-1. Disable **Secure Boot** in the firmware settings. Otherwise `bcdedit` answers "The value is protected
-   by Secure Boot policy" [13].
-2. In an elevated prompt, run `bcdedit /set testsigning on`, then reboot. A "Test Mode" watermark appears.
-3. Pair the AirPods in Settings and connect them once. Device Manager then shows a devnode
+`driver/WinPodsAap/install.ps1` does every step. It ships next to the driver files in the CI artifact and in
+the release zip (`WinPodsAap-<platform>-Release-testsigned.zip`). Run it from an elevated **Windows
+PowerShell** (5.1, the one `runas` starts); it keeps `#Requires -RunAsAdministrator`.
+`Get-Help .\install.ps1 -Full` shows the same reference as this section.
+
+### 5.1 First install
+
+1. `.\install.ps1 -SuspendBitLocker`: suspends BitLocker on the Windows drive for the next two restarts. It
+   does nothing if BitLocker does not protect the drive.
+2. Turn off **Secure Boot** in the firmware settings. Otherwise `bcdedit` answers "The value is protected by
+   Secure Boot policy" [13], and the script stops with exit code 21.
+3. `.\install.ps1 -EnableTestSigning -SuspendBitLocker`, then restart. A "Test Mode" watermark appears.
+   `-EnableTestSigning` only turns test mode on; it never installs the driver.
+4. Pair the AirPods in Settings and connect them once. Device Manager then shows a devnode
    `BTHENUM\{74EC2172-0BAD-4D01-8F77-997B2BE0722A}_VID&0001004C_PID&…` without a driver.
-4. From the CI artifact (or your build output), run in an elevated PowerShell `.\install.ps1`. The script
-   trusts `WinPodsAap.cer` in `LocalMachine\Root` and `TrustedPublisher`, then runs
-   `pnputil /add-driver WinPodsAap.inf /install`. You can also do these steps by hand.
-   `.\install.ps1 -EnableTestSigning` performs step 2 for you.
-5. Check that Device Manager shows "WinPods AAP (AirPods accessory protocol)" under *Bluetooth* without an
+5. `.\install.ps1`. The script first checks that `WinPodsAap.cer` signed `WinPodsAap.cat`; it refuses to trust
+   any other certificate. It then removes the older WinPods test certificates it can prove are WinPods' (§5.5), trusts
+   `WinPodsAap.cer` in `LocalMachine\Root` and `LocalMachine\TrustedPublisher`, and runs
+   `pnputil /add-driver WinPodsAap.inf /install`. Last, it lists the AAP devnodes and the driver each one uses.
+6. Check that Device Manager shows "WinPods AAP (AirPods accessory protocol)" under *Bluetooth* without an
    error. The debug output (DebugView, IHVDRIVER filter) shows `WinPodsAap: started for <address>`.
 
-**Uninstall:** run `.\install.ps1 -Uninstall`. It finds `oemNN.inf` through `Get-WindowsDriver`, runs
-`pnputil /delete-driver oemNN.inf /uninstall /force` and removes the certificate. Afterwards run
-`bcdedit /set testsigning off`, reboot, and re-enable Secure Boot.
+To install a newer build, repeat step 5.
 
-The CI test certificate is generated per build and its private key dies with the runner. Trusting it as a
-root on a dev machine is acceptable for testing. **It is not a distribution mechanism.**
+### 5.2 Back to normal
+
+1. Run `.\install.ps1 -Uninstall -DisableTestSigning -SuspendBitLocker`. The script:
+   - checks BitLocker first; if that check refuses, nothing is removed,
+   - removes every `WinPodsAap.inf` package: `Get-WindowsDriver` finds the `oemNN.inf`, then
+     `pnputil /delete-driver oemNN.inf /uninstall /force` removes it,
+   - removes the WinPods test certificates (§5.5). If you installed a released package (`v0.1.0-alpha.2`)
+     with an older script, add `-RemoveLegacyWinPodsCerts` to remove its certificate too,
+   - runs `bcdedit /set testsigning off`. If removing the driver failed, it skips this and leaves the boot
+     configuration unchanged.
+2. Restart, then turn Secure Boot back on in the firmware settings. BitLocker resumes by itself after the
+   second restart.
+
+`-Uninstall` alone keeps test mode on. `-DisableTestSigning` alone only turns test mode off.
+
+### 5.3 Parameters
+
+| Parameter | Effect |
+|---|---|
+| *(no action switch)* | **Install** (§5.1 step 5). Needs test mode (exit 20 otherwise) and a complete package. |
+| `-EnableTestSigning` | `bcdedit /set testsigning on`, nothing else. Does nothing (exit 0) if the current boot is already in test mode. Exit 21 while Secure Boot is on. Runs the BitLocker check first. Restart afterwards. |
+| `-DisableTestSigning` | `bcdedit /set testsigning off`, after the BitLocker check. Does nothing (exit 0) if Secure Boot is on and test mode is not active, because Windows ignores test signing then. Restart afterwards and turn Secure Boot back on. |
+| `-Uninstall` | Removes all `WinPodsAap.inf` packages and the provably-WinPods test certificates (§5.5). With `-DisableTestSigning`, the same run turns test mode off afterwards. |
+| `-RemoveLegacyWinPodsCerts` | Only with install or `-Uninstall`: also remove the certificates of released WinPods packages, matched by their hardcoded thumbprints (§5.5). Without it they are listed as "not removed (use -RemoveLegacyWinPodsCerts)", and the result message says how many were kept. |
+| `-SuspendBitLocker` | With `-EnableTestSigning` / `-DisableTestSigning`: suspend BitLocker for the next **2** restarts before `bcdedit` runs (`Suspend-BitLocker -RebootCount 2`, or `manage-bde -protectors -disable C: -RebootCount 2`). An existing suspension is renewed. **On its own:** only suspend, e.g. before you change Secure Boot in the firmware. |
+| `-IUnderstandBitLockerRisk` | Only with `-EnableTestSigning` / `-DisableTestSigning`: continue when the BitLocker status **cannot be determined**. It never overrides a drive that is known to be protected. |
+| `-PackageDir <folder>` | Package folder. Default: the script's folder. Required for install. `-Uninstall` uses it, if it exists, to recognize that build's certificate. The other actions ignore it. |
+| `-LogPath <file>` | Transcript path. Default: `%ProgramData%\WinPods\install-<yyyyMMdd-HHmmss>.log`. An existing file is overwritten, so one file holds one run. The script refuses symbolic links and junctions. |
+| `-PauseOnError` | On failure, wait for Enter before the window closes. |
+| `-WhatIf` | Dry run: every check runs and the script prints what it would change, without changing anything. The exit codes match a real run (e.g. 30 if BitLocker would block), so it works as a preflight. |
+
+**Allowed combinations:**
+
+- Exactly one action.
+- On the two test mode actions, optionally `-SuspendBitLocker`, `-IUnderstandBitLockerRisk`, or both.
+- On install and `-Uninstall`, optionally `-RemoveLegacyWinPodsCerts`.
+- `-PackageDir`, `-LogPath`, `-PauseOnError` and `-WhatIf` on any action.
+- `-Uninstall -DisableTestSigning` is the one combined action.
+
+Everything else exits with 2. Examples: `-EnableTestSigning -DisableTestSigning`,
+`-EnableTestSigning -Uninstall`, `-IUnderstandBitLockerRisk` without a test mode action,
+`-Uninstall -SuspendBitLocker` without `-DisableTestSigning`, or `-RemoveLegacyWinPodsCerts` with
+`-EnableTestSigning`, with `-DisableTestSigning` alone, or with `-SuspendBitLocker` alone.
+
+### 5.4 Result line, log and exit codes
+
+Every run writes a transcript and ends with exactly one line on the success output stream. That line is also
+the last line of the log:
+
+```
+WINPODS_RESULT=<exit code>;<message>
+```
+
+The message is a single line written for the user. Split at the **first** `;`. The app starts the script
+through ShellExecute `runas`, so it cannot read stdout. It should pass `-LogPath` and, after the process
+exits, read the last line of that file that starts with `WINPODS_RESULT=`. The log also contains:
+
+- the script's detailed output,
+- `ERROR: <message>` on failure,
+- the output of `bcdedit`, `pnputil` and `manage-bde`.
+
+| Code | Meaning | What the user can do |
+|---|---|---|
+| 0 | Success. The message says if a restart is needed: always after a real `-EnableTestSigning` / `-DisableTestSigning`, and after an install or removal that `pnputil` reports with 3010. | Follow the message. |
+| 1 | Unexpected error. PowerShell itself also returns 1, **without a log**, when the parameters cannot be bound or the script is not elevated. | Show the log. |
+| 2 | Invalid parameter combination (§5.3). | Bug in the caller. |
+| 3 | 32-bit PowerShell on 64-bit Windows. | Start `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`. |
+| 10 | Driver package incomplete: folder, `WinPodsAap.inf`, `.sys` or `.cat` missing. | Choose the extracted package folder. |
+| 11 | Package certificate problem: `WinPodsAap.cer` missing or unreadable, or it did not sign `WinPodsAap.cat`. | Download the package again. |
+| 20 | Test mode is not active (install). | Run `-EnableTestSigning`, restart. |
+| 21 | Secure Boot is on, so test mode cannot be turned on. | `-SuspendBitLocker`, turn off Secure Boot in the firmware, try again. |
+| 22 | `bcdedit` failed (its first output line is in the message). | Show the log. |
+| 30 | BitLocker protects the Windows drive and is not suspended. Nothing was changed. | Run again with `-SuspendBitLocker`. |
+| 31 | BitLocker status unknown (no BitLocker cmdlets, no WMI class, `manage-bde` missing or its output localized). Nothing was changed. | Run again with `-SuspendBitLocker` (recommended) or `-IUnderstandBitLockerRisk`. |
+| 32 | Suspending BitLocker failed or is not possible, or the drive still reports protection on afterwards. Nothing was changed. | Suspend it in Control Panel, then run again. |
+| 40 | Adding or removing a certificate failed. | Show the log. |
+| 50 | `pnputil` could not install the driver, or it added the package but the AAP devnode kept another driver (`pnputil` 259 while a devnode exists). | Show the log and `%windir%\INF\setupapi.dev.log`. |
+| 51 | A driver package could not be removed, or the driver store could not be read. | Show the log. |
+
+If `pnputil /add-driver` returns 259 while no AAP devnode exists yet, the script reports success: the
+package is staged and binds when the AirPods' devnode appears.
+
+**BitLocker check.** Before any `bcdedit` change, the script reads the protection status of the Windows
+drive. It tries three sources in order:
+
+1. `Get-BitLockerVolume`,
+2. WMI `Win32_EncryptableVolume`,
+3. `manage-bde -status`. Only English output counts; anything else is treated as unknown.
+
+It never changes the boot configuration while protection is on and not suspended. "Off" covers both a
+decrypted drive and a suspended one.
+
+### 5.5 Test certificates
+
+The WDK test-signs every CI build with a new self-signed certificate,
+`CN="WDKTestCert runneradmin,<FILETIME>"`. `runneradmin` is the GitHub runner account. The private key dies
+with the runner. Trusting the certificate as a root on a dev machine is acceptable for testing. **It is not a
+distribution mechanism.**
+
+Other projects built on GitHub-hosted Windows runners get the same kind of subject. The script therefore
+removes only certificates it can prove are WinPods'. It looks in `LocalMachine\Root` and
+`LocalMachine\TrustedPublisher` and lists every match in the log with its action and reason:
+
+| Certificate | Default | With `-RemoveLegacyWinPodsCerts` |
+|---|---|---|
+| Signed this package's catalog, or a `WinPodsAap.inf` package in the driver store | removed | removed |
+| Has the friendly name `WinPods AAP test certificate`, which the script gives every certificate it trusts | removed | removed |
+| Signer of a released WinPods package, matched by thumbprint (below) | listed as "not removed (use -RemoveLegacyWinPodsCerts)" | removed |
+| Any other self-signed `WDKTestCert runneradmin,<digits>` certificate | listed as "not provably WinPods; not removed" | listed, not removed |
+
+Install never removes the certificate it is about to trust. Reinstalling a newer build still replaces the
+previous build's certificate, because the previous package is in the driver store (rule 1).
+
+Signers of the released driver packages, read from each release zip's `.cer` and checked against its `.cat`.
+`v0.1.0-alpha.1` shipped no driver package.
+
+| Release package | Subject | Thumbprint (SHA-1) |
+|---|---|---|
+| `v0.1.0-alpha.2` x64 | `WDKTestCert runneradmin,134395985897874732` | `2924E615707C84D918C71CEA3A123B5ED814CD7B` |
+| `v0.1.0-alpha.2` ARM64 | `WDKTestCert runneradmin,134395985863530623` | `A5A1B548561EC11C69E52689342FF71DF110F2B1` |
+
+Older installers trusted these certificates without the friendly name. Packages from this version on are
+marked when they are trusted, so later releases don't need entries here.
+
+### 5.6 CI checks
+
+The `install-script` job in `driver.yml` runs on Windows PowerShell 5.1:
+
+- It checks that `install.ps1` is ASCII and parses.
+- It runs PSScriptAnalyzer on `install.ps1`. Errors fail the build.
+- It runs `driver/tests/Test-InstallScript.ps1`, which exercises the script against the x64 Release package
+  on the disposable, elevated runner.
+
+The test script covers usage errors, package and certificate checks, and `-WhatIf` runs of every boot path.
+It also runs real uninstalls against these certificates:
+
+- a marked certificate,
+- the build's own CI certificate,
+- the real `v0.1.0-alpha.2` x64 certificate, which the job downloads from the release,
+- a `WDKTestCert someone,…` decoy and an unrelated certificate.
+
+The default uninstall must remove only the marked certificate. With `-PackageDir` pointing at the package,
+the CI certificate goes too. The alpha.2 certificate goes only with `-RemoveLegacyWinPodsCerts`. The decoys
+survive every run. Each run must end with a `WINPODS_RESULT` line that matches its exit code and appears in
+its log.
 
 ## 6. Risks
 

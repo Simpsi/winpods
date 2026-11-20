@@ -93,10 +93,77 @@ jobs:
           name: msbuild-log-${{ matrix.platform }}-${{ matrix.configuration }}
           path: '*.binlog'
 
+  # install.ps1 runs elevated on users' machines through Windows PowerShell 5.1 (what the app's "runas" starts).
+  # Lint it with PSScriptAnalyzer under 5.1 (fails on errors), then smoke-test it against the built package on
+  # the disposable, elevated runner (driver/tests/Test-InstallScript.ps1; boot changes only as -WhatIf).
+  install-script:
+    name: install.ps1 (PSScriptAnalyzer + smoke tests)
+    needs: build-driver
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+          Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
+          Install-Module -Name PSScriptAnalyzer -Repository PSGallery -Scope CurrentUser -Force -AllowClobber
+          Get-Module -ListAvailable PSScriptAnalyzer | Format-Table Name, Version, ModuleBase -AutoSize
+
+      - name: PSScriptAnalyzer (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $path = (Resolve-Path 'driver\WinPodsAap\install.ps1').Path
+          $relative = 'driver/WinPodsAap/install.ps1'
+          Write-Host "Windows PowerShell $($PSVersionTable.PSVersion)"
+          # 5.1 reads a script without BOM in the ANSI code page, so keep it ASCII.
+          $bytes = [IO.File]::ReadAllBytes($path)
+          if (@($bytes -gt 127).Count -gt 0) { throw "$relative contains non-ASCII characters" }
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$parseErrors)
+          foreach ($e in $parseErrors) { Write-Host "::error file=$relative,line=$($e.Extent.StartLineNumber)::$($e.Message)" }
+          if (@($parseErrors).Count -gt 0) { throw "$relative does not parse in Windows PowerShell $($PSVersionTable.PSVersion)" }
+          Import-Module PSScriptAnalyzer
+          Write-Host "PSScriptAnalyzer $((Get-Module PSScriptAnalyzer).Version)"
+          $results = @(Invoke-ScriptAnalyzer -Path $path)
+          $results | Format-Table -AutoSize Severity, Line, RuleName, Message | Out-String -Width 300 | Write-Host
+          foreach ($r in $results) {
+            $level = 'notice'
+            if ([string]$r.Severity -eq 'Warning') { $level = 'warning' }
+            if ([string]$r.Severity -in 'Error', 'ParseError') { $level = 'error' }
+            Write-Host "::$level file=$relative,line=$($r.Line)::$($r.RuleName): $($r.Message)"
+          }
+          $errors = @($results | Where-Object { [string]$_.Severity -in 'Error', 'ParseError' })
+          if ($errors.Count -gt 0) { throw "PSScriptAnalyzer found $($errors.Count) error(s) in $relative" }
+          Write-Host "PSScriptAnalyzer: no errors ($($results.Count) warning(s)/notice(s))."
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: WinPodsAap-x64-Release
+          path: pkg
+
+      # The real certificate of a released package, which install.ps1 knows by thumbprint (-RemoveLegacyWinPodsCerts).
+      - name: Download the v0.1.0-alpha.2 package (legacy certificate tests)
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0-alpha.2 --repo $env:GITHUB_REPOSITORY --pattern 'WinPodsAap-x64-Release-testsigned.zip' --dir legacy-zip
+          if ($LASTEXITCODE -ne 0) { throw "gh release download failed with exit code $LASTEXITCODE" }
+          Expand-Archive -Path legacy-zip\WinPodsAap-x64-Release-testsigned.zip -DestinationPath legacy -Force
+          Get-ChildItem legacy | Format-Table Name, Length -AutoSize
+
+      - name: Smoke tests (Windows PowerShell 5.1, elevated runner)
+        shell: powershell
+        run: .\driver\tests\Test-InstallScript.ps1 -PackageDir pkg -LegacyPackageDir legacy
+
   # Release tags: attach the test-signed Release packages to the GitHub release created by ci.yml.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-driver
+    needs: [build-driver, install-script]
     runs-on: ubuntu-latest
     permissions:
       contents: write
