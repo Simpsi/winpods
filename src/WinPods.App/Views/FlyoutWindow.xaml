@@ -104,7 +104,7 @@
                 <Border Style="{StaticResource Tile}" Margin="0,12,0,0"
                         Visibility="{Binding ShowNoiseControl, Converter={StaticResource BoolToVisibility}}">
                     <Grid>
-                        <!-- No driver on this PC: one compact row, not mode buttons nobody can use. -->
+                        <!-- No driver (or no AAP service) on this PC: one compact row, not mode buttons nobody can use. -->
                         <Grid Visibility="{Binding NoiseControlNeedsSetup, Converter={StaticResource BoolToVisibility}}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -113,12 +113,12 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource HeadlineText}" Text="Noise Control" />
                                 <TextBlock Style="{StaticResource FootnoteText}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                           Text="Requires the WinPods driver" />
+                                           Text="{Binding NoiseControlSetupText}" />
                             </StackPanel>
                             <Button Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
                                     Style="{StaticResource SecondaryButton}"
-                                    Content="Set Up…"
-                                    AutomationProperties.Name="Set up noise control"
+                                    Content="{Binding NoiseControlSetupButtonText}"
+                                    AutomationProperties.Name="{Binding NoiseControlSetupButtonName}"
                                     AutomationProperties.HelpText="Opens Noise Control in WinPods settings."
                                     Command="{Binding OpenNoiseControlSettingsCommand}" />
                         </Grid>

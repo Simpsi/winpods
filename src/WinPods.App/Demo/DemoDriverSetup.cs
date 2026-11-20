@@ -16,7 +16,7 @@ public sealed class DemoDriverSetup : IDriverSetupService
 
     public DemoDriverSetup(DemoScenario scenario)
     {
-        var ready = scenario != DemoScenario.NoDriver;
+        var ready = !DemoDeviceManager.HasNoDriver(scenario);
         _installed = ready;
         _testMode = ready;
     }

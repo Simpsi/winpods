@@ -47,7 +47,7 @@ public partial class App : Application
             return;
         }
 
-        // --demo[=nodriver|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
+        // --demo[=nodriver|secureboot|nopackage|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
         var demo = DemoDeviceManager.ParseScenario(e.Args);
 
         _singleInstance = new Mutex(initiallyOwned: true, demo is null ? "WinPods.SingleInstance" : "WinPods.Demo.SingleInstance", out var isFirst);
