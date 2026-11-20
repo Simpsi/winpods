@@ -840,11 +840,30 @@ public partial class DeviceManagerTests
             }
         }
 
-        /// <summary>What the transport reports; the manager re-reads it on its refresh timer and on device events.</summary>
+        /// <summary>
+        /// What the transport reports (unavailable: the driver is missing); the manager re-reads it on its refresh timer
+        /// and on device events.
+        /// </summary>
         public void SetTransportAvailable(bool available)
         {
-            Aap.IsAvailable = available;
-            Aap.UnavailableReason = available ? null : DriverMissing;
+            if (available)
+            {
+                Aap.IsAvailable = true;
+                Aap.UnavailableReason = null;
+                Aap.UnavailableKind = AapUnavailableKind.None;
+            }
+            else
+            {
+                SetTransportUnavailable(AapUnavailableKind.DriverNotInstalled, DriverMissing);
+            }
+        }
+
+        /// <summary>Makes the transport report itself unavailable with the given kind and reason.</summary>
+        public void SetTransportUnavailable(AapUnavailableKind kind, string? reason)
+        {
+            Aap.IsAvailable = false;
+            Aap.UnavailableReason = reason;
+            Aap.UnavailableKind = kind;
         }
 
         public void Advertise(ulong address, short rssi, string header) =>

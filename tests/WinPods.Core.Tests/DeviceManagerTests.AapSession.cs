@@ -670,23 +670,26 @@ public partial class DeviceManagerTests
         Assert.False(h.Manager.State.IsConnected);
         AssertNoiseControl(h, false, null);
 
-        // Every phase was published exactly once, in order.
-        var expected = new (bool Connected, bool Available, string? Reason)[]
+        // Every phase was published exactly once, in order, with the matching kind.
+        var expected = new (bool Connected, bool Available, NoiseControlUnavailableKind Kind, string? Reason)[]
         {
-            (true, false, Harness.DriverMissing),
-            (true, false, DeviceManager.ConnectingReason),
-            (true, false, DeviceManager.RetryPendingReason),
-            (true, false, DeviceManager.ConnectingReason),
-            (true, true, null),
-            (true, false, DeviceManager.RetryPendingReason),
-            (true, false, DeviceManager.ConnectingReason),
-            (true, true, null),
-            (true, false, Harness.DriverMissing),
-            (true, true, null),
-            (false, false, null),
+            (true, false, NoiseControlUnavailableKind.DriverNotInstalled, Harness.DriverMissing),
+            (true, false, NoiseControlUnavailableKind.Connecting, DeviceManager.ConnectingReason),
+            (true, false, NoiseControlUnavailableKind.Connecting, DeviceManager.RetryPendingReason),
+            (true, false, NoiseControlUnavailableKind.Connecting, DeviceManager.ConnectingReason),
+            (true, true, NoiseControlUnavailableKind.None, null),
+            (true, false, NoiseControlUnavailableKind.Connecting, DeviceManager.RetryPendingReason),
+            (true, false, NoiseControlUnavailableKind.Connecting, DeviceManager.ConnectingReason),
+            (true, true, NoiseControlUnavailableKind.None, null),
+            (true, false, NoiseControlUnavailableKind.DriverNotInstalled, Harness.DriverMissing),
+            (true, true, NoiseControlUnavailableKind.None, null),
+            (false, false, NoiseControlUnavailableKind.NotConnected, null),
         };
-        var published = h.Events.Select(s =>
-            (Connected: s.IsConnected, Available: s.NoiseControlAvailable, Reason: s.NoiseControlUnavailableReason));
+        var published = h.Events.Select(s => (
+            Connected: s.IsConnected,
+            Available: s.NoiseControlAvailable,
+            Kind: s.NoiseControlUnavailableKind,
+            Reason: s.NoiseControlUnavailableReason));
         Assert.Equal(expected, published);
     }
 

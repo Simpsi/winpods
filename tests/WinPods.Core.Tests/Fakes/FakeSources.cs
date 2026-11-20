@@ -54,9 +54,21 @@ internal sealed class FakeAapTransport : IAapTransport
     private readonly object _gate = new();
     private readonly List<byte[]> _sent = new();
     private readonly List<ulong> _connectCalls = new();
+    private AapUnavailableKind? _unavailableKind;
 
     public bool IsAvailable { get; set; } = true;
     public string? UnavailableReason { get; set; }
+
+    /// <summary>
+    /// What the transport reports as <see cref="IAapTransport.UnavailableKind"/>. Until set, behaves like the interface's
+    /// default implementation (an older transport): None while available, otherwise Other.
+    /// </summary>
+    public AapUnavailableKind UnavailableKind
+    {
+        get => _unavailableKind ?? (IsAvailable ? AapUnavailableKind.None : AapUnavailableKind.Other);
+        set => _unavailableKind = value;
+    }
+
     public bool IsConnected { get; private set; }
 
     /// <summary>Result of the next <see cref="ConnectAsync"/> calls.</summary>
