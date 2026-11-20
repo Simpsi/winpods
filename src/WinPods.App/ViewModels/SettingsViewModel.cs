@@ -96,6 +96,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private LanguageOption? _selectedLanguage;
 
+    /// <summary>"Show battery in tray icon" (app-ui.json); the tray icon follows right away.</summary>
+    [ObservableProperty]
+    private bool _showBatteryInTrayIcon = true;
+
     // ── Audio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
     [ObservableProperty]
@@ -201,7 +205,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         VersionText = ReadVersion();
         LogFolder = ResolveLogFolder();
 
-        ApplyLanguage(uiSettings.Load().Language);
+        ApplyUiSettings(uiSettings.Load());
         ApplySettings(settings.Current);
         SyncLaunchAtStartup();
         ApplyState(deviceManager.State);
@@ -352,13 +356,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Selects the stored language without writing it back.</summary>
-    private void ApplyLanguage(string? code)
+    /// <summary>Shows the stored app-ui.json choices (language, tray battery) without writing them back.</summary>
+    private void ApplyUiSettings(AppUiSettings stored)
     {
         _syncing = true;
         try
         {
-            SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Code == code) ?? LanguageOptions[0];
+            SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Code == stored.Language) ?? LanguageOptions[0];
+            ShowBatteryInTrayIcon = stored.ShowBatteryInTrayIcon;
         }
         finally
         {
@@ -378,6 +383,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         if (stored.Language == value.Code)
             return;
         stored.Language = value.Code;
+        _uiSettings.Save(stored);
+    }
+
+    /// <summary>
+    /// Stored in app-ui.json (read-modify-write); the store's Saved event updates the tray icon. Saved even when the
+    /// file already says so: after a failed write the icon follows the in-memory choice, not the file.
+    /// </summary>
+    partial void OnShowBatteryInTrayIconChanged(bool value)
+    {
+        if (_syncing)
+            return;
+        var stored = _uiSettings.Load();
+        stored.ShowBatteryInTrayIcon = value;
         _uiSettings.Save(stored);
     }
 

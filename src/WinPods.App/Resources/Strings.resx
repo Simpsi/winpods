@@ -477,6 +477,12 @@
     <value>System ({0})</value>
     <comment>First entry of the Language pop-up; {0} = the language it resolves to, named in that language ("English", "Deutsch")</comment>
   </data>
+  <data name="General_TrayBattery" xml:space="preserve">
+    <value>Show battery in tray icon</value>
+  </data>
+  <data name="General_TrayBattery_Description" xml:space="preserve">
+    <value>A bar under the headset in the notification area shows the battery level.</value>
+  </data>
   <data name="Audio_Output" xml:space="preserve">
     <value>Output</value>
   </data>

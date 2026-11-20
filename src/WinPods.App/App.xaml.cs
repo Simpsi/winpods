@@ -149,6 +149,8 @@ public partial class App : Application
     {
         if (DeviceManager is not null)
             DeviceManager.StateChanged -= OnDeviceStateChanged;
+        if (_uiSettings is not null)
+            _uiSettings.Saved -= OnUiSettingsSaved;
 
         // Windows (and with them the settings view model) are closed by now. UI first (removes the tray icon right
         // away), then services.
@@ -177,7 +179,7 @@ public partial class App : Application
         var flyout = new FlyoutWindow(flyoutViewModel);
         _flyout = flyout;
 
-        var trayIcon = new TrayIcon();
+        var trayIcon = new TrayIcon { ShowBattery = _uiSettings.Load().ShowBatteryInTrayIcon };
         trayIcon.Clicked += (_, _) => flyout.Toggle();
         // Menu item or Enter/Space on the icon: let the menu finish closing first, then open on the tray's monitor.
         trayIcon.OpenRequested += (_, _) => Dispatcher.InvokeAsync(() => flyout.ShowFlyout(anchorToTray: true));
@@ -197,6 +199,8 @@ public partial class App : Application
             trayIcon.RefreshMenuTheme();
         };
         DeviceManager.StateChanged += OnDeviceStateChanged;
+        // General → "Show battery in tray icon" applies right away.
+        _uiSettings.Saved += OnUiSettingsSaved;
     }
 
     /// <summary>Low-battery alerts (#13) through the tray icon's notifications. Started before the device manager.</summary>
@@ -255,6 +259,16 @@ public partial class App : Application
 
     private void OnDeviceStateChanged(object? sender, DeviceState state) =>
         Dispatcher.InvokeAsync(() => _trayIcon?.Update(state));
+
+    private void OnUiSettingsSaved(object? sender, AppUiSettings settings)
+    {
+        var showBattery = settings.ShowBatteryInTrayIcon;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_trayIcon is { } trayIcon)
+                trayIcon.ShowBattery = showBattery;
+        });
+    }
 
     /// <summary>
     /// Opens the settings window, or brings the open one to the front (there is only ever one). With a

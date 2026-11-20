@@ -149,14 +149,23 @@
                         <StackPanel Style="{StaticResource SettingsSection}">
                             <TextBlock Style="{StaticResource SectionHeaderText}" Text="{l:Loc General_Appearance}" />
                             <Border Style="{StaticResource GroupedList}">
-                                <controls:SettingsRow Title="{l:Loc General_Theme}" Description="{l:Loc General_Theme_Description}">
-                                    <controls:SegmentedControl Width="216" AutomationProperties.Name="{l:Loc General_Theme}"
-                                                               SelectedIndex="{Binding ThemeIndex}">
-                                        <ListBoxItem Content="{l:Loc General_Theme_System}" />
-                                        <ListBoxItem Content="{l:Loc General_Theme_Light}" />
-                                        <ListBoxItem Content="{l:Loc General_Theme_Dark}" />
-                                    </controls:SegmentedControl>
-                                </controls:SettingsRow>
+                                <StackPanel>
+                                    <controls:SettingsRow Title="{l:Loc General_Theme}" Description="{l:Loc General_Theme_Description}">
+                                        <controls:SegmentedControl Width="216" AutomationProperties.Name="{l:Loc General_Theme}"
+                                                                   SelectedIndex="{Binding ThemeIndex}">
+                                            <ListBoxItem Content="{l:Loc General_Theme_System}" />
+                                            <ListBoxItem Content="{l:Loc General_Theme_Light}" />
+                                            <ListBoxItem Content="{l:Loc General_Theme_Dark}" />
+                                        </controls:SegmentedControl>
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <!-- app-ui.json; the tray icon follows right away (AppUiSettingsStore.Saved). -->
+                                    <controls:SettingsRow Title="{l:Loc General_TrayBattery}"
+                                                          Description="{l:Loc General_TrayBattery_Description}">
+                                        <controls:ToggleSwitch AutomationProperties.Name="{l:Loc General_TrayBattery}"
+                                                               IsChecked="{Binding ShowBatteryInTrayIcon}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
 
