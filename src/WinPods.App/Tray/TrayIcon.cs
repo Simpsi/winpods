@@ -3,6 +3,7 @@ using WinPods.App.Native;
 using WinPods.App.Resources;
 using WinPods.App.Theme;
 using WinPods.App.ViewModels;
+using WinPods.Core.Diagnostics;
 using WinPods.Core.Models;
 
 namespace WinPods.App.Tray;
@@ -10,6 +11,8 @@ namespace WinPods.App.Tray;
 /// <summary>
 /// Notification-area icon. Left click toggles the flyout; Enter/Space on the keyboard-focused icon opens it; right
 /// click (or Shift+F10) opens a menu whose bold default item, "Open WinPods", is the keyboard path to the flyout.
+/// The glyph shows the battery live (<see cref="TrayIconRenderer"/>) at the size the notification area asks for, and
+/// is rendered again only when what it shows changes (<see cref="TrayGlyph"/>).
 /// The menu is painted in the app's light/dark tokens (<see cref="TrayMenuRenderer"/>), with rounded corners on
 /// Windows 11. Also shows WinPods' notifications as balloon tips, which Windows 10/11 present as toasts.
 /// WinForms <see cref="System.Windows.Forms.NotifyIcon"/> is used only here and is fully qualified on purpose.
@@ -34,9 +37,18 @@ public sealed class TrayIcon : IDisposable
     private readonly System.Windows.Forms.ContextMenuStrip _menu;
     private readonly System.Drawing.Font _menuFont;
     private readonly System.Drawing.Font _defaultItemFont;
+    private readonly TrayDisplayWatcher _displayWatcher;
+
+    // The current HICON, owned here (DestroyIcon on replace and dispose), and the Icon that lends it to NotifyIcon:
+    // Icon.FromHandle does not own the handle, so disposing it never destroys an icon the shell may still copy.
+    private SafeIconHandle? _iconHandle;
     private System.Drawing.Icon? _icon;
+    private TrayGlyph? _glyph;
+    private TrayGlyphPalette _glyphPalette;
     private TrayMenuPalette? _menuPalette;
     private bool _connected;
+    private BatteryLevel _battery = BatteryLevel.Unknown;
+    private bool _showBattery = true;
     private bool _keyboardActivation;
     private bool _disposed;
 
@@ -70,8 +82,13 @@ public sealed class TrayIcon : IDisposable
         _notifyIcon.MouseClick += OnMouseClick;
         _notifyIcon.BalloonTipClicked += OnBalloonTipClicked;
 
-        RefreshIcon();
+        _glyphPalette = ReadGlyphPalette();
+        RenderIfChanged();
         _notifyIcon.Visible = true;
+
+        // DPI, display and taskbar changes can change the size Windows asks for.
+        _displayWatcher = new TrayDisplayWatcher();
+        _displayWatcher.Changed += OnDisplayChanged;
     }
 
     /// <summary>Left mouse click on the icon (toggles the flyout).</summary>
@@ -90,17 +107,33 @@ public sealed class TrayIcon : IDisposable
     /// <summary>The user clicked a notification shown with <see cref="ShowNotification"/>.</summary>
     public event EventHandler? NotificationClicked;
 
-    /// <summary>Updates tooltip and connected/dimmed glyph from a device snapshot.</summary>
+    /// <summary>
+    /// "Show battery in tray icon" (General, app-ui.json). Off: the plain headset, as before the battery bar existed.
+    /// </summary>
+    public bool ShowBattery
+    {
+        get => _showBattery;
+        set
+        {
+            if (_showBattery == value)
+                return;
+            _showBattery = value;
+            RenderIfChanged();
+        }
+    }
+
+    /// <summary>Updates the tooltip and the glyph (connection, battery level, charging) from a device snapshot.</summary>
     public void Update(DeviceState state)
     {
         if (_disposed)
             return;
 
         string text;
+        var battery = BatteryLevel.Unknown;
         if (state.IsConnected)
         {
             var name = string.IsNullOrWhiteSpace(state.Name) ? "AirPods" : state.Name.Trim();
-            var battery = DeviceText.PrimaryBattery(state.Battery);
+            battery = DeviceText.PrimaryBattery(state.Battery);
             text = battery.Percent is not int percent ? name
                 : battery.IsCharging ? L.Format("Tray_Tooltip_BatteryCharging", name, percent)
                 : L.Format("Tray_Tooltip_Battery", name, percent);
@@ -112,11 +145,9 @@ public sealed class TrayIcon : IDisposable
 
         _notifyIcon.Text = text.Length > MaxTooltipLength ? text[..MaxTooltipLength] : text;
 
-        if (state.IsConnected != _connected)
-        {
-            _connected = state.IsConnected;
-            RefreshIcon();
-        }
+        _connected = state.IsConnected;
+        _battery = battery;
+        RenderIfChanged();
     }
 
     /// <summary>Shows a notification from the tray icon (a toast on Windows 10/11). UI thread only.</summary>
@@ -134,16 +165,17 @@ public sealed class TrayIcon : IDisposable
             System.Windows.Forms.ToolTipIcon.None);
     }
 
-    /// <summary>Re-renders the glyph (call when the taskbar theme changes).</summary>
+    /// <summary>
+    /// Re-reads the taskbar colors (light/dark taskbar, High Contrast) and re-renders the glyph if they changed. Call on
+    /// every theme or personalization change: the taskbar can switch independently of the app theme.
+    /// </summary>
     public void RefreshIcon()
     {
         if (_disposed)
             return;
 
-        var previous = _icon;
-        _icon = TrayIconRenderer.Render(ThemeManager.SystemUsesLightTheme(), _connected);
-        _notifyIcon.Icon = _icon;
-        previous?.Dispose();
+        _glyphPalette = ReadGlyphPalette();
+        RenderIfChanged();
     }
 
     /// <summary>
@@ -183,6 +215,8 @@ public sealed class TrayIcon : IDisposable
             return;
         _disposed = true;
 
+        _displayWatcher.Changed -= OnDisplayChanged;
+        _displayWatcher.Dispose();
         _notifyIcon.MouseDown -= OnMouseDown;
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.BalloonTipClicked -= OnBalloonTipClicked;
@@ -193,8 +227,50 @@ public sealed class TrayIcon : IDisposable
         _menu.Dispose();
         _defaultItemFont.Dispose();
         _menuFont.Dispose();
-        _icon?.Dispose();
+        _icon?.Dispose();       // borrowed: leaves the HICON alone
+        _iconHandle?.Dispose(); // DestroyIcon, after the shell no longer shows it
     }
+
+    private static TrayGlyphPalette ReadGlyphPalette() =>
+        TrayGlyphPalette.ForTaskbar(System.Windows.SystemParameters.HighContrast, ThemeManager.SystemUsesLightTheme());
+
+    /// <summary>
+    /// Renders a new icon only when what it shows changed (5 % battery steps, charging, low, connection, size, colors).
+    /// The size is read every time, so a DPI change is picked up by the next device update at the latest. The old HICON
+    /// is destroyed after NotifyIcon handed the new one to the shell, which keeps its own copy.
+    /// </summary>
+    private void RenderIfChanged()
+    {
+        if (_disposed)
+            return;
+
+        var glyph = TrayGlyph.Create(Taskbar.NotificationIconSize(), _glyphPalette, _connected, _showBattery, _battery);
+        if (glyph == _glyph)
+            return;
+
+        SafeIconHandle handle;
+        try
+        {
+            handle = TrayIconRenderer.Render(glyph);
+        }
+        catch (Exception ex)
+        {
+            // GDI+ out of handles or memory: keep the icon that is showing rather than none.
+            Log.Error("Rendering the tray icon failed", ex);
+            return;
+        }
+
+        var previousIcon = _icon;
+        var previousHandle = _iconHandle;
+        _iconHandle = handle;
+        _icon = System.Drawing.Icon.FromHandle(handle.DangerousGetHandle());
+        _glyph = glyph;
+        _notifyIcon.Icon = _icon;
+        previousIcon?.Dispose();
+        previousHandle?.Dispose();
+    }
+
+    private void OnDisplayChanged(object? sender, EventArgs e) => RenderIfChanged();
 
     /// <summary>
     /// WinForms never opts in to NOTIFYICON_VERSION_4, so the shell reports Enter/Space on the keyboard-focused icon

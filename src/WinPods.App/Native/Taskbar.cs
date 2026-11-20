@@ -58,6 +58,55 @@ internal static class Taskbar
         }
     }
 
+    /// <summary>
+    /// The icon size the notification area asks for: <c>SM_CXSMICON</c> at the effective DPI of the monitor with the
+    /// primary taskbar (16 px at 100 %, 20 at 125 %, 24 at 150 %, 32 at 200 %). Correct only because the process is
+    /// per-monitor DPI aware (app.manifest); otherwise Windows would report the system DPI's size.
+    /// </summary>
+    public static int NotificationIconSize()
+    {
+        const int min = 16;
+        const int max = 256;
+        try
+        {
+            var size = NativeMethods.GetSystemMetricsForDpi(NativeMethods.SM_CXSMICON, Dpi());
+            if (size > 0)
+                return Math.Clamp(size, min, max);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            Log.Warn($"Reading the notification area icon size failed: {ex.Message}");
+        }
+
+        return Math.Clamp(System.Windows.Forms.SystemInformation.SmallIconSize.Width, min, max);
+    }
+
+    /// <summary>Effective DPI of the primary taskbar's monitor; the primary monitor while Explorer restarts.</summary>
+    private static uint Dpi()
+    {
+        try
+        {
+            var taskbar = NativeMethods.FindWindow(NativeMethods.TaskbarClassName, null);
+            var monitor = taskbar != IntPtr.Zero
+                ? NativeMethods.MonitorFromWindow(taskbar, NativeMethods.MONITOR_DEFAULTTOPRIMARY)
+                : NativeMethods.MonitorFromPoint(default, NativeMethods.MONITOR_DEFAULTTOPRIMARY);
+            if (monitor != IntPtr.Zero
+                && NativeMethods.GetDpiForMonitor(monitor, NativeMethods.MDT_EFFECTIVE_DPI, out var dpi, out _) == 0
+                && dpi > 0)
+            {
+                return dpi;
+            }
+
+            var system = NativeMethods.GetDpiForSystem();
+            return system > 0 ? system : NativeMethods.DefaultDpi;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            Log.Warn($"Reading the taskbar DPI failed: {ex.Message}");
+            return NativeMethods.DefaultDpi;
+        }
+    }
+
     private static NativeMethods.APPBARDATA NewData() => new()
     {
         cbSize = Marshal.SizeOf<NativeMethods.APPBARDATA>(),
