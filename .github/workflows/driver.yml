@@ -145,9 +145,20 @@ jobs:
           name: WinPodsAap-x64-Release
           path: pkg
 
+      # The real certificate of a released package, which install.ps1 knows by thumbprint (-RemoveLegacyWinPodsCerts).
+      - name: Download the v0.1.0-alpha.2 package (legacy certificate tests)
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0-alpha.2 --repo $env:GITHUB_REPOSITORY --pattern 'WinPodsAap-x64-Release-testsigned.zip' --dir legacy-zip
+          if ($LASTEXITCODE -ne 0) { throw "gh release download failed with exit code $LASTEXITCODE" }
+          Expand-Archive -Path legacy-zip\WinPodsAap-x64-Release-testsigned.zip -DestinationPath legacy -Force
+          Get-ChildItem legacy | Format-Table Name, Length -AutoSize
+
       - name: Smoke tests (Windows PowerShell 5.1, elevated runner)
         shell: powershell
-        run: .\driver\tests\Test-InstallScript.ps1 -PackageDir pkg
+        run: .\driver\tests\Test-InstallScript.ps1 -PackageDir pkg -LegacyPackageDir legacy
 
   # Release tags: attach the test-signed Release packages to the GitHub release created by ci.yml.
   release:

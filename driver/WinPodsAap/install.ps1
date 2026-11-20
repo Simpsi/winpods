@@ -34,11 +34,13 @@
 
     Certificates: every CI build signs with a new self-signed WDK test certificate,
     CN="WDKTestCert runneradmin,<FILETIME>". Install and uninstall remove from LocalMachine\Root and
-    LocalMachine\TrustedPublisher every certificate that (1) signed this package or a WinPodsAap package in the
-    driver store, (2) carries the friendly name 'WinPods AAP test certificate' that this script gives every
-    certificate it trusts, or (3) is a self-signed "WDKTestCert runneradmin,<digits>" certificate (all
-    published builds so far). Rule 3 also matches WDK test certificates of other projects built on GitHub's
-    Windows runners; every removal is listed in the log.
+    LocalMachine\TrustedPublisher only certificates that are provably WinPods': (1) the signer of this package
+    or of a WinPodsAap package in the driver store, and (2) certificates with the friendly name
+    'WinPods AAP test certificate', which this script gives every certificate it trusts. The signers of the
+    released WinPods packages (v0.1.0-alpha.2, hardcoded thumbprints) are removed only with
+    -RemoveLegacyWinPodsCerts; without it they are listed as "not removed". Other self-signed
+    "WDKTestCert runneradmin,<digits>" certificates may belong to other projects: they are listed, never
+    removed.
 
     -WhatIf runs every check and prints what would change, without changing anything. The exit codes are the
     same as for a real run, so it works as a preflight check.
@@ -52,8 +54,12 @@
     ignore it.
 
 .PARAMETER Uninstall
-    Remove the driver and all WinPods test certificates instead of installing. Test mode stays as it is
+    Remove the driver and the WinPods test certificates instead of installing. Test mode stays as it is
     unless -DisableTestSigning is also given (then the BitLocker check runs before anything is removed).
+
+.PARAMETER RemoveLegacyWinPodsCerts
+    Only with install or -Uninstall: also remove the certificates of released WinPods packages
+    (v0.1.0-alpha.2 x64 and ARM64, matched by thumbprint), which older installers trusted without a mark.
 
 .PARAMETER EnableTestSigning
     Turn test mode on (bcdedit /set testsigning on) and nothing else. Does nothing if test mode is already
@@ -137,6 +143,7 @@ param(
     [switch]$DisableTestSigning,
     [switch]$SuspendBitLocker,
     [switch]$IUnderstandBitLockerRisk,
+    [switch]$RemoveLegacyWinPodsCerts,
     [switch]$PauseOnError,
     [string]$LogPath
 )
@@ -170,8 +177,17 @@ $CertStoreNames = @('Root', 'TrustedPublisher')
 # Every certificate this script trusts gets this friendly name, so later runs find it whatever its subject.
 $CertFriendlyName = 'WinPods AAP test certificate'
 # The WDK test-signs each CI build with a new self-signed certificate CN="WDKTestCert runneradmin,<FILETIME>"
-# (runneradmin is the account of GitHub's Windows runners). Every published package so far uses one.
+# (runneradmin is the account of GitHub's Windows runners). Other projects built on GitHub get the same kind
+# of subject, so a subject match alone never removes anything: such certificates are only listed.
 $CiCertNamePattern = '^WDKTestCert runneradmin,\d+$'
+# Signers of the released WinPods driver packages, read from the .cer (and checked against the .cat) of each
+# release zip. v0.1.0-alpha.1 shipped no driver package. Older installers trusted these without a friendly
+# name; -RemoveLegacyWinPodsCerts removes them. Add the signers of future releases here only if they predate
+# the friendly name (the current script marks everything it trusts).
+$LegacyReleaseSigners = @{
+    '2924E615707C84D918C71CEA3A123B5ED814CD7B' = 'v0.1.0-alpha.2 x64'
+    'A5A1B548561EC11C69E52689342FF71DF110F2B1' = 'v0.1.0-alpha.2 ARM64'
+}
 $BitLockerRebootCount = 2
 $RecoveryKeyUrl = 'https://aka.ms/myrecoverykey'
 $SystemDrive = $env:SystemDrive
@@ -584,23 +600,42 @@ function Get-KnownWinPodsThumbprint {
     return @($thumbprints | Sort-Object -Unique)
 }
 
-function Get-WinPodsCertificateReason {
-    # Why a certificate counts as a WinPods test certificate, or $null if it does not.
+function Get-WinPodsCertificateClass {
+    # Classifies a certificate. Only what is provably WinPods' is removed by default:
+    #   Remove      signed a WinPods package (catalog in the driver store or the package folder), or carries the
+    #               friendly name this script gives every certificate it trusts; also a released WinPods signer
+    #               when -RemoveLegacyWinPodsCerts is given
+    #   Legacy      signer of a released WinPods package (hardcoded thumbprint), kept without the switch
+    #   Unverified  a GitHub-built WDK test certificate that cannot be tied to WinPods: listed, never removed
+    # Returns $null for every other certificate.
     param(
         [Parameter(Mandatory = $true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,
         [string[]]$KnownThumbprint = @()
     )
-    if ($KnownThumbprint -contains $Certificate.Thumbprint) { return 'signed a WinPods driver package' }
-    if ($Certificate.FriendlyName -eq $CertFriendlyName) { return "friendly name '$CertFriendlyName'" }
+    if ($KnownThumbprint -contains $Certificate.Thumbprint) {
+        return [pscustomobject]@{ Action = 'Remove'; Reason = 'signed a WinPods driver package' }
+    }
+    if ($Certificate.FriendlyName -eq $CertFriendlyName) {
+        return [pscustomobject]@{ Action = 'Remove'; Reason = "friendly name '$CertFriendlyName'" }
+    }
+    if ($LegacyReleaseSigners.ContainsKey($Certificate.Thumbprint)) {
+        $release = $LegacyReleaseSigners[$Certificate.Thumbprint]
+        if ($RemoveLegacyWinPodsCerts) {
+            return [pscustomobject]@{ Action = 'Remove'; Reason = "signer of WinPods $release (-RemoveLegacyWinPodsCerts)" }
+        }
+        return [pscustomobject]@{ Action = 'Legacy'; Reason = "signer of WinPods $release; not removed (use -RemoveLegacyWinPodsCerts)" }
+    }
     $simpleName = [System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName
     $subject = $Certificate.GetNameInfo($simpleName, $false)
     $issuer = $Certificate.GetNameInfo($simpleName, $true)
-    if ($subject -match $CiCertNamePattern -and $subject -eq $issuer) { return 'WDK test certificate of a WinPods CI build' }
+    if ($subject -match $CiCertNamePattern -and $subject -eq $issuer) {
+        return [pscustomobject]@{ Action = 'Unverified'; Reason = 'WDK test certificate of some GitHub-built driver, not provably WinPods; not removed' }
+    }
     return $null
 }
 
 function Find-WinPodsCertificate {
-    # WinPods test certificates in LocalMachine\Root and LocalMachine\TrustedPublisher.
+    # WinPods test certificates and look-alikes in LocalMachine\Root and LocalMachine\TrustedPublisher.
     param([string[]]$KnownThumbprint = @())
     $location = [System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine
     foreach ($storeName in $CertStoreNames) {
@@ -608,11 +643,11 @@ function Find-WinPodsCertificate {
         $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
         try {
             foreach ($certificate in $store.Certificates) {
-                $reason = Get-WinPodsCertificateReason -Certificate $certificate -KnownThumbprint $KnownThumbprint
-                if ($reason) {
+                $class = Get-WinPodsCertificateClass -Certificate $certificate -KnownThumbprint $KnownThumbprint
+                if ($null -ne $class) {
                     [pscustomobject]@{
-                        Store = $storeName; Thumbprint = $certificate.Thumbprint
-                        Subject = $certificate.Subject; Reason = $reason
+                        Store = $storeName; Action = $class.Action; Thumbprint = $certificate.Thumbprint
+                        Subject = $certificate.Subject; Reason = $class.Reason
                     }
                 }
             }
@@ -621,6 +656,15 @@ function Find-WinPodsCertificate {
             $store.Close()
         }
     }
+}
+
+function Get-LegacyCertificateNote {
+    # Result-message hint when released WinPods signers were found but kept (no -RemoveLegacyWinPodsCerts).
+    param([object[]]$Certificate = @())
+    $legacy = @($Certificate | Where-Object { $_.Action -eq 'Legacy' } | ForEach-Object { $_.Thumbprint } | Sort-Object -Unique)
+    if ($legacy.Count -eq 0) { return '' }
+    return (' {0} certificate(s) of older WinPods releases were not removed; run again with -RemoveLegacyWinPodsCerts ' +
+        'to remove them.') -f $legacy.Count
 }
 
 function Remove-TrustedCertificate {
@@ -669,7 +713,7 @@ function Add-TrustedCertificate {
 function Write-CertificateTable {
     param([object[]]$Certificate = @())
     if ($Certificate.Count -eq 0) { return }
-    $Certificate | Format-Table -AutoSize Store, Thumbprint, Subject, Reason | Out-String -Width 220 | Write-Host
+    $Certificate | Format-Table -AutoSize Store, Action, Thumbprint, Subject, Reason | Out-String -Width 260 | Write-Host
 }
 
 
@@ -827,9 +871,10 @@ function Invoke-Uninstall {
     }
 
     Write-Step 'Removing WinPods test certificates'
-    $certificates = @(Find-WinPodsCertificate -KnownThumbprint $known)
+    $found = @(Find-WinPodsCertificate -KnownThumbprint $known)
+    $certificates = @($found | Where-Object { $_.Action -eq 'Remove' })
     if ($certificates.Count -eq 0) { Write-Host 'No WinPods test certificates found.' }
-    Write-CertificateTable -Certificate $certificates
+    Write-CertificateTable -Certificate $found
     $certificateCount = @($certificates | ForEach-Object { $_.Thumbprint } | Sort-Object -Unique).Count
     $certificateError = $null
     try { [void](Remove-TrustedCertificate -Certificate $certificates -WhatIf:$script:DryRun) }
@@ -851,6 +896,7 @@ function Invoke-Uninstall {
         $message = 'Removed {0} driver package(s) and {1} WinPods test certificate(s).' -f $packages.Count, $certificateCount
         if ($restart) { $message += ' Restart Windows to finish removing the driver.' }
     }
+    $message += Get-LegacyCertificateNote -Certificate $found
 
     if ($disableAfter) {
         if ($bootConfigChange) {
@@ -911,11 +957,13 @@ function Invoke-Install {
     Write-Step 'Replacing older WinPods test certificates'
     $packages = @()
     try { $packages = @(Get-WinPodsDriverPackage) }
-    catch { Write-Warning ('Could not list the driver store ({0}); older certificates are matched by name only.' -f $_.Exception.Message) }
+    catch { Write-Warning ('Could not list the driver store ({0}); certificates of installed packages are not recognized.' -f $_.Exception.Message) }
     $known = @(Get-KnownWinPodsThumbprint -DriverPackage $packages -Folder $folder)
-    $stale = @(Find-WinPodsCertificate -KnownThumbprint $known | Where-Object { $_.Thumbprint -ne $certificate.Thumbprint })
+    $found = @(Find-WinPodsCertificate -KnownThumbprint $known | Where-Object { $_.Thumbprint -ne $certificate.Thumbprint })
+    $stale = @($found | Where-Object { $_.Action -eq 'Remove' })
     if ($stale.Count -eq 0) { Write-Host 'No older WinPods test certificates found.' }
-    Write-CertificateTable -Certificate $stale
+    Write-CertificateTable -Certificate $found
+    $script:ResultSuffix = Get-LegacyCertificateNote -Certificate $found
     try {
         [void](Remove-TrustedCertificate -Certificate $stale -WhatIf:$script:DryRun)
         Add-TrustedCertificate -Path $cerPath -WhatIf:$script:DryRun
@@ -994,6 +1042,9 @@ function Invoke-Main {
     if ($IUnderstandBitLockerRisk -and -not ($EnableTestSigning -or $DisableTestSigning)) {
         Exit-Install -Code $ExitUsage -Message '-IUnderstandBitLockerRisk only applies to -EnableTestSigning and -DisableTestSigning.'
     }
+    if ($RemoveLegacyWinPodsCerts -and ($EnableTestSigning -or ($DisableTestSigning -and -not $Uninstall) -or ($SuspendBitLocker -and -not $Uninstall))) {
+        Exit-Install -Code $ExitUsage -Message '-RemoveLegacyWinPodsCerts only applies to install and -Uninstall.'
+    }
     if ($SuspendBitLocker -and $Uninstall -and -not $DisableTestSigning) {
         Exit-Install -Code $ExitUsage -Message ('-SuspendBitLocker cannot be combined with -Uninstall alone (removing the driver does ' +
             'not change the boot configuration). Add -DisableTestSigning, or run -SuspendBitLocker on its own.')
@@ -1010,6 +1061,7 @@ function Invoke-Main {
 # ---------------------------------------------------------------------------------------------------- main
 
 $script:BitLockerNote = $null
+$script:ResultSuffix = ''
 # -WhatIf would otherwise leak into the modules the script calls (Get-BitLockerVolume then fails, module imports
 # print "What if: Set Alias"), so a dry run would read the machine differently than a real run. Keep the flag
 # here and pass it explicitly (-WhatIf:$script:DryRun) to the functions that change something.
@@ -1020,6 +1072,7 @@ $exitCode = $ExitUnexpected
 $logFile = Open-InstallLog -Path $LogPath
 try {
     $null = Invoke-Main -BoundParameters $boundParameters
+    $script:ResultMessage += $script:ResultSuffix
     $exitCode = $ExitSuccess
 }
 catch {

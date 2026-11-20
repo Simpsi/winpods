@@ -13,6 +13,10 @@
 .PARAMETER PackageDir
     A built driver package, e.g. the WinPodsAap-x64-Release artifact.
 
+.PARAMETER LegacyPackageDir
+    Optional: an extracted released WinPods driver package (v0.1.0-alpha.2) whose certificate install.ps1 knows
+    by thumbprint. Enables the -RemoveLegacyWinPodsCerts tests.
+
 .PARAMETER Force
     Run outside GitHub Actions anyway (only on a disposable VM).
 #>
@@ -22,6 +26,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$PackageDir,
+    [string]$LegacyPackageDir,
     [switch]$Force
 )
 
@@ -54,7 +59,7 @@ function Invoke-InstallScript {
         [string[]]$Arguments = @(),
         [Parameter(Mandatory = $true)][int[]]$Expect,
         [switch]$DefaultLog,
-        [string]$LogMustContain
+        [string[]]$LogMustContain = @()
     )
     $childArguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $InstallScript) + $Arguments
     $log = $null
@@ -92,8 +97,8 @@ function Invoke-InstallScript {
     }
     $logText = [IO.File]::ReadAllText($log)
     if (-not $logText.Contains($result)) { Add-Failure ('{0}: the log {1} does not contain the result line' -f $Name, $log) }
-    if ($LogMustContain -and -not $logText.Contains($LogMustContain)) {
-        Add-Failure ("{0}: the log does not contain '{1}'" -f $Name, $LogMustContain)
+    foreach ($expected in $LogMustContain) {
+        if (-not $logText.Contains($expected)) { Add-Failure ("{0}: the log does not contain '{1}'" -f $Name, $expected) }
     }
     # -WhatIf must not leak into the modules install.ps1 calls (a dry run has to read the machine like a real run),
     # and no run on the runner may hit an unexpected error.
@@ -160,6 +165,8 @@ Get-ChildItem -LiteralPath $PackageDir | Format-Table Name, Length -AutoSize | O
 [void](Invoke-InstallScript -Name 'usage-enable-and-uninstall' -Arguments @('-EnableTestSigning', '-Uninstall') -Expect 2)
 [void](Invoke-InstallScript -Name 'usage-risk-alone' -Arguments @('-IUnderstandBitLockerRisk') -Expect 2)
 [void](Invoke-InstallScript -Name 'usage-uninstall-suspend' -Arguments @('-Uninstall', '-SuspendBitLocker') -Expect 2)
+[void](Invoke-InstallScript -Name 'usage-legacy-with-enable' -Arguments @('-EnableTestSigning', '-RemoveLegacyWinPodsCerts') -Expect 2)
+[void](Invoke-InstallScript -Name 'usage-legacy-with-suspend' -Arguments @('-SuspendBitLocker', '-RemoveLegacyWinPodsCerts') -Expect 2)
 # -PauseOnError must not hang without a console to read from.
 [void](Invoke-InstallScript -Name 'usage-pause-on-error' -Arguments @('-EnableTestSigning', '-DisableTestSigning', '-PauseOnError') -Expect 2)
 
@@ -190,47 +197,98 @@ $mismatch = Copy-Package -Name 'mismatch'
 [void](Invoke-InstallScript -Name 'uninstall-disable-dry-run' -Arguments @('-Uninstall', '-DisableTestSigning', '-IUnderstandBitLockerRisk', '-WhatIf') -Expect @(0, 30))
 
 # ------------------------------------------------------------------------------------- certificate cleanup
-# The package's own CI certificate (CN="WDKTestCert runneradmin,<FILETIME>") must be found by its subject alone
-# (empty -PackageDir), a certificate with the WinPods friendly name by that name, and nothing else.
+# Only provably-WinPods certificates go by default: the signer of a WinPods package (the package's own CI
+# certificate, once -PackageDir points at the package) and certificates with the WinPods friendly name. The same
+# CI certificate without -PackageDir is just "some WDKTestCert runneradmin certificate" and must survive, like the
+# decoys. A released WinPods signer (the real v0.1.0-alpha.2 certificate, -LegacyPackageDir) goes only with
+# -RemoveLegacyWinPodsCerts.
 $ci = New-Object -TypeName System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList (Join-Path $PackageDir 'WinPodsAap.cer')
 $marked = New-TestCertificate -Subject 'CN=WinPods smoke test marked'
 $otherWdk = New-TestCertificate -Subject 'CN="WDKTestCert someone,133000000000000000"'
+$legacy = $null
+if ($LegacyPackageDir) {
+    $legacyCer = Join-Path (Resolve-Path -LiteralPath $LegacyPackageDir).ProviderPath 'WinPodsAap.cer'
+    $legacy = New-Object -TypeName System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList $legacyCer
+}
 Write-Host ''
 Write-Host ('CI certificate: {0} {1}' -f $ci.Subject, $ci.Thumbprint)
 Write-Host ('Marked:         {0} {1}' -f $marked.Subject, $marked.Thumbprint)
 Write-Host ('Decoys:         {0} {1}; {2} {3}' -f $otherWdk.Subject, $otherWdk.Thumbprint, $unrelated.Subject, $unrelated.Thumbprint)
+if ($legacy) { Write-Host ('Legacy:         {0} {1}' -f $legacy.Subject, $legacy.Thumbprint) }
+else { Write-Host 'Legacy:         (no -LegacyPackageDir: the -RemoveLegacyWinPodsCerts tests are skipped)' }
 Add-StoreCertificate -StoreName 'Root' -Certificate $ci
 Add-StoreCertificate -StoreName 'TrustedPublisher' -Certificate $ci
 Add-StoreCertificate -StoreName 'TrustedPublisher' -Certificate $marked -FriendlyName $MarkerName
 Add-StoreCertificate -StoreName 'Root' -Certificate $otherWdk
 Add-StoreCertificate -StoreName 'TrustedPublisher' -Certificate $unrelated
+if ($legacy) {
+    Add-StoreCertificate -StoreName 'Root' -Certificate $legacy
+    Add-StoreCertificate -StoreName 'TrustedPublisher' -Certificate $legacy
+}
+
+function Assert-Kept {
+    param([string]$Test, [string]$StoreName, [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
+    if (-not (Test-StoreCertificate -StoreName $StoreName -Thumbprint $Certificate.Thumbprint)) {
+        Add-Failure ('{0}: removed {1} from {2}' -f $Test, $Certificate.Subject, $StoreName)
+    }
+}
+
+function Assert-Removed {
+    param([string]$Test, [string]$StoreName, [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate)
+    if (Test-StoreCertificate -StoreName $StoreName -Thumbprint $Certificate.Thumbprint) {
+        Add-Failure ('{0}: kept {1} in {2}' -f $Test, $Certificate.Subject, $StoreName)
+    }
+}
+
+function Assert-DecoysKept {
+    param([string]$Test)
+    Assert-Kept -Test $Test -StoreName 'Root' -Certificate $otherWdk
+    Assert-Kept -Test $Test -StoreName 'TrustedPublisher' -Certificate $unrelated
+}
 
 try {
-    [void](Invoke-InstallScript -Name 'uninstall-dry-run' -Arguments @('-Uninstall', '-PackageDir', $EmptyDir, '-WhatIf') -Expect 0 -LogMustContain $ci.Thumbprint)
-    foreach ($check in @(@('Root', $ci), @('TrustedPublisher', $ci), @('TrustedPublisher', $marked))) {
-        if (-not (Test-StoreCertificate -StoreName $check[0] -Thumbprint $check[1].Thumbprint)) {
-            Add-Failure ('uninstall-dry-run removed {0} from {1}' -f $check[1].Subject, $check[0])
-        }
+    # Dry run: everything is listed, nothing is removed.
+    [void](Invoke-InstallScript -Name 'uninstall-dry-run' -Arguments @('-Uninstall', '-PackageDir', $EmptyDir, '-WhatIf') -Expect 0 -LogMustContain @($ci.Thumbprint, 'not provably WinPods'))
+    Assert-Kept -Test 'uninstall-dry-run' -StoreName 'TrustedPublisher' -Certificate $marked
+    Assert-Kept -Test 'uninstall-dry-run' -StoreName 'Root' -Certificate $ci
+
+    # Default uninstall without the package: only the marked certificate goes.
+    $expectInLog = @($marked.Thumbprint, 'not provably WinPods; not removed')
+    if ($legacy) { $expectInLog += @('not removed (use -RemoveLegacyWinPodsCerts)', 'run again with -RemoveLegacyWinPodsCerts') }
+    [void](Invoke-InstallScript -Name 'uninstall-default' -Arguments @('-Uninstall', '-PackageDir', $EmptyDir) -Expect 0 -LogMustContain $expectInLog)
+    Assert-Removed -Test 'uninstall-default' -StoreName 'TrustedPublisher' -Certificate $marked
+    Assert-Kept -Test 'uninstall-default' -StoreName 'Root' -Certificate $ci
+    Assert-Kept -Test 'uninstall-default' -StoreName 'TrustedPublisher' -Certificate $ci
+    Assert-DecoysKept -Test 'uninstall-default'
+    if ($legacy) {
+        Assert-Kept -Test 'uninstall-default' -StoreName 'Root' -Certificate $legacy
+        Assert-Kept -Test 'uninstall-default' -StoreName 'TrustedPublisher' -Certificate $legacy
     }
 
-    [void](Invoke-InstallScript -Name 'uninstall' -Arguments @('-Uninstall', '-PackageDir', $EmptyDir) -Expect 0 -LogMustContain $marked.Thumbprint)
-    foreach ($check in @(@('Root', $ci), @('TrustedPublisher', $ci), @('TrustedPublisher', $marked))) {
-        if (Test-StoreCertificate -StoreName $check[0] -Thumbprint $check[1].Thumbprint) {
-            Add-Failure ('uninstall left {0} in {1}' -f $check[1].Subject, $check[0])
-        }
-    }
-    foreach ($check in @(@('Root', $otherWdk), @('TrustedPublisher', $unrelated))) {
-        if (-not (Test-StoreCertificate -StoreName $check[0] -Thumbprint $check[1].Thumbprint)) {
-            Add-Failure ('uninstall removed the unrelated certificate {0} from {1}' -f $check[1].Subject, $check[0])
-        }
+    # With the package: its signer is provably WinPods' and goes.
+    [void](Invoke-InstallScript -Name 'uninstall-with-package' -Arguments @('-Uninstall', '-PackageDir', $PackageDir) -Expect 0 -LogMustContain @('signed a WinPods driver package'))
+    Assert-Removed -Test 'uninstall-with-package' -StoreName 'Root' -Certificate $ci
+    Assert-Removed -Test 'uninstall-with-package' -StoreName 'TrustedPublisher' -Certificate $ci
+    Assert-DecoysKept -Test 'uninstall-with-package'
+    if ($legacy) {
+        Assert-Kept -Test 'uninstall-with-package' -StoreName 'Root' -Certificate $legacy
+
+        # The opt-in removes the released signer (matched by its hardcoded thumbprint) and nothing else.
+        [void](Invoke-InstallScript -Name 'uninstall-legacy' -Arguments @('-Uninstall', '-PackageDir', $EmptyDir, '-RemoveLegacyWinPodsCerts') -Expect 0 -LogMustContain @('signer of WinPods v0.1.0-alpha.2'))
+        Assert-Removed -Test 'uninstall-legacy' -StoreName 'Root' -Certificate $legacy
+        Assert-Removed -Test 'uninstall-legacy' -StoreName 'TrustedPublisher' -Certificate $legacy
+        Assert-DecoysKept -Test 'uninstall-legacy'
     }
 
-    # Nothing left to remove: a second uninstall still succeeds.
-    [void](Invoke-InstallScript -Name 'uninstall-again' -Arguments @('-Uninstall', '-PackageDir', $PackageDir) -Expect 0 -LogMustContain 'No WinPods test certificates found.')
+    # Nothing of WinPods left: a second uninstall still succeeds and removes nothing.
+    [void](Invoke-InstallScript -Name 'uninstall-again' -Arguments @('-Uninstall', '-PackageDir', $PackageDir) -Expect 0 -LogMustContain @('No WinPods test certificates found.'))
+    Assert-DecoysKept -Test 'uninstall-again'
 }
 finally {
+    $cleanup = @($ci, $marked, $otherWdk, $unrelated)
+    if ($legacy) { $cleanup += $legacy }
     foreach ($storeName in 'Root', 'TrustedPublisher') {
-        foreach ($certificate in $ci, $marked, $otherWdk, $unrelated) {
+        foreach ($certificate in $cleanup) {
             Remove-StoreCertificate -StoreName $storeName -Thumbprint $certificate.Thumbprint
         }
     }
