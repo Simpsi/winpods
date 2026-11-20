@@ -154,6 +154,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         INotificationService notifications,
         IDiagnosticsExporter diagnosticsExporter,
         IDriverSetupService driverSetup,
+        INoiseControlHotkey? hotkey,
         Dispatcher dispatcher)
     {
         _deviceManager = deviceManager;
@@ -164,6 +165,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _dispatcher = dispatcher;
         Diagnostics = new DiagnosticsViewModel(diagnosticsExporter, dispatcher);
         Setup = new NoiseControlSetupViewModel(driverSetup);
+        Shortcut = hotkey is null ? null : new ShortcutSettingsViewModel(hotkey);
 
         NoiseModeOptions = new NoiseModeOption[]
         {
@@ -207,6 +209,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Noise Control page: driver status rows and the "Set Up Noise Control…" sheet.</summary>
     public NoiseControlSetupViewModel Setup { get; }
 
+    /// <summary>Noise Control page: the global shortcut (#16); null when the hotkey service failed to start.</summary>
+    public ShortcutSettingsViewModel? Shortcut { get; }
+
+    public bool HasShortcut => Shortcut is not null;
+
     public void Dispose()
     {
         if (_disposed)
@@ -217,6 +224,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _audio.EndpointsChanged -= OnEndpointsChanged;
         Diagnostics.Dispose();
         Setup.Dispose();
+        Shortcut?.Dispose();
     }
 
     // ── Commands ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -270,6 +278,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         IsNoiseControlReady = state.IsConnected && state.NoiseControlAvailable;
         Setup.UpdateDevice(state.IsConnected, state.NoiseControlAvailable, state.NoiseControlUnavailableKind, _modelName);
+        Shortcut?.UpdateModel(state.Model);
 
         DefaultNoiseModeHint = IsNoiseControlReady
             ? $"Applied each time your {_modelName} connect."

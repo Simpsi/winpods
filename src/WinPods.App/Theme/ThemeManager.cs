@@ -66,6 +66,9 @@ public sealed class ThemeManager : IDisposable
     /// <summary>Windows "system mode" — drives the taskbar, and therefore the tray glyph color.</summary>
     public static bool SystemUsesLightTheme() => ReadPersonalizeFlag("SystemUsesLightTheme", fallback: false);
 
+    /// <summary>Windows "Transparency effects" (Personalization › Colors). Off: surfaces use solid materials.</summary>
+    public static bool TransparencyEffectsEnabled() => ReadPersonalizeFlag("EnableTransparency", fallback: true);
+
     public void Dispose()
     {
         if (_disposed)

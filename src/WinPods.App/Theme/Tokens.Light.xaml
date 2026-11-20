@@ -35,6 +35,9 @@
     <Color x:Key="OnAccentColor">#FFFFFFFF</Color>
     <Color x:Key="FlyoutBackgroundColor">#FFE5E5EA</Color>
     <Color x:Key="FlyoutBorderColor">#1F000000</Color>
+    <!-- Noise-control HUD on Windows 11 with transparency effects: the flyout material, translucent (88 %).
+         Label text stays above 4.5:1 over any backdrop. Windows 10 and transparency off use FlyoutBackground. -->
+    <Color x:Key="HudMaterialColor">#E0F2F2F7</Color>
     <Color x:Key="SegmentedThumbColor">#FFFFFFFF</Color>
     <Color x:Key="ToggleKnobColor">#FFFFFFFF</Color>
     <Color x:Key="ToggleKnobOnColor">#FFFFFFFF</Color>
@@ -70,6 +73,7 @@
     <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
     <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{StaticResource FlyoutBackgroundColor}" />
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{StaticResource FlyoutBorderColor}" />
+    <SolidColorBrush x:Key="HudMaterialBrush" Color="{StaticResource HudMaterialColor}" />
     <SolidColorBrush x:Key="SegmentedThumbBrush" Color="{StaticResource SegmentedThumbColor}" />
     <SolidColorBrush x:Key="ToggleKnobBrush" Color="{StaticResource ToggleKnobColor}" />
     <SolidColorBrush x:Key="ToggleKnobOnBrush" Color="{StaticResource ToggleKnobOnColor}" />

@@ -519,6 +519,51 @@
         </Setter>
     </Style>
 
+    <!-- ───────────────────────── ShortcutRecorder (shortcut field, pop-up button look) ───────────────────────── -->
+    <!-- TertiaryFill capsule like the pop-up button, with Label text (SecondaryLabel drops below 4.5:1 on TertiaryFill
+         over a card). While recording: a 2 px Accent outline and the prompt, so pointer users (who see no focus ring)
+         see the state too. The keyboard focus ring sits outside the outline. -->
+    <Style TargetType="{x:Type controls:ShortcutRecorder}">
+        <Setter Property="MinWidth" Value="176" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontFamily" Value="{DynamicResource FontText}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource LabelBrush}" />
+        <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type controls:ShortcutRecorder}">
+                    <Grid x:Name="Root" SnapsToDevicePixels="True">
+                        <Border CornerRadius="8" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource HighContrastStrokeBrush}"
+                                BorderThickness="{DynamicResource HighContrastBorderThickness}" />
+                        <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
+                        <Border x:Name="RecordingOutline" CornerRadius="8" Opacity="0" BorderThickness="2"
+                                BorderBrush="{DynamicResource AccentBrush}" />
+                        <TextBlock Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{TemplateBinding DisplayText}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Overlay" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsRecording" Value="True">
+                            <Setter TargetName="Overlay" Property="Opacity" Value="0" />
+                            <Setter TargetName="RecordingOutline" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ───────────────────────── ActivityIndicator (16 px turning arc) ───────────────────────── -->
 
     <Style TargetType="{x:Type controls:ActivityIndicator}">

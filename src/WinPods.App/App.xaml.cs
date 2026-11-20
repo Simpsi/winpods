@@ -31,6 +31,8 @@ public partial class App : Application
     private IAudioEndpointService _audio = null!;
     private IDiagnosticsExporter _diagnosticsExporter = null!;
     private IDriverSetupService _driverSetup = null!;
+    private GlobalHotkey? _hotkey;
+    private NoiseControlShortcut? _noiseControlShortcut;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -39,11 +41,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // --diagnose: save a diagnostics report without any other UI and exit. Runs before the single-instance check,
-        // so it works next to a running WinPods (the diagnostics use their own Platform instances).
-        if (e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase)))
+        // --diagnose [--no-redact]: save a diagnostics report without any other UI and exit. Runs before the
+        // single-instance check, so it works next to a running WinPods (the diagnostics use their own Platform instances).
+        if (HasArgument(e.Args, "--diagnose"))
         {
-            await RunDiagnoseAsync();
+            await RunDiagnoseAsync(redact: !HasArgument(e.Args, "--no-redact"));
             return;
         }
 
@@ -114,6 +116,7 @@ public partial class App : Application
         // Shell first, so the tray icon shows up immediately even if device discovery takes a while.
         CreateShell();
         StartLowBatteryNotifier();
+        StartNoiseControlShortcut(demo is not null);
 
         try
         {
@@ -138,6 +141,8 @@ public partial class App : Application
         // Windows (and with them the settings view model) are closed by now. UI first (removes the tray icon right
         // away), then services.
         DisposeQuietly(_trayIcon);
+        DisposeQuietly(_noiseControlShortcut);
+        DisposeQuietly(_hotkey);
         DisposeQuietly(_flyoutViewModel);
         DisposeQuietly(_themeManager);
         foreach (var d in _disposables)
@@ -202,6 +207,28 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// The global noise-control shortcut (#16, default Ctrl+Alt+N) and its HUD. The choice lives in app-ui.json; demo
+    /// mode uses a throw-away copy in the temp folder, so it never changes the real shortcut, and cycles the demo
+    /// device. If the real WinPods holds the combination, the demo's Noise Control page says it is in use.
+    /// </summary>
+    private void StartNoiseControlShortcut(bool demo)
+    {
+        try
+        {
+            var path = demo
+                ? Path.Combine(Path.GetTempPath(), "WinPods", "demo-app-ui.json")
+                : AppUiSettingsStore.DefaultPath;
+            var hotkey = new GlobalHotkey(new AppUiSettingsStore(path));
+            _hotkey = hotkey;
+            _noiseControlShortcut = new NoiseControlShortcut(DeviceManager, hotkey, new NoiseControlHud());
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Noise control shortcut failed to start", ex);
+        }
+    }
+
+    /// <summary>
     /// First run only (settings.json did not exist): honour the <see cref="AppSettings.LaunchAtStartup"/> default by
     /// registering the Run entry, then write settings.json with the outcome, so later runs never touch autostart again
     /// and the user's choice (Settings, Task Manager) wins from then on. Never called in demo mode.
@@ -241,7 +268,7 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, _hotkey, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {
@@ -258,18 +285,23 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// <c>WinPods.exe --diagnose</c>: collects the report (about 15 s, no window meanwhile), saves it like the About
-    /// page does, copies the path to the clipboard and reports it in a message box, then exits (code 1 on failure).
-    /// Logs to the debugger only: the running instance owns winpods.log.
+    /// <c>WinPods.exe --diagnose [--no-redact]</c>: collects the report (about 15 s, no window meanwhile), hides
+    /// Bluetooth addresses and paired device names like the About page does by default (<see cref="DiagnosticsRedactor"/>;
+    /// <c>--no-redact</c> saves the full report), saves it, copies the path to the clipboard and reports it in a message
+    /// box that says which kind was saved, then exits (code 1 on failure). If redaction fails nothing is saved, never
+    /// the full text. Logs to the debugger only: the running instance owns winpods.log.
     /// </summary>
-    private async Task RunDiagnoseAsync()
+    private async Task RunDiagnoseAsync(bool redact)
     {
         string? path = null;
         Exception? failure = null;
         try
         {
             var exporter = new DiagnosticsExporter();
-            path = await exporter.SaveAsync(await exporter.CollectAsync(CancellationToken.None));
+            var report = await exporter.CollectAsync(CancellationToken.None);
+            if (redact)
+                report = await Task.Run(() => DiagnosticsRedactor.Redact(report));
+            path = await exporter.SaveAsync(report);
         }
         catch (Exception ex)
         {
@@ -279,7 +311,10 @@ public partial class App : Application
         if (path is not null)
         {
             var copied = DiagnosticsExporter.TryCopyToClipboard(path);
-            var message = $"Diagnostics saved to:\n{path}\n\n"
+            var kind = redact
+                ? "Bluetooth addresses and device names are hidden. To save the full report, run WinPods.exe --diagnose --no-redact."
+                : "This is the full report: it includes Bluetooth addresses and the names of paired and nearby devices. Review it before sharing.";
+            var message = $"Diagnostics saved to:\n{path}\n\n{kind}\n\n"
                           + (copied ? "The path is copied to the clipboard. " : string.Empty)
                           + "Show the file in File Explorer?";
             var answer = MessageBox.Show(message, "WinPods Diagnostics", MessageBoxButton.YesNo, MessageBoxImage.Information,
@@ -289,12 +324,15 @@ public partial class App : Application
         }
         else
         {
-            MessageBox.Show($"WinPods couldn't save the diagnostics report.\n\n{failure?.Message}", "WinPods Diagnostics",
+            MessageBox.Show($"WinPods couldn't save the diagnostics report. Nothing was saved.\n\n{failure?.Message}", "WinPods Diagnostics",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
         Shutdown(path is null ? 1 : 0);
     }
+
+    private static bool HasArgument(IEnumerable<string> args, string name) =>
+        args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private void Quit()
     {

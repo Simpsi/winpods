@@ -38,6 +38,7 @@
     <x:Static x:Key="OnAccentColor" Member="SystemColors.HighlightTextColor" />
     <x:Static x:Key="FlyoutBackgroundColor" Member="SystemColors.WindowColor" />
     <x:Static x:Key="FlyoutBorderColor" Member="SystemColors.WindowTextColor" />
+    <x:Static x:Key="HudMaterialColor" Member="SystemColors.WindowColor" />
     <x:Static x:Key="SegmentedThumbColor" Member="SystemColors.WindowColor" />
     <x:Static x:Key="ToggleKnobColor" Member="SystemColors.WindowTextColor" />
     <x:Static x:Key="ToggleKnobOnColor" Member="SystemColors.HighlightTextColor" />
@@ -69,6 +70,7 @@
     <SolidColorBrush x:Key="OnAccentBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />
     <SolidColorBrush x:Key="FlyoutBackgroundBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
     <SolidColorBrush x:Key="FlyoutBorderBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
+    <SolidColorBrush x:Key="HudMaterialBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
     <SolidColorBrush x:Key="SegmentedThumbBrush" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}" />
     <SolidColorBrush x:Key="ToggleKnobBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" />
     <SolidColorBrush x:Key="ToggleKnobOnBrush" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}" />

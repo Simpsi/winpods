@@ -294,6 +294,38 @@
                                        Text="Adaptive is only available on AirPods that support it, such as AirPods Pro 2." />
                         </StackPanel>
 
+                        <!-- Global shortcut (#16): switches the mode from any app and shows the HUD. The status line under
+                             the description appears only when a shortcut doesn't work (taken by another app); how to
+                             record lives in the footer and the recorder's HelpText, so the row never jumps. -->
+                        <StackPanel Style="{StaticResource SettingsSection}"
+                                    Visibility="{Binding HasShortcut, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Keyboard shortcut" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <controls:SettingsRow Title="Switch noise control" Description="{Binding Shortcut.Description}">
+                                    <controls:SettingsRow.Note>
+                                        <StackPanel Visibility="{Binding Shortcut.HasNote, Converter={StaticResource BoolToVisibility}}">
+                                            <controls:StatusIndicator Level="{Binding Shortcut.StatusLevel}"
+                                                                      Text="{Binding Shortcut.StatusText}"
+                                                                      AutomationProperties.LiveSetting="Polite"
+                                                                      controls:LiveRegion.Announce="{Binding Shortcut.StatusText}"
+                                                                      Visibility="{Binding Shortcut.HasStatus, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Style="{StaticResource LinkButton}" Margin="-8,0,0,0" HorizontalAlignment="Left"
+                                                    Content="{Binding Shortcut.RestoreDefaultText}"
+                                                    Command="{Binding Shortcut.RestoreDefaultCommand}"
+                                                    Visibility="{Binding Shortcut.CanRestoreDefault, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                    </controls:SettingsRow.Note>
+                                    <controls:ShortcutRecorder Width="200"
+                                                               AutomationProperties.Name="Noise control shortcut"
+                                                               AutomationProperties.HelpText="{Binding Shortcut.RecorderHelpText}"
+                                                               Gesture="{Binding Shortcut.Gesture, Mode=TwoWay}"
+                                                               IsRecording="{Binding Shortcut.IsRecording, Mode=OneWayToSource}" />
+                                </controls:SettingsRow>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}"
+                                       Text="Click the shortcut and press the keys you want, including Ctrl, Alt or the Windows key. Esc cancels, Backspace turns the shortcut off." />
+                        </StackPanel>
+
                         <!-- The way back, one click from the page (not hidden behind "Set Up"), last on the page like other
                              destructive groups. Opens the sheet on Undo, where the elevated button names what it runs. -->
                         <StackPanel Style="{StaticResource SettingsSection}"
