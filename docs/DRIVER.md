@@ -233,8 +233,10 @@ and stays a raw pipe: Core sends the handshake and notification requests from PR
 - **Availability.** `IsAvailable` is true when `CM_Get_Device_Interface_List` returns at least one present
   instance of `{a049fdf2-…}`. Otherwise `UnavailableReason` is "WinPods Bluetooth driver not installed —
   see docs/DRIVER.md" (no `HKLM\SYSTEM\CurrentControlSet\Services\WinPodsAap` key) or "Driver installed,
-  but the AirPods AAP service was not found". The probe runs in the constructor and every 10 s on a
-  timer; Core's `DeviceManager` re-reads the properties on its own 5 s refresh.
+  but the AirPods AAP service was not found". `UnavailableKind` is the machine-readable counterpart:
+  `DriverNotInstalled` or `ServiceNotFound` respectively, and `None` while available. The same probe sets
+  the kind and the reason together, so they always match. The probe runs in the constructor and every 10 s
+  on a timer; Core's `DeviceManager` re-reads the properties on its own 5 s refresh.
 - **ConnectAsync(address).** Opens every interface instance with `CreateFile(GENERIC_READ|GENERIC_WRITE,
   share 0, FILE_FLAG_OVERLAPPED)`, reads `GET_STATUS` (interface version must be 1) and keeps the handle
   whose `RemoteAddress` equals the address; a devnode that reports address 0 is the fallback. Then
