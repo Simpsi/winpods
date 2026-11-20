@@ -23,10 +23,17 @@ public sealed partial class DriverAapTransport : IAapTransport
 
     private static readonly TimeSpan AvailabilityInterval = TimeSpan.FromSeconds(10);
 
+    /// <summary>No driver service key: the driver package is not installed.</summary>
+    private static readonly Unavailability NotInstalled = new(AapUnavailableKind.DriverNotInstalled, NotInstalledReason);
+
+    /// <summary>The driver is installed, but no interface instance exists (no paired AirPods AAP devnode bound).</summary>
+    private static readonly Unavailability ServiceNotFound = new(AapUnavailableKind.ServiceNotFound, ServiceNotFoundReason);
+
     private readonly Timer _availabilityTimer;
     private readonly LogThrottle _probeWarnings = new(TimeSpan.FromMinutes(10));
-    private volatile bool _available;
-    private volatile string? _unavailableReason = NotInstalledReason;
+
+    /// <summary>Result of the last probe; null while an interface instance exists. Kind and text are swapped together.</summary>
+    private volatile Unavailability? _unavailability = NotInstalled;
     private bool _probed;
     private int _probing;
 
@@ -37,9 +44,16 @@ public sealed partial class DriverAapTransport : IAapTransport
     }
 
     /// <summary>True when the driver exposes at least one AAP interface instance (or a channel is open).</summary>
-    public bool IsAvailable => _available || IsConnected;
+    public bool IsAvailable => CurrentUnavailability() is null;
 
-    public string? UnavailableReason => IsAvailable ? null : _unavailableReason;
+    public string? UnavailableReason => CurrentUnavailability()?.Reason;
+
+    /// <summary>
+    /// <see cref="AapUnavailableKind.DriverNotInstalled"/> without the driver's service key,
+    /// <see cref="AapUnavailableKind.ServiceNotFound"/> when the driver is installed but exposes no interface instance,
+    /// <see cref="AapUnavailableKind.None"/> while available. Always matches <see cref="UnavailableReason"/>.
+    /// </summary>
+    public AapUnavailableKind UnavailableKind => CurrentUnavailability()?.Kind ?? AapUnavailableKind.None;
 
     public event EventHandler<byte[]>? PacketReceived;
     public event EventHandler<bool>? ConnectionChanged;
@@ -53,13 +67,14 @@ public sealed partial class DriverAapTransport : IAapTransport
             return;
         try
         {
-            var available = ProbeInterfaces(out var reason);
-            var changed = !_probed || available != _available || reason != _unavailableReason;
-            _unavailableReason = reason;
-            _available = available;
+            var unavailability = ProbeInterfaces();
+            var changed = !_probed || unavailability != _unavailability;
+            _unavailability = unavailability;
             _probed = true;
             if (changed)
-                Log.Info(available ? "AAP driver interface found" : $"AAP transport unavailable: {reason}");
+                Log.Info(unavailability is null
+                    ? "AAP driver interface found"
+                    : $"AAP transport unavailable ({unavailability.Kind}): {unavailability.Reason}");
         }
         catch (Exception ex)
         {
@@ -71,19 +86,22 @@ public sealed partial class DriverAapTransport : IAapTransport
         }
     }
 
-    /// <returns>True if an interface instance exists; otherwise false and the reason shown to the user.</returns>
-    private bool ProbeInterfaces(out string? reason)
+    /// <summary>Null while available (an interface instance exists or a channel is open); otherwise the last probe's result.</summary>
+    private Unavailability? CurrentUnavailability()
+    {
+        var unavailability = _unavailability;
+        return unavailability is null || IsConnected ? null : unavailability;
+    }
+
+    /// <returns>Null if an interface instance exists; otherwise why not, as kind and user-facing text.</returns>
+    private Unavailability? ProbeInterfaces()
     {
         var cr = AapDriverInterop.GetInterfacePaths(out var paths);
         if (cr != 0)
             _probeWarnings.Warn($"CM_Get_Device_Interface_List failed: CONFIGRET 0x{cr:X2}");
         if (paths.Count > 0)
-        {
-            reason = null;
-            return true;
-        }
-        reason = IsDriverInstalled() ? ServiceNotFoundReason : NotInstalledReason;
-        return false;
+            return null;
+        return IsDriverInstalled() ? ServiceNotFound : NotInstalled;
     }
 
     /// <summary>The driver package is installed when its service key exists (created by the INF's AddService).</summary>
@@ -130,4 +148,7 @@ public sealed partial class DriverAapTransport : IAapTransport
 
     private static string FormatAddress(ulong address) =>
         address == 0 ? "(any)" : string.Join(':', Enumerable.Range(0, 6).Select(i => ((byte)(address >> (8 * (5 - i)))).ToString("X2")));
+
+    /// <summary>Why the transport is unavailable: the machine-readable kind and the text shown to the user, kept together.</summary>
+    private sealed record Unavailability(AapUnavailableKind Kind, string Reason);
 }
