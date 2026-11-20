@@ -242,6 +242,39 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
    rejected change shows "Couldn't switch to Transparency". The message is an assertive live region (it answers the
    user's keypress and is gone in 1.4 s; announced even when the same text repeats). High Contrast: `Window` fill, `WindowText` hairline, glyph and text. Works in `--demo`.
 
+## Localization
+
+- **Strings** live in `src/WinPods.App/Resources/Strings.resx` (English, the neutral language) and `Strings.de.resx`
+  (German), embedded by the SDK and read through `Resources/L.cs` (`L.Get`, `L.Format`) or `{l:Loc Key}` in XAML
+  (`xmlns:l="clr-namespace:WinPods.App.Resources"`). No designer-generated class. Keys are `Surface_Thing`
+  (`Flyout_`, `General_`, `Noise_`, `Setup_`, `Hud_`, `Diag_`, `Tray_`, `Common_`, `Mode_`, `Key_` …); every key exists
+  in both files with the same `{0}` placeholders, and a comment says what each placeholder holds. Whole sentences per
+  case, never English fragments glued together ("{0} is using {1}" / "{0} verwendet {1}").
+- **Language**: the Windows display language (`CultureInfo.CurrentUICulture`): German for any `de-*`, English
+  otherwise. General → Language (System (Deutsch) / English / Deutsch) overrides it; stored as `Language` in
+  `app-ui.json` and read once at start-up, so the row says "Takes effect after restarting WinPods". `L.Initialize`
+  also sets the elements' `xml:lang`, so Narrator picks a matching voice.
+- **German copy**: formal "Sie", short, macOS German. Glossary: Noise Control → Geräuschkontrolle, Noise
+  Cancellation → Geräuschunterdrückung, Transparency → Transparenzmodus, Adaptive → Adaptiv, Off → Aus, Settings… →
+  Einstellungen…, Quit WinPods → WinPods beenden, Automatic Head/Ear Detection → Automatische Kopf-/Ohrerkennung, Low
+  battery → Batterie schwach, Wear Detection → Trageerkennung, test mode → Testmodus (as the Windows watermark says),
+  keyboard shortcut → Tastaturkurzbefehl / Kurzbefehl, Undo → Rückgängig machen, notification area → Infobereich, the
+  flyout → WinPods-Fenster. Key names as printed on German keyboards (Strg, Umschalt, Entf, Pos1). Never translated:
+  AirPods model names, WinPods, BitLocker, Secure Boot, Windows PowerShell; languages are named in their own language.
+  Typography: „…“ quotes, "…" without a space, a no-break space before "%".
+- **Length**: German runs about 30 % longer, so text wraps instead of trimming: row titles and descriptions, flyout
+  toggles and status lines, button labels (the button template wraps a label that lacks room), the shortcut recorder,
+  and the HUD (taller, never wider). Long compounds in narrow places carry soft hyphens (U+00AD), German only: the
+  noise-control captions (`*_Caption`) and HUD texts (`Hud_*`); their automation names are the plain words.
+- **Core texts** are English and Core stays unchanged: the App picks the text for `NoiseControlUnavailableReason` by
+  `NoiseControlUnavailableKind` and Core's known reason texts (`DeviceText.NoiseControlReason`; an unknown reason of
+  kind Other shows as it is in English and as "not available right now" in German), and matches the low-battery
+  notification by its title and wording (`TrayNotificationService.Localize`).
+- **Stays English**: install.ps1's result messages (inline in English; in German under the heading "Meldung des
+  Setup-Skripts (Englisch):", marked `xml:lang="en"`, after the sheet's own German outcome), the diagnostics report
+  and its placeholders ("Device 1"), log files, technical error details (Show Details), command lines in tooltips, and
+  the demo's fake data.
+
 ## Review
 
 UI changes get a review pass with the `ui-ux-designer` skill (hierarchy → spacing → density → states → motion → a11y →

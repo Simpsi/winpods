@@ -152,10 +152,23 @@
                                 BorderBrush="{DynamicResource HighContrastStrokeBrush}"
                                 BorderThickness="{DynamicResource HighContrastBorderThickness}" />
                         <Border x:Name="Overlay" CornerRadius="8" Opacity="0" Background="{DynamicResource HoverOverlayBrush}" />
+                        <!-- A label that is wider than the room it gets (German runs ~30 % longer than English)
+                             wraps onto a second line instead of being clipped; with room to spare nothing changes. -->
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                          RecognizesAccessKey="True" />
+                                          RecognizesAccessKey="True">
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="TextAlignment" Value="Center" />
+                                </Style>
+                                <Style TargetType="AccessText">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Setter Property="TextAlignment" Value="Center" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -196,12 +209,13 @@
          Windows' own dialogs. Set the label as a string Content, so it stays the button's automation name; the shield
          is decorative. Use with any button style: ContentTemplate="{StaticResource ElevatedButtonContent}". -->
     <DataTemplate x:Key="ElevatedButtonContent">
-        <StackPanel Orientation="Horizontal">
-            <Image Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"
+        <!-- DockPanel, not a horizontal StackPanel: a long label can wrap next to the shield. -->
+        <DockPanel>
+            <Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"
                    RenderOptions.BitmapScalingMode="HighQuality"
                    Source="{x:Static controls:ShieldIcon.Image}" />
             <TextBlock VerticalAlignment="Center" Text="{Binding}" />
-        </StackPanel>
+        </DockPanel>
     </DataTemplate>
 
     <!-- Small capsule label next to a title, e.g. "Experimental". Caption SemiBold, Label on TertiaryFill (≥ 4.5:1). -->

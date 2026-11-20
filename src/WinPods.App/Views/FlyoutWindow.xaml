@@ -68,7 +68,8 @@
                                 <controls:BatteryIndicator Margin="0,8,0,0" HorizontalAlignment="Left"
                                                            Percent="{Binding BatteryPercent}"
                                                            IsCharging="{Binding IsCharging}" />
-                                <TextBlock Style="{StaticResource FootnoteText}" Margin="0,6,0,0" Text="{Binding StatusText}" />
+                                <TextBlock Style="{StaticResource FootnoteText}" Margin="0,6,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                           Text="{Binding StatusText}" />
                             </StackPanel>
                         </Grid>
 
