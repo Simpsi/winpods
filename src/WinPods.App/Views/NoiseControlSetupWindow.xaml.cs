@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Automation.Peers;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using WinPods.App.Theme;
@@ -9,16 +9,17 @@ using WinPods.App.ViewModels;
 namespace WinPods.App.Views;
 
 /// <summary>
-/// The "Set Up Noise Control" sheet. Show it with <see cref="Window.ShowDialog"/> (Done is an <c>IsCancel</c>
-/// button, which closes modal windows only). It shares the settings window's <see cref="NoiseControlSetupViewModel"/>,
-/// so the page's status rows update as the steps finish.
+/// The noise control driver sheet. Show it with <see cref="Window.ShowDialog"/> (Done is an <c>IsCancel</c> button,
+/// which closes modal windows only). It shares the settings window's <see cref="NoiseControlSetupViewModel"/>, so the
+/// page's status rows update as the steps finish. The outcome line announces itself (<c>LiveRegion.Announce</c>).
 /// </summary>
 public partial class NoiseControlSetupWindow : Window
 {
     private readonly NoiseControlSetupViewModel _viewModel;
     private readonly ThemeManager _themeManager;
 
-    public NoiseControlSetupWindow(NoiseControlSetupViewModel viewModel, ThemeManager themeManager)
+    /// <param name="showUndo">Opened from the page's Remove / Turn Off button: start on the Undo group.</param>
+    public NoiseControlSetupWindow(NoiseControlSetupViewModel viewModel, ThemeManager themeManager, bool showUndo = false)
     {
         InitializeComponent();
         _viewModel = viewModel;
@@ -30,7 +31,7 @@ public partial class NoiseControlSetupWindow : Window
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closed += (_, _) => viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        Loaded += (_, _) => DoneButton.Focus();
+        Loaded += (_, _) => FocusInitialButton(showUndo);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -38,6 +39,23 @@ public partial class NoiseControlSetupWindow : Window
         base.OnSourceInitialized(e);
         WindowEffects.SetDarkMode(this, _themeManager.CurrentTheme == AppTheme.Dark);
         WindowEffects.SetCorners(this, WindowCorner.Round);
+    }
+
+    /// <summary>Done by default (nothing runs on Enter); the first Undo button that can run when asked for Undo.</summary>
+    private void FocusInitialButton(bool showUndo)
+    {
+        Button? target = null;
+        if (showUndo)
+        {
+            target = RemoveDriverButton.IsEnabled ? RemoveDriverButton
+                : DisableTestModeButton.IsEnabled ? DisableTestModeButton
+                : null;
+            // Even when neither can run (yet), show the group the user asked for.
+            (target ?? RemoveDriverButton).BringIntoView();
+        }
+
+        (target ?? DoneButton).Focus();
+        target?.BringIntoView();
     }
 
     private void OnChooseFolderClick(object sender, RoutedEventArgs e)
@@ -59,12 +77,9 @@ public partial class NoiseControlSetupWindow : Window
         if (e.PropertyName != nameof(NoiseControlSetupViewModel.ResultMessage))
             return;
 
-        // Screen readers announce the outcome (busy, done, declined, failed) without moving focus.
-        var peer = UIElementAutomationPeer.FromElement(ResultText) ?? UIElementAutomationPeer.CreatePeerForElement(ResultText);
-        peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-
-        // "Enable Test Mode" hides itself when it succeeds: keep keyboard focus inside the sheet.
-        if (IsActive && Keyboard.FocusedElement is not UIElement { IsVisible: true })
+        // A step button hides (Enable Test Mode → status) or turns disabled while and after it runs: keep keyboard
+        // focus inside the sheet instead of losing it to nowhere.
+        if (IsActive && Keyboard.FocusedElement is not UIElement { IsVisible: true, IsEnabled: true })
             DoneButton.Focus();
     }
 }

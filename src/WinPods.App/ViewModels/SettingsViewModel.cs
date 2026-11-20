@@ -269,7 +269,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         AutoResumeTitle = isHeadset ? "Resume when you put them back on" : "Resume when you put them back in";
 
         IsNoiseControlReady = state.IsConnected && state.NoiseControlAvailable;
-        Setup.UpdateDevice(state.IsConnected, state.NoiseControlAvailable, _modelName);
+        Setup.UpdateDevice(state.IsConnected, state.NoiseControlAvailable, state.NoiseControlUnavailableKind, _modelName);
 
         DefaultNoiseModeHint = IsNoiseControlReady
             ? $"Applied each time your {_modelName} connect."

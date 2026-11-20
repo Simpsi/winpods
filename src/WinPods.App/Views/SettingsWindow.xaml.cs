@@ -88,9 +88,9 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void OnSetupSheetRequested(object? sender, EventArgs e)
+    private void OnSetupSheetRequested(object? sender, SetupSheetRequestedEventArgs e)
     {
-        var sheet = new NoiseControlSetupWindow(_viewModel.Setup, _themeManager) { Owner = this };
+        var sheet = new NoiseControlSetupWindow(_viewModel.Setup, _themeManager, e.ShowUndo) { Owner = this };
         sheet.ShowDialog();
     }
 

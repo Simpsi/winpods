@@ -251,24 +251,30 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Style="{StaticResource FootnoteText}" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" TextTrimming="None"
-                                       Text="{Binding Setup.Summary}" />
-                            <!-- The page's one primary action until everything is ready; then a gray button. -->
-                            <Button Grid.Column="1" Margin="16,0,0,0" Content="Set Up Noise Control…"
+                                       TextWrapping="Wrap" TextTrimming="None"><Run FontWeight="SemiBold" Foreground="{DynamicResource LabelBrush}" Text="{Binding Setup.SummaryPrefix, Mode=OneWay}" /><Run Text="{Binding Setup.Summary, Mode=OneWay}" /></TextBlock>
+                            <!-- Always gray: an experimental, system-altering add-on is never the page's primary action.
+                                 The filled step buttons live inside the sheet, after the risks. -->
+                            <Button Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Content="{Binding Setup.SetupButtonText}"
                                     AutomationProperties.HelpText="{Binding Setup.Summary}"
-                                    Command="{Binding Setup.OpenSheetCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Setup.IsReady}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource TertiaryFillBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                                    Command="{Binding Setup.OpenSheetCommand}" />
                         </Grid>
+                    </StackPanel>
+
+                    <!-- The way back, one click from the page (not hidden behind "Set Up"). Opens the sheet on Undo,
+                         where the elevated button names what it runs. -->
+                    <StackPanel Style="{StaticResource SettingsSection}"
+                                Visibility="{Binding Setup.ShowPageUndo, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource SectionHeaderText}" Text="Undo" />
+                        <Border Style="{StaticResource GroupedList}">
+                            <controls:SettingsRow Title="{Binding Setup.PageUndoTitle}" Description="{Binding Setup.PageUndoDescription}">
+                                <Button Style="{StaticResource DestructiveButton}"
+                                        Content="{Binding Setup.PageUndoButtonText}"
+                                        AutomationProperties.HelpText="{Binding Setup.PageUndoDescription}"
+                                        Command="{Binding Setup.OpenUndoCommand}" />
+                            </controls:SettingsRow>
+                        </Border>
                     </StackPanel>
 
                     <StackPanel Style="{StaticResource SettingsSection}">
