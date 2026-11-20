@@ -25,6 +25,7 @@ Goal: it should feel like macOS Control Center / iOS Settings on Windows 11. Nat
 | `TertiaryFill` (segmented track, toggle off) | `#1F767680` | `#3D767680` |
 | `FlyoutBackground` (flyout material, tray menu) | `#E5E5EA` | `#1C1C1E` |
 | `ControlCenterTile` (flyout tiles, lighter than the material) | `#B3FFFFFF` | `#2C2C2E` |
+| `HudMaterial` (noise-control HUD, Windows 11 with transparency effects; else `FlyoutBackground`) | `#E0F2F2F7` (88 %) | `#E01C1C1E` |
 | `Gray` / `Pink` / `Indigo` (sidebar icon tiles) | `#8E8E93` / `#FF2D55` / `#5856D6` | `#8E8E93` / `#FF375F` / `#5E5CE6` |
 | `SidebarBackground` (settings sidebar without Mica) | `#F9F9FB` | `#1C1C1E` |
 | `MicaContentTint` (settings content pane over Mica) | `#B3F2F2F7` | `#99000000` |
@@ -88,6 +89,8 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - Noise-control selection: fill and white glyph fade in together (200 ms), so the glyph never turns white early.
 - ActivityIndicator: a continuous indicator, not a transition, so it turns once a second; it stands still when
   Windows animations are off.
+- Noise-control HUD: fade in 150 ms (`EaseOut`), visible 1.2 s, fade out 200 ms (`EaseIn`); a new message while it is
+  up restarts the clock without fading again. Appears and disappears at once when Windows animations are off.
 
 ## Components
 
@@ -124,6 +127,12 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
 - **Elevated button** — any button that runs something as administrator (UAC) shows the 16 px Windows shield
   before its label (`ElevatedButtonContent` template, shield from the shell's stock icon). The label stays the
   string `Content`, so it is the automation name; the shield is decorative. Its tooltip shows the exact command.
+- **ShortcutRecorder** — records a global shortcut (macOS shortcut-recorder pattern): a `TertiaryFill` capsule like
+  the pop-up button, min 176 × 32, `Label` text "Ctrl + Alt + N" ("Record Shortcut" when off). Click, Space or Enter
+  starts recording: 2 px `Accent` outline, "Press a shortcut…", then the modifiers held so far ("Ctrl + Alt + …").
+  It needs Ctrl, Alt or Windows plus one key ("Add Ctrl, Alt or Win" otherwise). Esc cancels, Backspace turns the
+  shortcut off, Tab, Shift+Tab or a click elsewhere leave it unchanged (focus is never trapped); handled keys never
+  reach the window (Esc does not close Settings). UIA: a button (Invoke records) named "Name: shortcut" with a read-only Value.
 - **Tag** — small capsule next to a title, e.g. "Experimental": `TertiaryFill`, radius 8, padding 8 × 2, Caption 11
   SemiBold in `Label` (`TagBorder` + `TagText`).
 - **Setup sheet** — modal dialog over the settings window (600 wide, height to content, scrolls on small
@@ -190,10 +199,18 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      is set up, and an always-gray button: **Set Up…**, or **Manage Driver…** once the driver or test mode is on.
      Experimental, system-altering entry points are never a page's primary action; the filled step buttons live in
      the sheet, after the risks. While the driver is installed or test mode is on, an "Undo" group (last on the page)
-     offers
-     **Remove Driver…** / **Turn Off Test Mode…** (red), which opens the sheet on its Undo group. The flyout's
+     offers **Remove Driver…** / **Turn Off Test Mode…** (red), which opens the sheet on its Undo group. The flyout's
      noise-control "Learn more", "Learn More…" and "Set Up…" open this page. Anything that runs as administrator
      (`install.ps1` via UAC) starts only from a sheet button with the shield whose label says what happens.
+     A "Keyboard shortcut" group (before Undo): "Switch noise control", the connected model's modes in the
+     description ("Switches between Off, Noise Cancellation and Transparency from any app.") and a
+     `ShortcutRecorder` (200 wide, like the pop-up above it; default Ctrl+Alt+N). Only when the shortcut doesn't
+     work, an orange live `StatusIndicator` under the description: "Ctrl + Alt + N is already used by another app.
+     Choose another shortcut." How to record is in the footer ("…Esc cancels, Backspace turns the shortcut off.")
+     and the recorder's HelpText, never in a line that comes and goes, so the row and the recorder never jump. A
+     "Use Ctrl + Alt + N" link appears once the shortcut differs from the default. The global hotkey is released
+     while recording and retried when the page opens. Stored App-side in `%APPDATA%\WinPods\app-ui.json` until
+     `AppSettings` gets the field.
    - **About page** — "Troubleshooting" group: Log files, then "Diagnostics report": **Export Diagnostics** (no
      ellipsis, no dialog follows) toggles to **Cancel** while collecting (same button, so focus stays), with a
      progress bar and "about N seconds left" in the description. Then "Hide addresses and device names" (on by
@@ -201,13 +218,29 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      paired device names into "Device 1", "Device 2"; plain model names ("AirPods Pro") stay. `WinPods.exe --diagnose`
      redacts the same way by default (`--no-redact` saves the full report) and its message box says which one was
      saved; if redaction fails, nothing is saved. The footer says what the report reveals before anyone exports it.
-     The result appears under the row as a live `StatusIndicator` (saved / "Export cancelled. Nothing was saved." / "Couldn't save the report…" with the next step): on success
-     File Explorer shows the file and **Copy Path** puts its path on the clipboard on request (never silently); a
-     failure offers **Show Details** with the technical error.
+     The result appears under the row as a live `StatusIndicator` (saved / "Export cancelled. Nothing was saved." /
+     "Couldn't save the report…" with the next step): on success File Explorer shows the file and **Copy Path** puts
+     its path on the clipboard on request (never silently); a failure offers **Show Details** with the technical
+     error.
 3. **Disconnected state** — hero greyed. For the first 6 s after start: ActivityIndicator + "Looking for your AirPods
    Max…" and no button (it would contradict the search). Then "AirPods Max not connected", a Footnote and the button
    "Open Bluetooth settings"
    (`ms-settings:bluetooth`).
+4. **Noise-control HUD** (#16) — the global shortcut (`RegisterHotKey` on a message-only window) cycles the modes the
+   connected model supports (AirPods Max: Off → Noise Cancellation → Transparency; Adaptive last where supported).
+   An Apple volume-HUD style overlay confirms it: a 200 × 200 rounded square (radius 16, taller only for a long
+   message) at the bottom center of the foreground window's monitor, 48 DIP above the work area's bottom. The
+   72 px mode glyph from `Icons.xaml` (the 24 px grid at 3×) wins the eye, the mode name under it in Headline
+   ("Noise Cancellation", "Transparency", "Noise Control Off"). Material: `HudMaterial` on Windows 11 with
+   transparency effects on, `FlyoutBackground` on Windows 10 or with transparency off; a `FlyoutBorder` hairline
+   instead of a shadow (a shadow caster would show through the translucent fill). A layered window cannot host
+   DWM Acrylic, and the HUD must be layered to fade and let clicks through, so the material is a translucent token
+   fill without blur; at 88 % `Label` text stays above 4.5:1 over any backdrop. Never activated or hit-tested
+   (`WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW`, topmost): it never takes focus or a click. When
+   nothing can change, the glyph dims to 40 % and the text says why: "Noise control needs the WinPods driver",
+   "AirPods noise-control service not found", "AirPods Max not connected", "Connecting to noise control…"; a
+   rejected change shows "Couldn't switch to Transparency". The message is an assertive live region (it answers the
+   user's keypress and is gone in 1.4 s; announced even when the same text repeats). High Contrast: `Window` fill, `WindowText` hairline, glyph and text. Works in `--demo`.
 
 ## Review
 

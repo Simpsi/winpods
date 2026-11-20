@@ -14,7 +14,7 @@ namespace WinPods.App.ViewModels;
 /// </summary>
 public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDisposable
 {
-    private const string RecordingHint = "Esc cancels. Backspace turns the shortcut off.";
+    private const string RecordingHint = "Press Enter, then the new shortcut. Esc cancels, Backspace turns the shortcut off.";
 
     private readonly INoiseControlHotkey _hotkey;
     private IReadOnlyList<NoiseControlMode> _modes = NoiseControlCycle.SupportedModes(AirPodsModel.AirPodsMax);
@@ -30,7 +30,10 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
     [ObservableProperty]
     private bool _isRecording;
 
-    /// <summary>The recording hint, or why the shortcut doesn't work; empty otherwise.</summary>
+    /// <summary>
+    /// Why the shortcut doesn't work (taken by another app, refused by Windows); empty otherwise. Only lasting states:
+    /// a line that came and went with every recording would make the row, and the recorder in it, jump.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus), nameof(HasNote))]
     private string _statusText = string.Empty;
@@ -39,6 +42,7 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
     private StatusLevel _statusLevel;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RecorderHelpText))]
     private string _description = string.Empty;
 
     public ShortcutSettingsViewModel(INoiseControlHotkey hotkey)
@@ -58,6 +62,9 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
     public bool CanRestoreDefault => Gesture != HotkeyGesture.DefaultNoiseControl;
 
     public string RestoreDefaultText { get; } = $"Use {HotkeyGesture.DefaultNoiseControl.DisplayText}";
+
+    /// <summary>The recorder's HelpText: what the shortcut does, then how to record (the footer says it on screen).</summary>
+    public string RecorderHelpText => $"{Description} {RecordingHint}";
 
     public void Dispose()
     {
@@ -118,11 +125,7 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
     {
         var name = _hotkey.Gesture?.DisplayText ?? "This shortcut";
         if (IsRecording)
-        {
-            StatusLevel = StatusLevel.Neutral;
-            StatusText = RecordingHint;
-            return;
-        }
+            return; // paused on purpose; the result shows once a shortcut is recorded or recording ends
 
         StatusLevel = StatusLevel.Warning;
         StatusText = _hotkey.Status switch

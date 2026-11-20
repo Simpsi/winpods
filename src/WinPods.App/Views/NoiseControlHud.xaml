@@ -5,7 +5,8 @@
     A layered (AllowsTransparency), click-through, never-activated tool window: NoiseControlHud.xaml.cs adds
     WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW, so it cannot take focus, swallow a click, or show up in
     the taskbar or Alt+Tab. The material (translucent on Windows 11, solid otherwise) and the glyph are set from code.
-    The message is a live region, so Narrator reads it although the HUD never has focus.
+    The message is an assertive live region, so Narrator reads it although the HUD never has focus: it answers the
+    user's own keypress and is gone after about 1.4 s, so a polite announcement could come too late.
 -->
 <Window x:Class="WinPods.App.Views.NoiseControlHud"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -53,7 +54,7 @@
                        TextAlignment="Center"
                        TextWrapping="Wrap"
                        TextTrimming="None"
-                       AutomationProperties.LiveSetting="Polite" />
+                       AutomationProperties.LiveSetting="Assertive" />
         </StackPanel>
     </Border>
 </Window>

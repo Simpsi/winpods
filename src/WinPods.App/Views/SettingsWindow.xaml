@@ -295,7 +295,8 @@
                         </StackPanel>
 
                         <!-- Global shortcut (#16): switches the mode from any app and shows the HUD. The status line under
-                             the description says how to record and why a shortcut doesn't work (taken by another app). -->
+                             the description appears only when a shortcut doesn't work (taken by another app); how to
+                             record lives in the footer and the recorder's HelpText, so the row never jumps. -->
                         <StackPanel Style="{StaticResource SettingsSection}"
                                     Visibility="{Binding HasShortcut, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Style="{StaticResource SectionHeaderText}" Text="Keyboard shortcut" />
@@ -314,13 +315,15 @@
                                                     Visibility="{Binding Shortcut.CanRestoreDefault, Converter={StaticResource BoolToVisibility}}" />
                                         </StackPanel>
                                     </controls:SettingsRow.Note>
-                                    <controls:ShortcutRecorder AutomationProperties.Name="Noise control shortcut"
+                                    <controls:ShortcutRecorder Width="200"
+                                                               AutomationProperties.Name="Noise control shortcut"
+                                                               AutomationProperties.HelpText="{Binding Shortcut.RecorderHelpText}"
                                                                Gesture="{Binding Shortcut.Gesture, Mode=TwoWay}"
                                                                IsRecording="{Binding Shortcut.IsRecording, Mode=OneWayToSource}" />
                                 </controls:SettingsRow>
                             </Border>
                             <TextBlock Style="{StaticResource SectionFooterText}"
-                                       Text="Click the shortcut, then press the keys you want to use. It needs Ctrl, Alt or the Windows key." />
+                                       Text="Click the shortcut and press the keys you want, including Ctrl, Alt or the Windows key. Esc cancels, Backspace turns the shortcut off." />
                         </StackPanel>
 
                         <!-- The way back, one click from the page (not hidden behind "Set Up"), last on the page like other

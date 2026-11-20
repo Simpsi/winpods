@@ -11,7 +11,8 @@ namespace WinPods.App.Controls;
 /// <summary>
 /// Records a global shortcut (the macOS shortcut-recorder pattern). Click it, or press Space/Enter, then press the
 /// combination: Ctrl, Alt or Windows plus one key. Esc cancels, Backspace clears it (<see cref="Gesture"/> = null:
-/// the shortcut is off), and Tab or a click elsewhere leave without a change, so keyboard focus is never trapped.
+/// the shortcut is off), and Tab, Shift+Tab or a click elsewhere leave without a change, so keyboard focus is never
+/// trapped.
 /// While it records, <see cref="IsRecording"/> is true (bind it <c>OneWayToSource</c>, so the owner can release the
 /// global hotkey and the keys reach this control) and the label shows the modifiers held so far.
 /// <para>
@@ -111,9 +112,9 @@ public class ShortcutRecorder : Control
             _ => e.Key,
         };
 
-        if (modifiers == ModifierKeys.None && key == Key.Tab)
+        if (key == Key.Tab && modifiers is ModifierKeys.None or ModifierKeys.Shift)
         {
-            StopRecording(); // and let Tab move focus on
+            StopRecording(); // and let Tab / Shift+Tab move focus on: never trap keyboard users
             return;
         }
 
