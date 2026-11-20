@@ -1,0 +1,59 @@
+<!--
+    Noise-control HUD (#16, docs/DESIGN.md → Surfaces 4): Apple volume-HUD style overlay at the bottom center of the
+    screen, shown for about 1.2 s after the global shortcut. One thing wins the eye: the mode glyph, with its name.
+
+    A layered (AllowsTransparency), click-through, never-activated tool window: NoiseControlHud.xaml.cs adds
+    WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW, so it cannot take focus, swallow a click, or show up in
+    the taskbar or Alt+Tab. The material (translucent on Windows 11, solid otherwise) and the glyph are set from code.
+    The message is a live region, so Narrator reads it although the HUD never has focus.
+-->
+<Window x:Class="WinPods.App.Views.NoiseControlHud"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinPods noise control"
+        Width="200"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Focusable="False"
+        IsHitTestVisible="False"
+        UseLayoutRounding="True"
+        FontFamily="{DynamicResource FontText}"
+        FontSize="14"
+        Foreground="{DynamicResource LabelBrush}">
+
+    <!-- 200 × 200 rounded square (taller only for a long message), hairline edge instead of a shadow: a shadow caster
+         would show through the translucent material. High Contrast: Window fill, WindowText edge and content. -->
+    <Border x:Name="Card"
+            MinHeight="200"
+            Padding="24"
+            CornerRadius="16"
+            BorderThickness="1"
+            Opacity="0"
+            Background="{DynamicResource FlyoutBackgroundBrush}"
+            BorderBrush="{DynamicResource FlyoutBorderBrush}">
+        <StackPanel VerticalAlignment="Center">
+            <!-- The 24 px grid glyph at 3×, so its proportions stay those of Icons.xaml. -->
+            <Viewbox Width="72" Height="72" HorizontalAlignment="Center">
+                <Path x:Name="Glyph"
+                      Width="24"
+                      Height="24"
+                      Stretch="None"
+                      Fill="{DynamicResource LabelBrush}"
+                      Data="{StaticResource NoiseCancellationGlyph}" />
+            </Viewbox>
+            <TextBlock x:Name="Message"
+                       Margin="0,16,0,0"
+                       Style="{StaticResource HeadlineText}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       TextTrimming="None"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </Border>
+</Window>

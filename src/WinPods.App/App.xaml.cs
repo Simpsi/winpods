@@ -31,6 +31,8 @@ public partial class App : Application
     private IAudioEndpointService _audio = null!;
     private IDiagnosticsExporter _diagnosticsExporter = null!;
     private IDriverSetupService _driverSetup = null!;
+    private GlobalHotkey? _hotkey;
+    private NoiseControlShortcut? _noiseControlShortcut;
 
     public ISettingsService Settings { get; private set; } = null!;
     public IDeviceManager DeviceManager { get; private set; } = null!;
@@ -114,6 +116,7 @@ public partial class App : Application
         // Shell first, so the tray icon shows up immediately even if device discovery takes a while.
         CreateShell();
         StartLowBatteryNotifier();
+        StartNoiseControlShortcut(demo is not null);
 
         try
         {
@@ -138,6 +141,8 @@ public partial class App : Application
         // Windows (and with them the settings view model) are closed by now. UI first (removes the tray icon right
         // away), then services.
         DisposeQuietly(_trayIcon);
+        DisposeQuietly(_noiseControlShortcut);
+        DisposeQuietly(_hotkey);
         DisposeQuietly(_flyoutViewModel);
         DisposeQuietly(_themeManager);
         foreach (var d in _disposables)
@@ -198,6 +203,28 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("Low battery notifier failed to start", ex);
+        }
+    }
+
+    /// <summary>
+    /// The global noise-control shortcut (#16, default Ctrl+Alt+N) and its HUD. The choice lives in app-ui.json; demo
+    /// mode uses a throw-away copy in the temp folder, so it never changes the real shortcut, and cycles the demo
+    /// device. If the real WinPods holds the combination, the demo's Noise Control page says it is in use.
+    /// </summary>
+    private void StartNoiseControlShortcut(bool demo)
+    {
+        try
+        {
+            var path = demo
+                ? Path.Combine(Path.GetTempPath(), "WinPods", "demo-app-ui.json")
+                : AppUiSettingsStore.DefaultPath;
+            var hotkey = new GlobalHotkey(new AppUiSettingsStore(path));
+            _hotkey = hotkey;
+            _noiseControlShortcut = new NoiseControlShortcut(DeviceManager, hotkey, new NoiseControlHud());
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Noise control shortcut failed to start", ex);
         }
     }
 
