@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using WinPods.App.Demo;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.App.Theme;
 using WinPods.App.Tray;
@@ -31,6 +32,7 @@ public partial class App : Application
     private IAudioEndpointService _audio = null!;
     private IDiagnosticsExporter _diagnosticsExporter = null!;
     private IDriverSetupService _driverSetup = null!;
+    private AppUiSettingsStore _uiSettings = null!;
     private GlobalHotkey? _hotkey;
     private NoiseControlShortcut? _noiseControlShortcut;
 
@@ -41,16 +43,26 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        var diagnose = HasArgument(e.Args, "--diagnose");
+
+        // --demo[=nodriver|secureboot|nopackage|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
+        var demo = diagnose ? null : DemoDeviceManager.ParseScenario(e.Args);
+
+        // App-only preferences (noise-control shortcut, language). Demo mode uses a throw-away copy in the temp folder,
+        // so it never changes the real ones. The language is applied before any window or string exists, once per run:
+        // General → Language takes effect after a restart.
+        _uiSettings = new AppUiSettingsStore(demo is null
+            ? AppUiSettingsStore.DefaultPath
+            : Path.Combine(Path.GetTempPath(), "WinPods", "demo-app-ui.json"));
+        L.Initialize(_uiSettings.Load().Language);
+
         // --diagnose [--no-redact]: save a diagnostics report without any other UI and exit. Runs before the
         // single-instance check, so it works next to a running WinPods (the diagnostics use their own Platform instances).
-        if (HasArgument(e.Args, "--diagnose"))
+        if (diagnose)
         {
             await RunDiagnoseAsync(redact: !HasArgument(e.Args, "--no-redact"));
             return;
         }
-
-        // --demo[=nodriver|secureboot|nopackage|disconnected|lowbattery]: fake AirPods Max for screenshots and UI work, no hardware access.
-        var demo = DemoDeviceManager.ParseScenario(e.Args);
 
         _singleInstance = new Mutex(initiallyOwned: true, demo is null ? "WinPods.SingleInstance" : "WinPods.Demo.SingleInstance", out var isFirst);
         if (!isFirst)
@@ -116,7 +128,7 @@ public partial class App : Application
         // Shell first, so the tray icon shows up immediately even if device discovery takes a while.
         CreateShell();
         StartLowBatteryNotifier();
-        StartNoiseControlShortcut(demo is not null);
+        StartNoiseControlShortcut();
 
         try
         {
@@ -211,14 +223,11 @@ public partial class App : Application
     /// mode uses a throw-away copy in the temp folder, so it never changes the real shortcut, and cycles the demo
     /// device. If the real WinPods holds the combination, the demo's Noise Control page says it is in use.
     /// </summary>
-    private void StartNoiseControlShortcut(bool demo)
+    private void StartNoiseControlShortcut()
     {
         try
         {
-            var path = demo
-                ? Path.Combine(Path.GetTempPath(), "WinPods", "demo-app-ui.json")
-                : AppUiSettingsStore.DefaultPath;
-            var hotkey = new GlobalHotkey(new AppUiSettingsStore(path));
+            var hotkey = new GlobalHotkey(_uiSettings);
             _hotkey = hotkey;
             _noiseControlShortcut = new NoiseControlShortcut(DeviceManager, hotkey, new NoiseControlHud());
         }
@@ -268,7 +277,8 @@ public partial class App : Application
         if (_themeManager is null || _notifications is null)
             return;
 
-        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter, _driverSetup, _hotkey, Dispatcher);
+        var viewModel = new SettingsViewModel(DeviceManager, Settings, _autostart, _audio, _notifications, _diagnosticsExporter,
+            _driverSetup, _hotkey, _uiSettings, Dispatcher);
         var window = new SettingsWindow(viewModel, _themeManager);
         window.Closed += (_, _) =>
         {
@@ -311,20 +321,18 @@ public partial class App : Application
         if (path is not null)
         {
             var copied = DiagnosticsExporter.TryCopyToClipboard(path);
-            var kind = redact
-                ? "Bluetooth addresses and device names are hidden. To save the full report, run WinPods.exe --diagnose --no-redact."
-                : "This is the full report: it includes Bluetooth addresses and the names of paired and nearby devices. Review it before sharing.";
-            var message = $"Diagnostics saved to:\n{path}\n\n{kind}\n\n"
-                          + (copied ? "The path is copied to the clipboard. " : string.Empty)
-                          + "Show the file in File Explorer?";
-            var answer = MessageBox.Show(message, "WinPods Diagnostics", MessageBoxButton.YesNo, MessageBoxImage.Information,
+            var kind = redact ? L.Get("Diagnose_Redacted") : L.Get("Diagnose_Full");
+            var message = L.Format("Diagnose_Saved", path) + "\n\n" + kind + "\n\n"
+                          + (copied ? L.Get("Diagnose_Copied") + " " : string.Empty)
+                          + L.Get("Diagnose_ShowInExplorer");
+            var answer = MessageBox.Show(message, L.Get("Diagnose_Title"), MessageBoxButton.YesNo, MessageBoxImage.Information,
                 MessageBoxResult.Yes);
             if (answer == MessageBoxResult.Yes)
                 DiagnosticsExporter.RevealInExplorer(path);
         }
         else
         {
-            MessageBox.Show($"WinPods couldn't save the diagnostics report. Nothing was saved.\n\n{failure?.Message}", "WinPods Diagnostics",
+            MessageBox.Show($"{L.Get("Diagnose_Failed")}\n\n{failure?.Message}", L.Get("Diagnose_Title"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
 

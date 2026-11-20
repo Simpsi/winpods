@@ -4,6 +4,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 
 namespace WinPods.App.Controls;
@@ -22,9 +23,9 @@ namespace WinPods.App.Controls;
 /// </summary>
 public class ShortcutRecorder : Control
 {
-    private const string EmptyText = "Record Shortcut";
-    private const string PromptText = "Press a shortcut…";
-    private const string NeedsModifierText = "Add Ctrl, Alt or Win";
+    private static readonly string EmptyText = L.Get("Recorder_Empty");
+    private static readonly string PromptText = L.Get("Recorder_Prompt");
+    private static readonly string NeedsModifierText = L.Get("Recorder_NeedsModifier");
 
     public static readonly DependencyProperty GestureProperty = DependencyProperty.Register(
         nameof(Gesture), typeof(HotkeyGesture?), typeof(ShortcutRecorder),

@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinPods.App.Controls;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Diagnostics;
 
@@ -20,8 +21,8 @@ namespace WinPods.App.ViewModels;
 public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
 {
     // No ellipsis: no further dialog follows; the export starts right away.
-    private const string ExportText = "Export Diagnostics";
-    private const string NextStep = "Try again. If it keeps failing, attach the files from Log files › Open folder instead.";
+    private static readonly string ExportText = L.Get("Diag_Export");
+    private static readonly string NextStep = L.Get("Diag_NextStep");
 
     private readonly IDiagnosticsExporter _exporter;
     private readonly DispatcherTimer _progressTimer;
@@ -76,7 +77,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
     {
         _exporter = exporter;
         var seconds = (int)Math.Round(exporter.ExpectedDuration.TotalSeconds);
-        _idleText = $"Saves a report about Bluetooth, audio and the WinPods driver for bug reports. Takes about {seconds} seconds, then File Explorer shows the file.";
+        _idleText = L.Format("Diag_Idle", seconds);
         _statusText = _idleText;
         _progressTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, OnProgressTick, dispatcher);
         _progressTimer.Stop();
@@ -89,15 +90,13 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
     /// <summary>"Copy Path" or "Show Details" is offered under the outcome.</summary>
     public bool HasOutcomeActions => CanCopyPath || HasErrorDetails;
 
-    public string DetailsButtonText => IsShowingDetails ? "Hide Details" : "Show Details";
+    public string DetailsButtonText => IsShowingDetails ? L.Get("Diag_HideDetails") : L.Get("Diag_ShowDetails");
 
     /// <summary>The details while they are shown, else null (drives their live region: announced when opened).</summary>
     public string? VisibleErrorDetails => IsShowingDetails ? ErrorDetails : null;
 
     /// <summary>What the report reveals, shown before the user exports (the group's footer).</summary>
-    public string DisclosureText => RedactPersonalData
-        ? "The report still includes your audio devices and apps that used the microphone. Review it before sharing."
-        : "The report includes Bluetooth addresses, names of paired and nearby devices, and apps that used the microphone. Review it before sharing.";
+    public string DisclosureText => RedactPersonalData ? L.Get("Diag_DisclosureRedacted") : L.Get("Diag_DisclosureFull");
 
     public void Dispose()
     {
@@ -122,7 +121,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
         _cts = cts;
         ClearOutcome();
         IsExporting = true;
-        ButtonText = "Cancel";
+        ButtonText = L.Get("Diag_Cancel");
         Progress = 0;
         _clock.Restart();
         UpdateProgress();
@@ -178,18 +177,19 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
             var name = Path.GetFileName(path);
             // Announce first: File Explorer takes the foreground a moment later.
             ShowOutcome(StatusLevel.Positive, redacted
-                ? $"Saved {name} with addresses and device names hidden. Review it before sharing."
-                : $"Saved {name}. It contains device names and Bluetooth addresses, so review it before sharing.");
+                ? L.Format("Diag_SavedRedacted", name)
+                : L.Format("Diag_SavedFull", name));
             _exporter.Reveal(path);
         }
         else if (failure is not null)
         {
             ErrorDetails = $"{failure.GetType().Name}: {failure.Message}";
-            ShowOutcome(StatusLevel.Warning, $"Couldn't save the report.{Reason(failure)} {NextStep}");
+            var text = string.Join(" ", new[] { L.Get("Diag_Failed"), Reason(failure), NextStep }.Where(part => part.Length > 0));
+            ShowOutcome(StatusLevel.Warning, text);
         }
         else if (cancelled)
         {
-            ShowOutcome(StatusLevel.Neutral, "Export cancelled. Nothing was saved.");
+            ShowOutcome(StatusLevel.Neutral, L.Get("Diag_Cancelled"));
         }
     }
 
@@ -202,9 +202,9 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
 
         var name = Path.GetFileName(path);
         if (DiagnosticsExporter.TryCopyToClipboard(path))
-            ShowOutcome(StatusLevel.Positive, $"Copied the path of {name}. Review the report before sharing.");
+            ShowOutcome(StatusLevel.Positive, L.Format("Diag_Copied", name));
         else
-            ShowOutcome(StatusLevel.Warning, $"Couldn't copy the path of {name}. Another app may be using the clipboard. Try again.");
+            ShowOutcome(StatusLevel.Warning, L.Format("Diag_CopyFailed", name));
     }
 
     [RelayCommand]
@@ -231,11 +231,11 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
         _savedPath = null;
     }
 
-    /// <summary>A plain-language cause for the common failures (leading space), else empty: the details hold the rest.</summary>
+    /// <summary>A plain-language cause for the common failures, else empty: the details hold the rest.</summary>
     private static string Reason(Exception ex) => ex switch
     {
-        UnauthorizedAccessException => " Windows didn't let WinPods write to its folder.",
-        IOException io when (io.HResult & 0xFFFF) is 0x70 or 0x27 => " The disk is full.",
+        UnauthorizedAccessException => L.Get("Diag_Reason_Access"),
+        IOException io when (io.HResult & 0xFFFF) is 0x70 or 0x27 => L.Get("Diag_Reason_DiskFull"),
         _ => string.Empty,
     };
 
@@ -249,8 +249,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject, IDisposable
         Progress = expected <= 0 ? 0.9 : Math.Min(elapsed / expected, 1) * 0.9;
 
         var left = (int)Math.Ceiling(expected - elapsed);
-        StatusText = left > 0
-            ? $"Collecting diagnostics… about {left} {(left == 1 ? "second" : "seconds")} left."
-            : "Finishing up…";
+        StatusText = left > 1 ? L.Format("Diag_Progress", left)
+            : left == 1 ? L.Format("Diag_ProgressOne", left)
+            : L.Get("Diag_Finishing");
     }
 }

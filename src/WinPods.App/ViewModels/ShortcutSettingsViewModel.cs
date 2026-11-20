@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinPods.App.Controls;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Models;
 
@@ -14,7 +15,7 @@ namespace WinPods.App.ViewModels;
 /// </summary>
 public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDisposable
 {
-    private const string RecordingHint = "Press Enter, then the new shortcut. Esc cancels, Backspace turns the shortcut off.";
+    private static readonly string RecordingHint = L.Get("Shortcut_RecordingHint");
 
     private readonly INoiseControlHotkey _hotkey;
     private IReadOnlyList<NoiseControlMode> _modes = NoiseControlCycle.SupportedModes(AirPodsModel.AirPodsMax);
@@ -61,7 +62,7 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
 
     public bool CanRestoreDefault => Gesture != HotkeyGesture.DefaultNoiseControl;
 
-    public string RestoreDefaultText { get; } = $"Use {HotkeyGesture.DefaultNoiseControl.DisplayText}";
+    public string RestoreDefaultText { get; } = L.Format("Shortcut_UseDefault", HotkeyGesture.DefaultNoiseControl.DisplayText);
 
     /// <summary>The recorder's HelpText: what the shortcut does, then how to record (the footer says it on screen).</summary>
     public string RecorderHelpText => $"{Description} {RecordingHint}";
@@ -123,19 +124,19 @@ public sealed partial class ShortcutSettingsViewModel : ObservableObject, IDispo
 
     private void UpdateStatus()
     {
-        var name = _hotkey.Gesture?.DisplayText ?? "This shortcut";
+        var name = _hotkey.Gesture?.DisplayText ?? L.Get("Shortcut_ThisShortcut");
         if (IsRecording)
             return; // paused on purpose; the result shows once a shortcut is recorded or recording ends
 
         StatusLevel = StatusLevel.Warning;
         StatusText = _hotkey.Status switch
         {
-            HotkeyStatus.InUse => $"{name} is already used by another app. Choose another shortcut.",
-            HotkeyStatus.Failed => $"Windows didn't accept {name}. Choose another shortcut.",
+            HotkeyStatus.InUse => L.Format("Shortcut_InUse", name),
+            HotkeyStatus.Failed => L.Format("Shortcut_Failed", name),
             _ => string.Empty,
         };
     }
 
     private void UpdateDescription() =>
-        Description = $"Switches between {NoiseControlCycle.ListText(_modes)} from any app.";
+        Description = L.Format("Shortcut_Description", NoiseControlCycle.ListText(_modes));
 }

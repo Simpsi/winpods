@@ -1,12 +1,14 @@
 using System.Windows.Input;
 using WinPods.App.Native;
+using WinPods.App.Resources;
 
 namespace WinPods.App.Services;
 
 /// <summary>
 /// A global keyboard shortcut: modifiers plus one key, e.g. Ctrl+Alt+N. <see cref="ToString"/> is the stored form
 /// ("Ctrl+Alt+N", the key as a <see cref="Key"/> name, so it survives keyboard layout changes);
-/// <see cref="DisplayText"/> is the label for people ("Ctrl + Alt + N", the key as printed on the current layout).
+/// <see cref="DisplayText"/> is the label for people ("Ctrl + Alt + N", the key as printed on the current layout, the
+/// modifier and named keys in the UI language: "Strg + Alt + N" in German, as printed on German keyboards).
 /// </summary>
 public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
 {
@@ -32,13 +34,13 @@ public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
     {
         var text = string.Empty;
         if (modifiers.HasFlag(ModifierKeys.Windows))
-            text += "Win + ";
+            text += L.Get("Key_Win") + " + ";
         if (modifiers.HasFlag(ModifierKeys.Control))
-            text += "Ctrl + ";
+            text += L.Get("Key_Ctrl") + " + ";
         if (modifiers.HasFlag(ModifierKeys.Alt))
-            text += "Alt + ";
+            text += L.Get("Key_Alt") + " + ";
         if (modifiers.HasFlag(ModifierKeys.Shift))
-            text += "Shift + ";
+            text += L.Get("Key_Shift") + " + ";
         return text;
     }
 
@@ -110,27 +112,27 @@ public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
 
         switch (key)
         {
-            case Key.Space: return "Space";
-            case Key.Enter: return "Enter";
-            case Key.Tab: return "Tab";
-            case Key.Back: return "Backspace";
-            case Key.Escape: return "Esc";
-            case Key.Insert: return "Insert";
-            case Key.Delete: return "Delete";
-            case Key.Home: return "Home";
-            case Key.End: return "End";
-            case Key.PageUp: return "Page Up";
-            case Key.PageDown: return "Page Down";
-            case Key.Left: return "Left Arrow";
-            case Key.Right: return "Right Arrow";
-            case Key.Up: return "Up Arrow";
-            case Key.Down: return "Down Arrow";
+            case Key.Space: return L.Get("Key_Space");
+            case Key.Enter: return L.Get("Key_Enter");
+            case Key.Tab: return L.Get("Key_Tab");
+            case Key.Back: return L.Get("Key_Backspace");
+            case Key.Escape: return L.Get("Key_Esc");
+            case Key.Insert: return L.Get("Key_Insert");
+            case Key.Delete: return L.Get("Key_Delete");
+            case Key.Home: return L.Get("Key_Home");
+            case Key.End: return L.Get("Key_End");
+            case Key.PageUp: return L.Get("Key_PageUp");
+            case Key.PageDown: return L.Get("Key_PageDown");
+            case Key.Left: return L.Get("Key_Left");
+            case Key.Right: return L.Get("Key_Right");
+            case Key.Up: return L.Get("Key_Up");
+            case Key.Down: return L.Get("Key_Down");
             case Key.Multiply: return "Num *";
             case Key.Add: return "Num +";
             case Key.Subtract: return "Num -";
             case Key.Divide: return "Num /";
             case Key.Decimal: return "Num .";
-            case Key.Pause: return "Pause";
+            case Key.Pause: return L.Get("Key_Pause");
         }
 
         return LayoutCharacter(key) ?? key.ToString();

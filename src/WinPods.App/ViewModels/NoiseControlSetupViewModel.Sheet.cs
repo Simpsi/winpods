@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using WinPods.App.Controls;
+using WinPods.App.Resources;
 using WinPods.App.Services;
 
 namespace WinPods.App.ViewModels;
@@ -124,8 +125,8 @@ public sealed partial class NoiseControlSetupViewModel
     public bool ShowEnableTestModeButton => !IsTestModeStepDone;
 
     public string PackageText =>
-        PackageFolder is null ? $"Download {PackageName}.zip from the WinPods releases, extract it, then choose the folder."
-        : string.Equals(PackageFolder, _bundledPackage, StringComparison.OrdinalIgnoreCase) ? "Included with WinPods."
+        PackageFolder is null ? L.Format("Setup_Package_Download", PackageName)
+        : string.Equals(PackageFolder, _bundledPackage, StringComparison.OrdinalIgnoreCase) ? L.Get("Setup_Package_Included")
         : PackageFolder;
 
     /// <summary>The full path, for the "Included with WinPods" case and long paths.</summary>
@@ -162,9 +163,7 @@ public sealed partial class NoiseControlSetupViewModel
         var package = _setup.ResolvePackage(folder);
         if (package is null)
         {
-            ShowResult(StatusLevel.Warning,
-                $"That folder doesn't contain the driver package (WinPodsAap.inf, .sys and .cat). Choose the extracted {PackageName} folder.",
-                logPath: null);
+            ShowResult(StatusLevel.Warning, L.Format("Setup_Package_Invalid", PackageName), logPath: null);
             return false;
         }
 
@@ -183,50 +182,51 @@ public sealed partial class NoiseControlSetupViewModel
         var known = _status is not null;
         var secureBoot = _status?.SecureBootEnabled == true;
         var bitLocker = EffectiveBitLocker;
-        var noScript = !HasScript ? "Choose the driver package first; the setup script comes with it." : null;
+        var noScript = !HasScript ? L.Get("Setup_NoScript") : null;
 
         UpdateBitLockerStep(known, bitLocker, noScript);
 
         SecureBootLevel = !known ? StatusLevel.Neutral : secureBoot ? StatusLevel.Warning : StatusLevel.Positive;
-        SecureBootText = !known ? Checking : secureBoot ? "On" : "Off";
+        SecureBootText = !known ? Checking : secureBoot ? L.Get("Setup_On") : L.Get("Setup_Off");
 
         IsTestModeStepDone = testMode || turningOn;
         TestModeStepLevel = turningOff ? StatusLevel.Warning : StatusLevel.Positive;
-        TestModeStepText = turningOff ? "Off after restart" : turningOn ? "Turned on" : "On";
+        TestModeStepText = turningOff ? L.Get("Setup_OffAfterRestart") : turningOn ? L.Get("Setup_TurnedOn") : L.Get("Setup_On");
         EnableTestModeHint = !known ? Checking
-            : turningOff ? "Test mode turns off when you restart Windows."
-            : testMode ? "Test mode is on. Windows shows “Test Mode” on the desktop while it is."
-            : turningOn ? "Turned on. It takes effect when you restart Windows."
-            : secureBoot ? "Turn off Secure Boot first (step 3)."
-            : noScript
-              ?? "Runs the setup script as administrator to turn on test mode. If BitLocker protects your drive, it's suspended for the next two restarts first.";
+            : turningOff ? L.Get("Setup_TestMode_TurnsOff")
+            : testMode ? L.Get("Setup_TestMode_IsOn")
+            : turningOn ? L.Get("Setup_TestMode_TurnedOn")
+            : secureBoot ? L.Get("Setup_TestMode_SecureBootFirst")
+            : noScript ?? L.Get("Setup_TestMode_Runs");
 
         RestartLevel = turningOn || turningOff ? StatusLevel.Warning : testMode ? StatusLevel.Positive : StatusLevel.Neutral;
-        RestartText = !known ? Checking : turningOn || turningOff ? "Waiting for restart" : testMode ? "Done" : "After step 4";
-        RestartHint = turningOn ? "Restart Windows to finish turning on test mode, then come back here to install the driver."
-            : turningOff ? "Restart Windows to finish turning off test mode."
-            : testMode ? "Windows is running in test mode."
-            : "Windows applies test mode when it restarts.";
+        RestartText = !known ? Checking
+            : turningOn || turningOff ? L.Get("Setup_Restart_Waiting")
+            : testMode ? L.Get("Setup_Done")
+            : L.Get("Setup_Restart_AfterStep4");
+        RestartHint = turningOn ? L.Get("Setup_Restart_HintTurningOn")
+            : turningOff ? L.Get("Setup_Restart_HintTurningOff")
+            : testMode ? L.Get("Setup_Restart_HintTestMode")
+            : L.Get("Setup_Restart_HintDefault");
 
         InstallDriverHint = !known ? Checking
-            : turningOff ? "Test mode turns off at the next restart, so Windows wouldn't load the driver."
-            : turningOn ? "Restart Windows first to finish turning on test mode."
-            : !testMode ? "Turn on test mode and restart Windows first."
-            : !HasPackage ? "Choose the driver package first (step 1)."
-            : installed ? "Installed. Install again to update the driver; older WinPods test certificates are replaced."
-            : "Runs the setup script as administrator. It adds the driver's test certificate to Windows' trusted root certificates and installs the driver. Remove Driver takes both out again."
-              + (_setup.HasBuiltInScript ? string.Empty : " Keep this folder: Remove Driver needs it.");
+            : turningOff ? L.Get("Setup_Install_TurningOff")
+            : turningOn ? L.Get("Setup_Install_RestartFirst")
+            : !testMode ? L.Get("Setup_Install_TestModeFirst")
+            : !HasPackage ? L.Get("Setup_Install_PackageFirst")
+            : installed ? L.Get("Setup_Install_Installed")
+            : L.Get("Setup_Install_Runs") + (_setup.HasBuiltInScript ? string.Empty : " " + L.Get("Setup_Install_KeepFolder"));
 
         RemoveDriverHint = !known ? Checking
-            : !installed ? "The driver isn't installed."
-            : noScript ?? "Runs the setup script as administrator. Removes the driver and every WinPods test certificate from the trusted root certificates.";
+            : !installed ? L.Get("Setup_Remove_NotInstalled")
+            : noScript ?? L.Get("Setup_Remove_Runs");
 
         DisableTestModeHint = !known ? Checking
-            : turningOff ? "Test mode turns off when you restart Windows."
-            : !testMode && !turningOn ? "Test mode is off."
+            : turningOff ? L.Get("Setup_TestMode_TurnsOff")
+            : !testMode && !turningOn ? L.Get("Setup_DisableTestMode_IsOff")
             : noScript
-              ?? "Runs the setup script as administrator; it suspends BitLocker first if needed. Takes effect after you restart Windows."
-              + (installed ? " Noise control stops working. Remove the driver first to clean up completely." : string.Empty);
+              ?? L.Get("Setup_DisableTestMode_Runs")
+              + (installed ? " " + L.Get("Setup_DisableTestMode_Installed") : string.Empty);
 
         var next = NextStep(known, installed, testMode, turningOn, turningOff, secureBoot, bitLocker);
         IsChooseFolderNext = next == SetupStep.Package && !IsBusy;
@@ -252,24 +252,21 @@ public sealed partial class NoiseControlSetupViewModel
             BitLockerState.Suspended or BitLockerState.NotEncrypted => StatusLevel.Positive,
             _ => StatusLevel.Neutral,
         };
-        BitLockerText = !known ? Checking : doneUnseen ? "Done" : bitLocker switch
+        BitLockerText = !known ? Checking : doneUnseen ? L.Get("Setup_Done") : bitLocker switch
         {
-            BitLockerState.On => "On",
-            BitLockerState.Suspended => "Suspended",
-            BitLockerState.NotEncrypted => "Not encrypted",
-            _ => "Unknown",
+            BitLockerState.On => L.Get("Setup_On"),
+            BitLockerState.Suspended => L.Get("Setup_BitLocker_Suspended"),
+            BitLockerState.NotEncrypted => L.Get("Setup_BitLocker_NotEncrypted"),
+            _ => L.Get("Setup_Unknown"),
         };
         BitLockerHint = !known ? Checking
-            : doneUnseen ? "Done. If BitLocker protects your drive, it's suspended for the next two restarts and resumes by itself."
+            : doneUnseen ? L.Get("Setup_BitLocker_DoneHint")
             : bitLocker switch
         {
-            BitLockerState.NotEncrypted => "Your Windows drive isn't encrypted, so there's nothing to suspend.",
-            BitLockerState.Suspended =>
-                "BitLocker is suspended and resumes by itself after the next restarts. Suspend it again if you change firmware settings another day.",
-            BitLockerState.On => "BitLocker protects your Windows drive. Turning Secure Boot off or on would make Windows ask for the 48-digit recovery key at the next start. Suspend it for the next two restarts first; it resumes by itself."
-                + (noScript is null ? string.Empty : " " + noScript),
-            _ => "If your drive is encrypted (BitLocker or Device encryption), turning Secure Boot off or on can make Windows ask for your recovery key at the next start. Suspend protection first; it resumes by itself after two restarts."
-                + (noScript is null ? string.Empty : " " + noScript),
+            BitLockerState.NotEncrypted => L.Get("Setup_BitLocker_NotEncryptedHint"),
+            BitLockerState.Suspended => L.Get("Setup_BitLocker_SuspendedHint"),
+            BitLockerState.On => L.Get("Setup_BitLocker_OnHint") + (noScript is null ? string.Empty : " " + noScript),
+            _ => L.Get("Setup_BitLocker_UnknownHint") + (noScript is null ? string.Empty : " " + noScript),
         };
     }
 

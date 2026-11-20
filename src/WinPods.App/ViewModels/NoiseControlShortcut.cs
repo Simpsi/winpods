@@ -1,3 +1,4 @@
+using WinPods.App.Resources;
 using WinPods.App.Services;
 using WinPods.Core.Abstractions;
 using WinPods.Core.Diagnostics;
@@ -57,21 +58,26 @@ public static class NoiseControlCycle
         return index < 0 ? modes[Math.Min(1, modes.Count - 1)] : modes[(index + 1) % modes.Count];
     }
 
-    /// <summary>The HUD's name for a mode. "Off" alone would not say what is off, so it is "Noise Control Off".</summary>
+    /// <summary>
+    /// The HUD's name for a mode. "Off" alone would not say what is off, so it is "Noise Control Off". German names
+    /// carry soft hyphens, so they break inside the 200 px HUD instead of at an arbitrary letter.
+    /// </summary>
     public static string DisplayName(NoiseControlMode mode) => mode switch
     {
-        NoiseControlMode.Off => "Noise Control Off",
-        NoiseControlMode.NoiseCancellation => "Noise Cancellation",
-        NoiseControlMode.Transparency => "Transparency",
-        NoiseControlMode.Adaptive => "Adaptive",
-        _ => "Noise Control",
+        NoiseControlMode.Off => L.Get("Hud_Mode_Off"),
+        NoiseControlMode.NoiseCancellation => L.Get("Hud_Mode_NoiseCancellation"),
+        NoiseControlMode.Transparency => L.Get("Hud_Mode_Transparency"),
+        NoiseControlMode.Adaptive => L.Get("Hud_Mode_Adaptive"),
+        _ => L.Get("NoiseControl_Title"),
     };
 
     /// <summary>"Off, Noise Cancellation and Transparency": the modes for the settings page's description.</summary>
     public static string ListText(IReadOnlyList<NoiseControlMode> modes)
     {
-        var names = modes.Select(m => m == NoiseControlMode.Off ? "Off" : DisplayName(m)).ToList();
-        return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+        var names = modes.Select(DeviceText.ModeName).ToList();
+        return names.Count <= 1
+            ? string.Concat(names)
+            : L.Format("Common_ListAnd", string.Join(", ", names.Take(names.Count - 1)), names[^1]);
     }
 }
 
@@ -161,31 +167,35 @@ public sealed class NoiseControlShortcut : IDisposable
             _hud.ShowMessage(next, FailureMessage(next), isProblem: true);
     }
 
-    private static string FailureMessage(NoiseControlMode mode) => mode == NoiseControlMode.Off
-        ? "Couldn't turn off noise control"
-        : $"Couldn't switch to {NoiseControlCycle.DisplayName(mode)}";
+    private static string FailureMessage(NoiseControlMode mode) => mode switch
+    {
+        NoiseControlMode.Off => L.Get("Hud_Error_Off"),
+        NoiseControlMode.NoiseCancellation => L.Get("Hud_Error_NoiseCancellation"),
+        NoiseControlMode.Transparency => L.Get("Hud_Error_Transparency"),
+        NoiseControlMode.Adaptive => L.Get("Hud_Error_Adaptive"),
+        _ => L.Get("Hud_Unavailable"),
+    };
 
     /// <summary>Why the shortcut can't change anything now, in the user's words; null when it can.</summary>
     private static string? UnavailableMessage(DeviceState state, IReadOnlyList<NoiseControlMode> modes)
     {
         var model = DeviceText.ModelName(state);
         if (!state.IsConnected)
-            return $"{model} not connected";
+            return L.Format("Hud_NotConnected", model);
         if (modes.Count == 0)
-            return $"{model} have no noise control";
+            return L.Format("Hud_NoNoiseControl", model);
         if (state.NoiseControlAvailable)
             return null;
 
         return state.NoiseControlUnavailableKind switch
         {
-            NoiseControlUnavailableKind.DriverNotInstalled => "Noise control needs the WinPods driver",
-            NoiseControlUnavailableKind.ServiceNotFound => "AirPods noise-control service not found",
-            NoiseControlUnavailableKind.NotSupportedByModel => $"{model} have no noise control",
-            NoiseControlUnavailableKind.NotConnected => $"{model} not connected",
-            NoiseControlUnavailableKind.Connecting => "Connecting to noise control…",
-            _ => string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
-                ? "Noise control isn't available right now"
-                : state.NoiseControlUnavailableReason.Trim().TrimEnd('.'),
+            NoiseControlUnavailableKind.DriverNotInstalled => L.Get("Hud_DriverMissing"),
+            NoiseControlUnavailableKind.ServiceNotFound => L.Get("Hud_ServiceMissing"),
+            NoiseControlUnavailableKind.NotSupportedByModel => L.Format("Hud_NoNoiseControl", model),
+            NoiseControlUnavailableKind.NotConnected => L.Format("Hud_NotConnected", model),
+            NoiseControlUnavailableKind.Connecting => L.Get("Hud_Connecting"),
+            // Core's reason is English: DeviceText shows known ones in the UI language, unknown ones generically.
+            var kind => DeviceText.NoiseControlReason(kind, state.NoiseControlUnavailableReason).TrimEnd('.'),
         };
     }
 }

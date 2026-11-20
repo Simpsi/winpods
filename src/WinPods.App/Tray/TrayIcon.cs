@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using WinPods.App.Native;
+using WinPods.App.Resources;
 using WinPods.App.Theme;
 using WinPods.App.ViewModels;
 using WinPods.Core.Models;
@@ -51,11 +52,11 @@ public sealed class TrayIcon : IDisposable
             ShowCheckMargin = false,
         };
         // Bold first item = the default action (Windows convention), and the keyboard path to the flyout.
-        _menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Open WinPods", null,
+        _menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem(L.Get("Tray_Open"), null,
             (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty)) { Font = _defaultItemFont });
-        _menu.Items.Add("Settings…", null, (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty));
+        _menu.Items.Add(L.Get("Tray_Settings"), null, (_, _) => SettingsRequested?.Invoke(this, EventArgs.Empty));
         _menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        _menu.Items.Add("Quit WinPods", null, (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty));
+        _menu.Items.Add(L.Get("Tray_Quit"), null, (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty));
         _menu.Opening += OnMenuOpening;
         _menu.HandleCreated += OnMenuHandleCreated;
         RefreshMenuTheme();
@@ -100,13 +101,13 @@ public sealed class TrayIcon : IDisposable
         {
             var name = string.IsNullOrWhiteSpace(state.Name) ? "AirPods" : state.Name.Trim();
             var battery = DeviceText.PrimaryBattery(state.Battery);
-            text = battery.Percent is int percent
-                ? $"{name} · {percent}%{(battery.IsCharging ? " · Charging" : string.Empty)}"
-                : name;
+            text = battery.Percent is not int percent ? name
+                : battery.IsCharging ? L.Format("Tray_Tooltip_BatteryCharging", name, percent)
+                : L.Format("Tray_Tooltip_Battery", name, percent);
         }
         else
         {
-            text = "WinPods · Not connected";
+            text = L.Get("Tray_Tooltip_NotConnected");
         }
 
         _notifyIcon.Text = text.Length > MaxTooltipLength ? text[..MaxTooltipLength] : text;

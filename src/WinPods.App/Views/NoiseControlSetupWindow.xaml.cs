@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
+using WinPods.App.Resources;
 using WinPods.App.Theme;
 using WinPods.App.ViewModels;
 
@@ -59,7 +60,7 @@ public partial class NoiseControlSetupWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = $"Choose the extracted {_viewModel.PackageName} folder",
+            Title = L.Format("Setup_ChooseFolderTitle", _viewModel.PackageName),
             Multiselect = false,
         };
         if (_viewModel.PackageFolder is { } current)

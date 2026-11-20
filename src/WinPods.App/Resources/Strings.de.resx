@@ -1,0 +1,1171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German UI strings. Read through WinPods.App.Resources.L (no designer-generated class). Formal "Sie", macOS-style German; same keys and {0} placeholders as Strings.resx. -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>WinPods öffnen</value>
+    <comment>Tray icon menu: bold default item</comment>
+  </data>
+  <data name="Tray_Settings" xml:space="preserve">
+    <value>Einstellungen…</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>WinPods beenden</value>
+  </data>
+  <data name="Tray_Tooltip_Battery" xml:space="preserve">
+    <value>{0} · {1} %</value>
+    <comment>Tray tooltip: {0} = device name, {1} = battery percent. Max. 63 characters in total.</comment>
+  </data>
+  <data name="Tray_Tooltip_BatteryCharging" xml:space="preserve">
+    <value>{0} · {1} % · Lädt</value>
+  </data>
+  <data name="Tray_Tooltip_NotConnected" xml:space="preserve">
+    <value>WinPods · Nicht verbunden</value>
+  </data>
+  <data name="Notify_LowBattery_Title" xml:space="preserve">
+    <value>Batterie schwach</value>
+    <comment>Notification title; replaces Core's English "Low battery"</comment>
+  </data>
+  <data name="Notify_LowBattery_Message" xml:space="preserve">
+    <value>{0}: noch {1} % Batterieladung</value>
+    <comment>{0} = model or device name, {1} = battery percent (number only)</comment>
+  </data>
+  <data name="Notify_Test_Title" xml:space="preserve">
+    <value>Testbenachrichtigung</value>
+  </data>
+  <data name="Notify_Test_Message" xml:space="preserve">
+    <value>So sehen die Hinweise von WinPods bei schwacher Batterie aus.</value>
+  </data>
+  <data name="Diagnose_Title" xml:space="preserve">
+    <value>WinPods-Diagnose</value>
+    <comment>WinPods.exe --diagnose message box</comment>
+  </data>
+  <data name="Diagnose_Saved" xml:space="preserve">
+    <value>Diagnosebericht gespeichert unter:
+{0}</value>
+    <comment>{0} = file path</comment>
+  </data>
+  <data name="Diagnose_Redacted" xml:space="preserve">
+    <value>Bluetooth-Adressen und Gerätenamen sind ausgeblendet. Für den vollständigen Bericht führen Sie „WinPods.exe --diagnose --no-redact“ aus.</value>
+  </data>
+  <data name="Diagnose_Full" xml:space="preserve">
+    <value>Dies ist der vollständige Bericht: Er enthält Bluetooth-Adressen und die Namen gekoppelter und naher Geräte. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diagnose_Copied" xml:space="preserve">
+    <value>Der Pfad wurde in die Zwischenablage kopiert.</value>
+  </data>
+  <data name="Diagnose_ShowInExplorer" xml:space="preserve">
+    <value>Datei im Explorer anzeigen?</value>
+  </data>
+  <data name="Diagnose_Failed" xml:space="preserve">
+    <value>WinPods konnte den Diagnosebericht nicht speichern. Es wurde nichts gespeichert.</value>
+    <comment>Followed by the technical error on its own line</comment>
+  </data>
+  <data name="Mode_Off" xml:space="preserve">
+    <value>Aus</value>
+    <comment>Listening modes (flyout, settings pop-up, HUD, shortcut description)</comment>
+  </data>
+  <data name="Mode_NoiseCancellation" xml:space="preserve">
+    <value>Geräuschunterdrückung</value>
+  </data>
+  <data name="Mode_Transparency" xml:space="preserve">
+    <value>Transparenzmodus</value>
+  </data>
+  <data name="Mode_Adaptive" xml:space="preserve">
+    <value>Adaptiv</value>
+  </data>
+  <data name="Flyout_Mode_NoiseCancellation_Caption" xml:space="preserve">
+    <value>Geräusch­unterdrückung</value>
+    <comment>Caption under a 56 px circle (about 100 px wide); German breaks at the soft hyphen</comment>
+  </data>
+  <data name="Flyout_Mode_Transparency_Caption" xml:space="preserve">
+    <value>Transparenz­modus</value>
+  </data>
+  <data name="NoiseControl_Title" xml:space="preserve">
+    <value>Geräuschkontrolle</value>
+    <comment>Flyout tile headline, settings page, sheet and HUD context</comment>
+  </data>
+  <data name="Flyout_Status_Connected" xml:space="preserve">
+    <value>Verbunden</value>
+  </data>
+  <data name="Flyout_Status_OnHead" xml:space="preserve">
+    <value>Verbunden · Aufgesetzt</value>
+  </data>
+  <data name="Flyout_Status_InEars" xml:space="preserve">
+    <value>Verbunden · In den Ohren</value>
+  </data>
+  <data name="Flyout_Status_NotWorn" xml:space="preserve">
+    <value>Verbunden · Nicht getragen</value>
+  </data>
+  <data name="Flyout_Status_InSmartCase" xml:space="preserve">
+    <value>Verbunden · Im Smart Case</value>
+  </data>
+  <data name="Flyout_Status_InCase" xml:space="preserve">
+    <value>Verbunden · Im Ladecase</value>
+  </data>
+  <data name="Flyout_Searching" xml:space="preserve">
+    <value>Suche nach Ihren {0}…</value>
+    <comment>{0} = model name ("AirPods Max"); shown for the first 6 s after start</comment>
+  </data>
+  <data name="Flyout_NotConnected" xml:space="preserve">
+    <value>{0} nicht verbunden</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_NotConnectedHint" xml:space="preserve">
+    <value>Verbinden Sie Ihre {0} in den Bluetooth-Einstellungen, um Batterie und Steuerung zu sehen.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Flyout_OpenBluetoothSettings" xml:space="preserve">
+    <value>Bluetooth-Einstellungen öffnen</value>
+  </data>
+  <data name="Flyout_NoiseSetup_DriverMissing" xml:space="preserve">
+    <value>Erfordert den WinPods-Treiber</value>
+  </data>
+  <data name="Flyout_NoiseSetup_ServiceMissing" xml:space="preserve">
+    <value>Geräuschkontrolldienst der AirPods nicht gefunden</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUp" xml:space="preserve">
+    <value>Einrichten…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMore" xml:space="preserve">
+    <value>Mehr erfahren…</value>
+  </data>
+  <data name="Flyout_NoiseSetup_SetUpName" xml:space="preserve">
+    <value>Geräuschkontrolle einrichten</value>
+    <comment>Automation name of the Set Up… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_LearnMoreName" xml:space="preserve">
+    <value>Mehr über die Geräuschkontrolle erfahren</value>
+    <comment>Automation name of the Learn More… button</comment>
+  </data>
+  <data name="Flyout_NoiseSetup_Help" xml:space="preserve">
+    <value>Öffnet die Geräuschkontrolle in den WinPods-Einstellungen.</value>
+  </data>
+  <data name="Flyout_LearnMore" xml:space="preserve">
+    <value>Mehr erfahren</value>
+    <comment>Link after the reason under disabled mode buttons</comment>
+  </data>
+  <data name="Flyout_NoiseError_Off" xml:space="preserve">
+    <value>Die Geräuschkontrolle konnte nicht ausgeschaltet werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_NoiseCancellation" xml:space="preserve">
+    <value>Die Geräuschunterdrückung konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Transparency" xml:space="preserve">
+    <value>Der Transparenzmodus konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Adaptive" xml:space="preserve">
+    <value>Der adaptive Modus konnte nicht aktiviert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Flyout_NoiseError_Other" xml:space="preserve">
+    <value>Die Geräuschkontrolle konnte nicht geändert werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="Noise_Reason_DriverMissing" xml:space="preserve">
+    <value>Die Geräuschkontrolle erfordert den WinPods-Treiber.</value>
+    <comment>Why noise control can't be used (replaces Core's English reason texts, chosen by NoiseControlUnavailableKind)</comment>
+  </data>
+  <data name="Noise_Reason_ServiceMissing" xml:space="preserve">
+    <value>Geräuschkontrolldienst der AirPods nicht gefunden.</value>
+  </data>
+  <data name="Noise_Reason_NotSupported" xml:space="preserve">
+    <value>Diese AirPods unterstützen keine Geräuschkontrolle.</value>
+  </data>
+  <data name="Noise_Reason_Connecting" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle der AirPods wird hergestellt…</value>
+  </data>
+  <data name="Noise_Reason_StillConnecting" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle der AirPods wird noch hergestellt…</value>
+  </data>
+  <data name="Noise_Reason_ConnectingShort" xml:space="preserve">
+    <value>Verbindung zur Geräuschkontrolle wird hergestellt…</value>
+  </data>
+  <data name="Noise_Reason_NotConnected" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist nicht verbunden.</value>
+  </data>
+  <data name="Noise_Reason_NotAvailableOnPc" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist auf diesem PC nicht verfügbar.</value>
+  </data>
+  <data name="Noise_Reason_Unavailable" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist gerade nicht verfügbar.</value>
+  </data>
+  <data name="Flyout_Mic_NotInUse" xml:space="preserve">
+    <value>Mikrofon wird nicht verwendet</value>
+  </data>
+  <data name="Flyout_Mic_Target_Headset" xml:space="preserve">
+    <value>das Mikrofon der {0}</value>
+    <comment>{0} = model name; inserted as {n} into the Flyout_Mic_UsedBy… strings</comment>
+  </data>
+  <data name="Flyout_Mic_Target_Any" xml:space="preserve">
+    <value>das Mikrofon</value>
+  </data>
+  <data name="Flyout_Mic_UsedByUnknown" xml:space="preserve">
+    <value>Eine App verwendet {0}</value>
+    <comment>{0} = "the microphone" (Flyout_Mic_Target_…)</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByOne" xml:space="preserve">
+    <value>{0} verwendet {1}</value>
+    <comment>{0} = app name, {1} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByTwo" xml:space="preserve">
+    <value>{0} und {1} verwenden {2}</value>
+    <comment>{0}, {1} = app names, {2} = "the microphone"</comment>
+  </data>
+  <data name="Flyout_Mic_UsedByMany" xml:space="preserve">
+    <value>{0}, {1} und {2} weitere verwenden {3}</value>
+    <comment>{0}, {1} = app names, {2} = number of further apps, {3} = "the microphone"</comment>
+  </data>
+  <data name="Common_HighQuality_Title" xml:space="preserve">
+    <value>Hohe Audioqualität beibehalten</value>
+  </data>
+  <data name="Common_HighQuality_Hint" xml:space="preserve">
+    <value>Verwendet für Anrufe ein anderes Mikrofon, damit der Ton in Stereo bleibt.</value>
+  </data>
+  <data name="Flyout_AudioReduced" xml:space="preserve">
+    <value>Die Tonqualität ist reduziert, solange das Mikrofon der {0} verwendet wird.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Common_HeadDetection" xml:space="preserve">
+    <value>Automatische Kopferkennung</value>
+  </data>
+  <data name="Common_EarDetection" xml:space="preserve">
+    <value>Automatische Ohrerkennung</value>
+  </data>
+  <data name="Flyout_Wear_PauseHeadset" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods absetzen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseBuds" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods herausnehmen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeHeadset" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods absetzen, und setzt sie fort, wenn Sie sie wieder aufsetzen.</value>
+  </data>
+  <data name="Flyout_Wear_PauseResumeBuds" xml:space="preserve">
+    <value>Pausiert die Wiedergabe, wenn Sie die AirPods herausnehmen, und setzt sie fort, wenn Sie sie wieder einsetzen.</value>
+  </data>
+  <data name="Flyout_Settings" xml:space="preserve">
+    <value>Einstellungen…</value>
+  </data>
+  <data name="Battery_Percent" xml:space="preserve">
+    <value>{0} %</value>
+    <comment>Battery percentage next to the capsule; German uses a no-break space before %</comment>
+  </data>
+  <data name="Battery_Name" xml:space="preserve">
+    <value>Batterie {0} Prozent</value>
+    <comment>Automation name of the battery indicator</comment>
+  </data>
+  <data name="Battery_Name_Charging" xml:space="preserve">
+    <value>Batterie {0} Prozent, wird geladen</value>
+  </data>
+  <data name="Battery_Name_Unknown" xml:space="preserve">
+    <value>Batteriestand unbekannt</value>
+  </data>
+  <data name="Hud_WindowTitle" xml:space="preserve">
+    <value>WinPods-Geräuschkontrolle</value>
+    <comment>Noise-control HUD window title (not shown; read by accessibility tools)</comment>
+  </data>
+  <data name="Hud_Mode_Off" xml:space="preserve">
+    <value>Geräusch­kontrolle aus</value>
+    <comment>HUD mode names (200 px square, Headline). German soft hyphens mark where long words may break.</comment>
+  </data>
+  <data name="Hud_Mode_NoiseCancellation" xml:space="preserve">
+    <value>Geräusch­unterdrückung</value>
+  </data>
+  <data name="Hud_Mode_Transparency" xml:space="preserve">
+    <value>Transparenz­modus</value>
+  </data>
+  <data name="Hud_Mode_Adaptive" xml:space="preserve">
+    <value>Adaptiv</value>
+  </data>
+  <data name="Hud_Error_Off" xml:space="preserve">
+    <value>Geräusch­kontrolle konnte nicht ausgeschaltet werden</value>
+    <comment>HUD messages: one short line, no trailing period</comment>
+  </data>
+  <data name="Hud_Error_NoiseCancellation" xml:space="preserve">
+    <value>Geräusch­unterdrückung konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_Error_Transparency" xml:space="preserve">
+    <value>Transparenz­modus konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_Error_Adaptive" xml:space="preserve">
+    <value>Adaptiver Modus konnte nicht aktiviert werden</value>
+  </data>
+  <data name="Hud_NotConnected" xml:space="preserve">
+    <value>{0} nicht verbunden</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Hud_NoNoiseControl" xml:space="preserve">
+    <value>{0} haben keine Geräusch­kontrolle</value>
+    <comment>{0} = model name (plural: "AirPods have")</comment>
+  </data>
+  <data name="Hud_DriverMissing" xml:space="preserve">
+    <value>Geräusch­kontrolle erfordert den WinPods-Treiber</value>
+  </data>
+  <data name="Hud_ServiceMissing" xml:space="preserve">
+    <value>Geräusch­kontroll­dienst der AirPods nicht gefunden</value>
+  </data>
+  <data name="Hud_Connecting" xml:space="preserve">
+    <value>Verbindung zur Geräusch­kontrolle wird hergestellt…</value>
+  </data>
+  <data name="Hud_Unavailable" xml:space="preserve">
+    <value>Geräusch­kontrolle ist gerade nicht verfügbar</value>
+  </data>
+  <data name="Common_ListAnd" xml:space="preserve">
+    <value>{0} und {1}</value>
+    <comment>Joins a list: {0} = "A, B", {1} = last item → "A, B and C"</comment>
+  </data>
+  <data name="Shortcut_Description" xml:space="preserve">
+    <value>Wechselt in jeder App zwischen {0}.</value>
+    <comment>{0} = list of modes ("Off, Noise Cancellation and Transparency")</comment>
+  </data>
+  <data name="Shortcut_RecordingHint" xml:space="preserve">
+    <value>Drücken Sie die Eingabetaste und dann den neuen Kurzbefehl. Esc bricht ab, die Rücktaste schaltet den Kurzbefehl aus.</value>
+  </data>
+  <data name="Shortcut_UseDefault" xml:space="preserve">
+    <value>{0} verwenden</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N")</comment>
+  </data>
+  <data name="Shortcut_ThisShortcut" xml:space="preserve">
+    <value>Dieser Kurzbefehl</value>
+  </data>
+  <data name="Shortcut_InUse" xml:space="preserve">
+    <value>{0} wird bereits von einer anderen App verwendet. Wählen Sie einen anderen Kurzbefehl.</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N") or "This shortcut"</comment>
+  </data>
+  <data name="Shortcut_Failed" xml:space="preserve">
+    <value>Windows hat {0} nicht akzeptiert. Wählen Sie einen anderen Kurzbefehl.</value>
+    <comment>{0} = shortcut ("Ctrl + Alt + N") or "This shortcut"</comment>
+  </data>
+  <data name="Recorder_Empty" xml:space="preserve">
+    <value>Kurzbefehl aufnehmen</value>
+    <comment>Shortcut recorder capsule (about 200 px wide)</comment>
+  </data>
+  <data name="Recorder_Prompt" xml:space="preserve">
+    <value>Kurzbefehl drücken…</value>
+  </data>
+  <data name="Recorder_NeedsModifier" xml:space="preserve">
+    <value>Mit Strg, Alt oder Win</value>
+  </data>
+  <data name="Key_Win" xml:space="preserve">
+    <value>Win</value>
+    <comment>Key names as printed on keyboards in the UI language</comment>
+  </data>
+  <data name="Key_Ctrl" xml:space="preserve">
+    <value>Strg</value>
+  </data>
+  <data name="Key_Alt" xml:space="preserve">
+    <value>Alt</value>
+  </data>
+  <data name="Key_Shift" xml:space="preserve">
+    <value>Umschalt</value>
+  </data>
+  <data name="Key_Space" xml:space="preserve">
+    <value>Leertaste</value>
+  </data>
+  <data name="Key_Enter" xml:space="preserve">
+    <value>Eingabe</value>
+  </data>
+  <data name="Key_Tab" xml:space="preserve">
+    <value>Tab</value>
+  </data>
+  <data name="Key_Backspace" xml:space="preserve">
+    <value>Rücktaste</value>
+  </data>
+  <data name="Key_Esc" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="Key_Insert" xml:space="preserve">
+    <value>Einfg</value>
+  </data>
+  <data name="Key_Delete" xml:space="preserve">
+    <value>Entf</value>
+  </data>
+  <data name="Key_Home" xml:space="preserve">
+    <value>Pos1</value>
+  </data>
+  <data name="Key_End" xml:space="preserve">
+    <value>Ende</value>
+  </data>
+  <data name="Key_PageUp" xml:space="preserve">
+    <value>Bild auf</value>
+  </data>
+  <data name="Key_PageDown" xml:space="preserve">
+    <value>Bild ab</value>
+  </data>
+  <data name="Key_Left" xml:space="preserve">
+    <value>Nach-links</value>
+  </data>
+  <data name="Key_Right" xml:space="preserve">
+    <value>Nach-rechts</value>
+  </data>
+  <data name="Key_Up" xml:space="preserve">
+    <value>Nach-oben</value>
+  </data>
+  <data name="Key_Down" xml:space="preserve">
+    <value>Nach-unten</value>
+  </data>
+  <data name="Key_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Settings_WindowTitle" xml:space="preserve">
+    <value>WinPods-Einstellungen</value>
+  </data>
+  <data name="Settings_NotConnected" xml:space="preserve">
+    <value>Nicht verbunden</value>
+    <comment>Sidebar device summary while no AirPods are connected</comment>
+  </data>
+  <data name="Page_General" xml:space="preserve">
+    <value>Allgemein</value>
+    <comment>Settings sidebar pages (also the page titles)</comment>
+  </data>
+  <data name="Page_Audio" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="Page_WearDetection" xml:space="preserve">
+    <value>Trageerkennung</value>
+  </data>
+  <data name="Page_Notifications" xml:space="preserve">
+    <value>Benachrichtigungen</value>
+  </data>
+  <data name="Page_About" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="General_LaunchAtStartup" xml:space="preserve">
+    <value>Beim Anmelden starten</value>
+  </data>
+  <data name="General_LaunchAtStartup_Description" xml:space="preserve">
+    <value>WinPods im Infobereich starten, wenn Sie sich bei Windows anmelden.</value>
+  </data>
+  <data name="General_LaunchAtStartup_Error" xml:space="preserve">
+    <value>WinPods konnte diese Einstellung nicht ändern. Details stehen im Protokoll (siehe „Info“).</value>
+  </data>
+  <data name="General_Appearance" xml:space="preserve">
+    <value>Darstellung</value>
+  </data>
+  <data name="General_Theme" xml:space="preserve">
+    <value>Erscheinungsbild</value>
+  </data>
+  <data name="General_Theme_Description" xml:space="preserve">
+    <value>„System“ folgt dem App-Modus von Windows.</value>
+  </data>
+  <data name="General_Theme_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="General_Theme_Light" xml:space="preserve">
+    <value>Hell</value>
+  </data>
+  <data name="General_Theme_Dark" xml:space="preserve">
+    <value>Dunkel</value>
+  </data>
+  <data name="General_Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="General_Language_Description" xml:space="preserve">
+    <value>Wird nach einem Neustart von WinPods wirksam.</value>
+  </data>
+  <data name="General_Language_System" xml:space="preserve">
+    <value>System ({0})</value>
+    <comment>First entry of the Language pop-up; {0} = the language it resolves to, named in that language ("English", "Deutsch")</comment>
+  </data>
+  <data name="Audio_Output" xml:space="preserve">
+    <value>Ausgabe</value>
+  </data>
+  <data name="Audio_SwitchOutput" xml:space="preserve">
+    <value>Ausgabe automatisch wechseln</value>
+  </data>
+  <data name="Audio_SwitchOutput_Description" xml:space="preserve">
+    <value>Macht Ihre AirPods zum Standardlautsprecher, sobald sie verbunden sind.</value>
+  </data>
+  <data name="Audio_Microphone" xml:space="preserve">
+    <value>Mikrofon</value>
+  </data>
+  <data name="Audio_ShowMicStatus" xml:space="preserve">
+    <value>Mikrofonstatus anzeigen</value>
+  </data>
+  <data name="Audio_ShowMicStatus_Description" xml:space="preserve">
+    <value>Zeigt im WinPods-Fenster, welche Apps das Mikrofon verwenden.</value>
+  </data>
+  <data name="Audio_CallMic" xml:space="preserve">
+    <value>Mikrofon für Anrufe</value>
+  </data>
+  <data name="Audio_Mic_WindowsDefault" xml:space="preserve">
+    <value>Windows-Standard</value>
+  </data>
+  <data name="Audio_Mic_SavedNotConnected" xml:space="preserve">
+    <value>Gespeichertes Mikrofon (nicht verbunden)</value>
+  </data>
+  <data name="Audio_Mic_Loading" xml:space="preserve">
+    <value>Mikrofone werden gesucht…</value>
+  </data>
+  <data name="Audio_Mic_NoneWhileHighQuality" xml:space="preserve">
+    <value>Kein anderes Mikrofon gefunden. Solange die hohe Audioqualität aktiv ist, haben Anrufe daher kein Mikrofon.</value>
+  </data>
+  <data name="Audio_Mic_None" xml:space="preserve">
+    <value>Kein anderes Mikrofon gefunden.</value>
+  </data>
+  <data name="Audio_Mic_TurnOnHighQuality" xml:space="preserve">
+    <value>Schalten Sie „Hohe Audioqualität beibehalten“ ein, um eines auszuwählen.</value>
+  </data>
+  <data name="Audio_Mic_UsedInstead" xml:space="preserve">
+    <value>Wird für Anrufe statt des Mikrofons der {0} verwendet.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Wear_PauseHeadset" xml:space="preserve">
+    <value>Wiedergabe pausieren, wenn Sie die AirPods absetzen</value>
+  </data>
+  <data name="Wear_PauseBuds" xml:space="preserve">
+    <value>Wiedergabe pausieren, wenn Sie die AirPods herausnehmen</value>
+  </data>
+  <data name="Wear_ResumeHeadset" xml:space="preserve">
+    <value>Fortsetzen, wenn Sie die AirPods wieder aufsetzen</value>
+  </data>
+  <data name="Wear_ResumeBuds" xml:space="preserve">
+    <value>Fortsetzen, wenn Sie die AirPods wieder einsetzen</value>
+  </data>
+  <data name="Wear_Resume_Description" xml:space="preserve">
+    <value>Setzt nur Wiedergaben fort, die WinPods pausiert hat.</value>
+  </data>
+  <data name="Wear_Footer" xml:space="preserve">
+    <value>Funktioniert mit Musik- und Video-Apps, die in der Windows-Mediensteuerung erscheinen.</value>
+  </data>
+  <data name="Noise_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Noise_Driver" xml:space="preserve">
+    <value>WinPods-Treiber</value>
+  </data>
+  <data name="Noise_TestMode" xml:space="preserve">
+    <value>Testmodus</value>
+  </data>
+  <data name="Noise_Service" xml:space="preserve">
+    <value>Geräuschkontrolldienst der AirPods</value>
+  </data>
+  <data name="Noise_WhenConnect" xml:space="preserve">
+    <value>Wenn Ihre AirPods verbunden werden</value>
+  </data>
+  <data name="Noise_DefaultMode" xml:space="preserve">
+    <value>Geräuschkontrollmodus</value>
+  </data>
+  <data name="Noise_DefaultMode_Name" xml:space="preserve">
+    <value>Geräuschkontrollmodus beim Verbinden der AirPods</value>
+    <comment>Automation name of the pop-up</comment>
+  </data>
+  <data name="Noise_DefaultMode_DontChange" xml:space="preserve">
+    <value>Nicht ändern</value>
+  </data>
+  <data name="Noise_DefaultMode_Hint" xml:space="preserve">
+    <value>Wird jedes Mal angewendet, wenn Ihre {0} verbunden werden.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Noise_DefaultMode_HintLater" xml:space="preserve">
+    <value>Wird jedes Mal angewendet, wenn Ihre {0} verbunden werden, sobald die Geräuschkontrolle verfügbar ist.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Noise_AdaptiveFooter" xml:space="preserve">
+    <value>„Adaptiv“ ist nur auf AirPods verfügbar, die es unterstützen, etwa AirPods Pro 2.</value>
+  </data>
+  <data name="Noise_ShortcutHeader" xml:space="preserve">
+    <value>Tastaturkurzbefehl</value>
+  </data>
+  <data name="Noise_ShortcutRow" xml:space="preserve">
+    <value>Geräuschkontrolle wechseln</value>
+  </data>
+  <data name="Noise_ShortcutName" xml:space="preserve">
+    <value>Kurzbefehl für die Geräuschkontrolle</value>
+    <comment>Automation name of the shortcut recorder</comment>
+  </data>
+  <data name="Noise_ShortcutFooter" xml:space="preserve">
+    <value>Klicken Sie auf den Kurzbefehl und drücken Sie die gewünschten Tasten, darunter Strg, Alt oder die Windows-Taste. Esc bricht ab, die Rücktaste schaltet den Kurzbefehl aus.</value>
+  </data>
+  <data name="Common_Undo" xml:space="preserve">
+    <value>Rückgängig machen</value>
+    <comment>Group header for removing the driver / turning off test mode (settings page and sheet)</comment>
+  </data>
+  <data name="Notif_LowBattery" xml:space="preserve">
+    <value>Hinweis bei schwacher Batterie</value>
+  </data>
+  <data name="Notif_LowBattery_Description" xml:space="preserve">
+    <value>Sie erhalten eine Benachrichtigung, wenn die Batterie Ihrer AirPods schwach wird.</value>
+  </data>
+  <data name="Notif_AlertBelow" xml:space="preserve">
+    <value>Hinweis unter</value>
+  </data>
+  <data name="Notif_Slider_Name" xml:space="preserve">
+    <value>Batteriestand für den Hinweis in Prozent</value>
+    <comment>Automation name of the slider</comment>
+  </data>
+  <data name="Notif_Footer" xml:space="preserve">
+    <value>WinPods weist Sie jedes Mal, wenn die Batterie unter diesen Wert fällt, einmal darauf hin.</value>
+  </data>
+  <data name="Notif_Test" xml:space="preserve">
+    <value>Testbenachrichtigung</value>
+  </data>
+  <data name="Notif_Test_Description" xml:space="preserve">
+    <value>Prüfen Sie, ob Windows Benachrichtigungen von WinPods anzeigt.</value>
+  </data>
+  <data name="Notif_SendTest" xml:space="preserve">
+    <value>Test senden</value>
+  </data>
+  <data name="Notif_NothingShowed" xml:space="preserve">
+    <value>Nichts erschienen? Vielleicht ist „Nicht stören“ aktiv oder Benachrichtigungen für WinPods sind ausgeschaltet.</value>
+  </data>
+  <data name="Notif_OpenSettings" xml:space="preserve">
+    <value>Benachrichtigungseinstellungen öffnen</value>
+  </data>
+  <data name="About_Tagline" xml:space="preserve">
+    <value>Batterie, Trageerkennung und Geräuschkontrolle für AirPods unter Windows.</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="About_VersionUnknown" xml:space="preserve">
+    <value>Unbekannt</value>
+  </data>
+  <data name="About_Source" xml:space="preserve">
+    <value>Quellcode</value>
+  </data>
+  <data name="About_ViewOnGitHub" xml:space="preserve">
+    <value>Auf GitHub ansehen</value>
+  </data>
+  <data name="About_Troubleshooting" xml:space="preserve">
+    <value>Fehlerbehebung</value>
+  </data>
+  <data name="About_LogFiles" xml:space="preserve">
+    <value>Protokolldateien</value>
+  </data>
+  <data name="About_OpenFolder" xml:space="preserve">
+    <value>Ordner öffnen</value>
+  </data>
+  <data name="About_OpenFolder_Name" xml:space="preserve">
+    <value>Protokollordner öffnen</value>
+    <comment>Automation name of the Open folder button</comment>
+  </data>
+  <data name="About_DiagReport" xml:space="preserve">
+    <value>Diagnosebericht</value>
+  </data>
+  <data name="About_CopyPath" xml:space="preserve">
+    <value>Pfad kopieren</value>
+  </data>
+  <data name="About_CopyPath_Help" xml:space="preserve">
+    <value>Kopiert den Speicherort des Berichts in die Zwischenablage.</value>
+  </data>
+  <data name="About_Progress_Name" xml:space="preserve">
+    <value>Fortschritt der Diagnose</value>
+  </data>
+  <data name="About_Redact" xml:space="preserve">
+    <value>Adressen und Gerätenamen ausblenden</value>
+  </data>
+  <data name="About_Redact_Description" xml:space="preserve">
+    <value>Von Bluetooth-Adressen bleibt nur das letzte Byte, gekoppelte Geräte heißen im Bericht „Device 1“, „Device 2“ usw.</value>
+    <comment>"Device 1" stays English: the report itself is English</comment>
+  </data>
+  <data name="About_Trademark" xml:space="preserve">
+    <value>WinPods steht in keiner Verbindung zu Apple Inc. und wird nicht von Apple unterstützt. AirPods ist eine Marke der Apple Inc., die in den USA und weiteren Ländern eingetragen ist.</value>
+  </data>
+  <data name="Setup_Checking" xml:space="preserve">
+    <value>Wird geprüft…</value>
+    <comment>Noise Control page status rows and setup sheet</comment>
+  </data>
+  <data name="Setup_Summary_Checking" xml:space="preserve">
+    <value>WinPods-Treiber wird geprüft…</value>
+  </data>
+  <data name="Setup_SetUp" xml:space="preserve">
+    <value>Einrichten…</value>
+    <comment>Page button before anything is changed</comment>
+  </data>
+  <data name="Setup_ManageDriver" xml:space="preserve">
+    <value>Treiber verwalten…</value>
+    <comment>Page button once the driver or test mode is on</comment>
+  </data>
+  <data name="Setup_SheetTitle_SetUp" xml:space="preserve">
+    <value>Geräuschkontrolle einrichten</value>
+  </data>
+  <data name="Setup_SheetTitle_Manage" xml:space="preserve">
+    <value>WinPods-Treiber verwalten</value>
+  </data>
+  <data name="Setup_Installed" xml:space="preserve">
+    <value>Installiert</value>
+  </data>
+  <data name="Setup_NotInstalled" xml:space="preserve">
+    <value>Nicht installiert</value>
+  </data>
+  <data name="Setup_OffAfterRestart" xml:space="preserve">
+    <value>Aus nach Neustart</value>
+  </data>
+  <data name="Setup_OnAfterRestart" xml:space="preserve">
+    <value>Ein nach Neustart</value>
+  </data>
+  <data name="Setup_OnNotNeeded" xml:space="preserve">
+    <value>Ein, nicht benötigt</value>
+  </data>
+  <data name="Setup_On" xml:space="preserve">
+    <value>Ein</value>
+  </data>
+  <data name="Setup_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Setup_Found" xml:space="preserve">
+    <value>Gefunden</value>
+  </data>
+  <data name="Setup_NotFound" xml:space="preserve">
+    <value>Nicht gefunden</value>
+  </data>
+  <data name="Setup_ExperimentalPrefix" xml:space="preserve">
+    <value>Experimentell:</value>
+    <comment>Bold, in front of Setup_Summary_NotSetUp (a space is added after it)</comment>
+  </data>
+  <data name="Setup_Summary_TurningOffInstalled" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet, und der Treiber wird nicht mehr geladen. Entfernen Sie auch den Treiber, wenn Sie ihn nicht mehr verwenden möchten.</value>
+  </data>
+  <data name="Setup_Summary_TurningOff" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet. Schalten Sie danach Secure Boot in den Firmware-Einstellungen Ihres PCs wieder ein.</value>
+  </data>
+  <data name="Setup_Summary_TurningOn" xml:space="preserve">
+    <value>Starten Sie Windows neu, um das Einschalten des Testmodus abzuschließen, und installieren Sie dann den Treiber.</value>
+  </data>
+  <data name="Setup_Summary_NotSetUp" xml:space="preserve">
+    <value>Die Geräuschkontrolle unter Windows erfordert den WinPods-Bluetooth-Treiber, der nur im Testmodus von Windows läuft.</value>
+    <comment>Follows Setup_ExperimentalPrefix, hence lowercase in English</comment>
+  </data>
+  <data name="Setup_Summary_TestModeLeft" xml:space="preserve">
+    <value>Der Testmodus ist noch eingeschaltet, aber der WinPods-Treiber ist nicht installiert. Schalten Sie den Testmodus unten aus, wenn Sie den Treiber nicht neu installieren möchten.</value>
+  </data>
+  <data name="Setup_Summary_NeedsTestMode" xml:space="preserve">
+    <value>Der Treiber ist installiert, aber Windows lädt ihn nur im Testmodus.</value>
+  </data>
+  <data name="Setup_Summary_ConnectOnce" xml:space="preserve">
+    <value>Verbinden Sie Ihre {0} einmal, damit Windows ihren Geräuschkontrolldienst findet.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready" xml:space="preserve">
+    <value>Die Geräuschkontrolle ist bereit. Wechseln Sie die Modi im WinPods-Fenster im Infobereich.</value>
+  </data>
+  <data name="Setup_Ready_NotSupported" xml:space="preserve">
+    <value>Der Treiber ist bereit, aber Ihre {0} unterstützen keine Geräuschkontrolle.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connect" xml:space="preserve">
+    <value>Der Treiber ist bereit. Verbinden Sie Ihre {0}, um die Geräuschkontrolle zu verwenden.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Ready_Connecting" xml:space="preserve">
+    <value>Der Treiber ist bereit. WinPods verbindet sich mit der Geräuschkontrolle Ihrer {0}.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_RemoveTitle" xml:space="preserve">
+    <value>Treiber entfernen</value>
+    <comment>Undo row titles (page and sheet)</comment>
+  </data>
+  <data name="Setup_TurnOffTitle" xml:space="preserve">
+    <value>Testmodus ausschalten</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveDescription" xml:space="preserve">
+    <value>Entfernt den Treiber und sein Testzertifikat. Schalten Sie danach den Testmodus aus.</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffDescription" xml:space="preserve">
+    <value>Ohne den Treiber senkt der Testmodus nur den Schutz Ihres PCs. Das Ausschalten wird nach einem Neustart wirksam.</value>
+  </data>
+  <data name="Setup_PageUndo_RemoveButton" xml:space="preserve">
+    <value>Treiber entfernen…</value>
+  </data>
+  <data name="Setup_PageUndo_TurnOffButton" xml:space="preserve">
+    <value>Testmodus ausschalten…</value>
+  </data>
+  <data name="Setup_Package_Download" xml:space="preserve">
+    <value>Laden Sie {0}.zip aus den WinPods-Releases herunter, entpacken Sie die Datei und wählen Sie dann den Ordner aus.</value>
+    <comment>{0} = package name (WinPodsAap-x64-testsigned)</comment>
+  </data>
+  <data name="Setup_Package_Included" xml:space="preserve">
+    <value>In WinPods enthalten.</value>
+  </data>
+  <data name="Setup_Package_Invalid" xml:space="preserve">
+    <value>Dieser Ordner enthält das Treiberpaket nicht (WinPodsAap.inf, .sys und .cat). Wählen Sie den entpackten Ordner {0} aus.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_NoScript" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus; es enthält das Setup-Skript.</value>
+  </data>
+  <data name="Setup_TurnedOn" xml:space="preserve">
+    <value>Eingeschaltet</value>
+  </data>
+  <data name="Setup_TestMode_TurnsOff" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet.</value>
+  </data>
+  <data name="Setup_TestMode_IsOn" xml:space="preserve">
+    <value>Der Testmodus ist eingeschaltet. Solange er aktiv ist, zeigt Windows „Testmodus“ auf dem Desktop an.</value>
+    <comment>“Test Mode” = the watermark Windows shows; German Windows shows „Testmodus“</comment>
+  </data>
+  <data name="Setup_TestMode_TurnedOn" xml:space="preserve">
+    <value>Eingeschaltet. Wird beim Neustart von Windows wirksam.</value>
+  </data>
+  <data name="Setup_TestMode_SecureBootFirst" xml:space="preserve">
+    <value>Schalten Sie zuerst Secure Boot aus (Schritt 3).</value>
+  </data>
+  <data name="Setup_TestMode_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus, um den Testmodus einzuschalten. Schützt BitLocker Ihr Laufwerk, wird es vorher für die nächsten zwei Neustarts angehalten.</value>
+  </data>
+  <data name="Setup_Restart_Waiting" xml:space="preserve">
+    <value>Wartet auf Neustart</value>
+  </data>
+  <data name="Setup_Done" xml:space="preserve">
+    <value>Erledigt</value>
+    <comment>Step status</comment>
+  </data>
+  <data name="Setup_Restart_AfterStep4" xml:space="preserve">
+    <value>Nach Schritt 4</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOn" xml:space="preserve">
+    <value>Starten Sie Windows neu, um das Einschalten des Testmodus abzuschließen, und installieren Sie dann hier den Treiber.</value>
+  </data>
+  <data name="Setup_Restart_HintTurningOff" xml:space="preserve">
+    <value>Starten Sie Windows neu, um das Ausschalten des Testmodus abzuschließen.</value>
+  </data>
+  <data name="Setup_Restart_HintTestMode" xml:space="preserve">
+    <value>Windows läuft im Testmodus.</value>
+  </data>
+  <data name="Setup_Restart_HintDefault" xml:space="preserve">
+    <value>Windows übernimmt den Testmodus beim Neustart.</value>
+  </data>
+  <data name="Setup_Install_TurningOff" xml:space="preserve">
+    <value>Der Testmodus wird beim nächsten Neustart ausgeschaltet, Windows würde den Treiber also nicht laden.</value>
+  </data>
+  <data name="Setup_Install_RestartFirst" xml:space="preserve">
+    <value>Starten Sie Windows zuerst neu, um das Einschalten des Testmodus abzuschließen.</value>
+  </data>
+  <data name="Setup_Install_TestModeFirst" xml:space="preserve">
+    <value>Schalten Sie zuerst den Testmodus ein und starten Sie Windows neu.</value>
+  </data>
+  <data name="Setup_Install_PackageFirst" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus (Schritt 1).</value>
+  </data>
+  <data name="Setup_Install_Installed" xml:space="preserve">
+    <value>Installiert. Installieren Sie erneut, um den Treiber zu aktualisieren; ältere WinPods-Testzertifikate werden ersetzt.</value>
+  </data>
+  <data name="Setup_Install_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus. Es fügt das Testzertifikat des Treibers den vertrauenswürdigen Stammzertifikaten von Windows hinzu und installiert den Treiber. „Treiber entfernen“ nimmt beides wieder heraus.</value>
+  </data>
+  <data name="Setup_Install_KeepFolder" xml:space="preserve">
+    <value>Behalten Sie diesen Ordner: „Treiber entfernen“ benötigt ihn.</value>
+  </data>
+  <data name="Setup_Remove_NotInstalled" xml:space="preserve">
+    <value>Der Treiber ist nicht installiert.</value>
+  </data>
+  <data name="Setup_Remove_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus. Entfernt den Treiber und alle WinPods-Testzertifikate aus den vertrauenswürdigen Stammzertifikaten.</value>
+  </data>
+  <data name="Setup_DisableTestMode_IsOff" xml:space="preserve">
+    <value>Der Testmodus ist ausgeschaltet.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Runs" xml:space="preserve">
+    <value>Führt das Setup-Skript als Administrator aus und hält BitLocker bei Bedarf vorher an. Wird nach einem Neustart von Windows wirksam.</value>
+  </data>
+  <data name="Setup_DisableTestMode_Installed" xml:space="preserve">
+    <value>Die Geräuschkontrolle funktioniert dann nicht mehr. Entfernen Sie zuerst den Treiber, damit nichts zurückbleibt.</value>
+  </data>
+  <data name="Setup_BitLocker_Suspended" xml:space="preserve">
+    <value>Angehalten</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncrypted" xml:space="preserve">
+    <value>Nicht verschlüsselt</value>
+  </data>
+  <data name="Setup_Unknown" xml:space="preserve">
+    <value>Unbekannt</value>
+  </data>
+  <data name="Setup_BitLocker_DoneHint" xml:space="preserve">
+    <value>Erledigt. Schützt BitLocker Ihr Laufwerk, ist es für die nächsten zwei Neustarts angehalten und wird danach automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_BitLocker_NotEncryptedHint" xml:space="preserve">
+    <value>Ihr Windows-Laufwerk ist nicht verschlüsselt, es gibt also nichts anzuhalten.</value>
+  </data>
+  <data name="Setup_BitLocker_SuspendedHint" xml:space="preserve">
+    <value>BitLocker ist angehalten und wird nach den nächsten Neustarts automatisch fortgesetzt. Halten Sie es erneut an, wenn Sie die Firmware-Einstellungen an einem anderen Tag ändern.</value>
+  </data>
+  <data name="Setup_BitLocker_OnHint" xml:space="preserve">
+    <value>BitLocker schützt Ihr Windows-Laufwerk. Wenn Sie Secure Boot aus- oder einschalten, fragt Windows beim nächsten Start nach dem 48-stelligen Wiederherstellungsschlüssel. Halten Sie BitLocker vorher für die nächsten zwei Neustarts an; es wird danach automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_BitLocker_UnknownHint" xml:space="preserve">
+    <value>Ist Ihr Laufwerk verschlüsselt (BitLocker oder Geräteverschlüsselung), kann Windows nach dem Aus- oder Einschalten von Secure Boot beim nächsten Start nach Ihrem Wiederherstellungsschlüssel fragen. Halten Sie den Schutz vorher an; er wird nach zwei Neustarts automatisch fortgesetzt.</value>
+  </data>
+  <data name="Setup_Waiting" xml:space="preserve">
+    <value>Warten, bis das PowerShell-Fenster mit Administratorrechten fertig ist…</value>
+  </data>
+  <data name="Setup_Declined" xml:space="preserve">
+    <value>Sie haben die Administratorabfrage abgelehnt, daher wurde nichts geändert.</value>
+  </data>
+  <data name="Setup_PowerShellDidntStart" xml:space="preserve">
+    <value>Windows PowerShell wurde nicht gestartet.</value>
+  </data>
+  <data name="Setup_Fail_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker konnte nicht angehalten werden.</value>
+  </data>
+  <data name="Setup_Fail_EnableTestMode" xml:space="preserve">
+    <value>Der Testmodus konnte nicht eingeschaltet werden.</value>
+  </data>
+  <data name="Setup_Fail_InstallDriver" xml:space="preserve">
+    <value>Der Treiber konnte nicht installiert werden.</value>
+  </data>
+  <data name="Setup_Fail_RemoveDriver" xml:space="preserve">
+    <value>Der Treiber konnte nicht entfernt werden.</value>
+  </data>
+  <data name="Setup_Fail_DisableTestMode" xml:space="preserve">
+    <value>Der Testmodus konnte nicht ausgeschaltet werden.</value>
+  </data>
+  <data name="Setup_Fail_OldScript" xml:space="preserve">
+    <value>Das Setup-Skript wurde vor dem Start beendet. Das Treiberpaket stammt möglicherweise von einer älteren WinPods-Version.</value>
+  </data>
+  <data name="Setup_Fail_ExitCode" xml:space="preserve">
+    <value>Das Setup-Skript wurde mit dem Exitcode {0} beendet.</value>
+    <comment>{0} = exit code</comment>
+  </data>
+  <data name="Setup_Next_PackageIncomplete" xml:space="preserve">
+    <value>Wählen Sie den entpackten Ordner {0} aus.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_CertificateInvalid" xml:space="preserve">
+    <value>Laden Sie {0}.zip erneut herunter.</value>
+    <comment>{0} = package name</comment>
+  </data>
+  <data name="Setup_Next_SecureBootOn" xml:space="preserve">
+    <value>Halten Sie BitLocker an, schalten Sie Secure Boot in den Firmware-Einstellungen Ihres PCs aus und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Next_BitLockerOn" xml:space="preserve">
+    <value>Halten Sie BitLocker an (Schritt 2) und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Next_BitLockerManual" xml:space="preserve">
+    <value>Ist Ihr Laufwerk verschlüsselt, halten Sie BitLocker unter Systemsteuerung &gt; BitLocker-Laufwerkverschlüsselung an und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="Setup_Done_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker ist für die nächsten zwei Neustarts angehalten. Sie können Secure Boot jetzt in den Firmware-Einstellungen ändern.</value>
+  </data>
+  <data name="Setup_Done_EnableTestMode" xml:space="preserve">
+    <value>Der Testmodus ist eingeschaltet. Starten Sie Windows neu und installieren Sie dann hier den Treiber.</value>
+  </data>
+  <data name="Setup_Done_InstallWaiting" xml:space="preserve">
+    <value>Der Treiber ist installiert. Die Geräuschkontrolle wird aktiv, sobald Windows Ihre {0} findet; verbinden Sie sie gegebenenfalls.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Setup_Done_Install" xml:space="preserve">
+    <value>Der Treiber ist installiert.</value>
+  </data>
+  <data name="Setup_Done_Remove" xml:space="preserve">
+    <value>Der Treiber und seine Testzertifikate wurden entfernt.</value>
+  </data>
+  <data name="Setup_Done_DisableTestMode" xml:space="preserve">
+    <value>Der Testmodus wird beim Neustart von Windows ausgeschaltet. Schalten Sie danach Secure Boot in den Firmware-Einstellungen wieder ein.</value>
+  </data>
+  <data name="Setup_Done_TestModeStillOn" xml:space="preserve">
+    <value>Der Testmodus ist noch eingeschaltet: Schalten Sie ihn unten aus, wenn Sie den Treiber nicht neu installieren möchten.</value>
+  </data>
+  <data name="Setup_Done_LegacyCerts" xml:space="preserve">
+    <value>Testzertifikate älterer WinPods-Versionen sind weiterhin vertrauenswürdig; „Protokoll öffnen“ listet sie auf.</value>
+  </data>
+  <data name="Setup_ScriptMessage" xml:space="preserve">
+    <value>Meldung des Setup-Skripts (Englisch):</value>
+    <comment>Heading above install.ps1's own message, which is always English (shown only when the UI language isn't English)</comment>
+  </data>
+  <data name="Setup_OpenLog" xml:space="preserve">
+    <value>Protokoll öffnen</value>
+  </data>
+  <data name="Setup_OpenLog_Name" xml:space="preserve">
+    <value>Setup-Protokoll öffnen</value>
+    <comment>Automation name of the Open Log link</comment>
+  </data>
+  <data name="Setup_DoneButton" xml:space="preserve">
+    <value>Fertig</value>
+    <comment>Closes the sheet (Esc)</comment>
+  </data>
+  <data name="Setup_Experimental" xml:space="preserve">
+    <value>Experimentell</value>
+    <comment>Tag next to the sheet title</comment>
+  </data>
+  <data name="Setup_Intro" xml:space="preserve">
+    <value>Um unter Windows zwischen Geräuschunterdrückung und Transparenzmodus zu wechseln, ist der experimentelle WinPods-Bluetooth-Treiber nötig. Microsoft hat ihn nicht signiert, daher lädt Windows ihn nur im Testmodus – einer Entwicklereinstellung, die den Schutz Ihres PCs vor schädlichen Treibern senkt. Alles andere in WinPods funktioniert ohne ihn.</value>
+  </data>
+  <data name="Setup_BeforeYouStart" xml:space="preserve">
+    <value>Bevor Sie beginnen</value>
+  </data>
+  <data name="Setup_Risk_Security" xml:space="preserve">
+    <value>Senkt die Sicherheit von Windows</value>
+  </data>
+  <data name="Setup_Risk_Security_Desc" xml:space="preserve">
+    <value>Im Testmodus lädt Windows jeden testsignierten Treiber, nicht nur den von WinPods. Der Anti-Cheat mancher Spiele startet dann nicht. Verwenden Sie ihn nicht auf einem Arbeits- oder Schul-PC.</value>
+  </data>
+  <data name="Setup_Risk_Certificate" xml:space="preserve">
+    <value>Fügt ein vertrauenswürdiges Stammzertifikat hinzu</value>
+  </data>
+  <data name="Setup_Risk_Certificate_Desc" xml:space="preserve">
+    <value>Die Installation fügt das Testzertifikat des Treibers den „Vertrauenswürdigen Stammzertifizierungsstellen“ und „Vertrauenswürdigen Herausgebern“ dieses PCs hinzu. „Treiber entfernen“ nimmt es zusammen mit allen älteren WinPods-Testzertifikaten wieder heraus.</value>
+    <comment>Store names as German Windows shows them</comment>
+  </data>
+  <data name="Setup_Risk_Watermark" xml:space="preserve">
+    <value>Windows zeigt ein Wasserzeichen</value>
+  </data>
+  <data name="Setup_Risk_Watermark_Desc" xml:space="preserve">
+    <value>„Testmodus“ steht in der Ecke des Desktops, solange der Testmodus eingeschaltet ist.</value>
+  </data>
+  <data name="Setup_Risk_Undo" xml:space="preserve">
+    <value>Sie können das rückgängig machen</value>
+  </data>
+  <data name="Setup_Risk_Undo_Desc" xml:space="preserve">
+    <value>Entfernen Sie unter „Rückgängig machen“ den Treiber und schalten Sie den Testmodus aus, starten Sie neu und schalten Sie dann Secure Boot wieder ein.</value>
+  </data>
+  <data name="Setup_GuideLink" xml:space="preserve">
+    <value>Anleitung zum manuellen Installieren und Entfernen lesen</value>
+  </data>
+  <data name="Setup_Steps" xml:space="preserve">
+    <value>Schritte</value>
+  </data>
+  <data name="Setup_Step1" xml:space="preserve">
+    <value>1. Treiberpaket besorgen</value>
+  </data>
+  <data name="Setup_ReleasesLink" xml:space="preserve">
+    <value>WinPods-Releases öffnen</value>
+  </data>
+  <data name="Setup_ChooseFolder" xml:space="preserve">
+    <value>Ordner auswählen…</value>
+  </data>
+  <data name="Setup_ChooseFolderTitle" xml:space="preserve">
+    <value>Entpackten Ordner {0} auswählen</value>
+    <comment>Title of the folder dialog; {0} = package name</comment>
+  </data>
+  <data name="Setup_Step2" xml:space="preserve">
+    <value>2. BitLocker anhalten</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink" xml:space="preserve">
+    <value>Wiederherstellungsschlüssel finden</value>
+  </data>
+  <data name="Setup_RecoveryKeyLink_Help" xml:space="preserve">
+    <value>Öffnet aka.ms/myrecoverykey in Ihrem Browser.</value>
+  </data>
+  <data name="Setup_RecoveryKeyAfter" xml:space="preserve">
+    <value> (aka.ms/myrecoverykey), bevor Sie Firmware-Einstellungen ändern.</value>
+    <comment>Follows the "Find your recovery key" link (starts with a space)</comment>
+  </data>
+  <data name="Setup_SuspendBitLocker" xml:space="preserve">
+    <value>BitLocker anhalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step3" xml:space="preserve">
+    <value>3. Secure Boot ausschalten</value>
+  </data>
+  <data name="Setup_Step3_Desc" xml:space="preserve">
+    <value>Secure Boot sorgt dafür, dass nur vertrauenswürdige Software mit Ihrem PC startet, und solange es eingeschaltet ist, schaltet Windows den Testmodus nicht ein. Schalten Sie es in den Firmware-Einstellungen (UEFI) Ihres PCs aus; wie das geht, hängt vom Hersteller ab. Schalten Sie es wieder ein, wenn Sie den Treiber nicht mehr verwenden.</value>
+  </data>
+  <data name="Setup_Step4" xml:space="preserve">
+    <value>4. Testmodus einschalten</value>
+  </data>
+  <data name="Setup_EnableTestMode" xml:space="preserve">
+    <value>Testmodus einschalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_Step5" xml:space="preserve">
+    <value>5. Windows neu starten</value>
+  </data>
+  <data name="Setup_Step6" xml:space="preserve">
+    <value>6. Treiber installieren</value>
+  </data>
+  <data name="Setup_InstallDriver" xml:space="preserve">
+    <value>Treiber installieren</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_StepsFooter" xml:space="preserve">
+    <value>Schaltflächen mit Schild fragen nach Administratorrechten. Die Windows-Abfrage nennt „Windows PowerShell“: Das ist das Setup-Skript von WinPods. Ein PowerShell-Fenster öffnet sich und schließt sich wieder, wenn es fertig ist.</value>
+  </data>
+  <data name="Setup_RemoveDriver" xml:space="preserve">
+    <value>Treiber entfernen</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_DisableTestMode" xml:space="preserve">
+    <value>Testmodus ausschalten</value>
+    <comment>Elevated button</comment>
+  </data>
+  <data name="Setup_UndoFooter" xml:space="preserve">
+    <value>Starten Sie danach Windows neu und schalten Sie Secure Boot in den Firmware-Einstellungen Ihres PCs wieder ein.</value>
+  </data>
+  <data name="Setup_ChoosePackageFirst" xml:space="preserve">
+    <value>Wählen Sie zuerst das Treiberpaket aus.</value>
+  </data>
+  <data name="Setup_ScriptMissing" xml:space="preserve">
+    <value>{0} wurde in {1} nicht gefunden. Laden Sie das Treiberpaket erneut herunter.</value>
+    <comment>{0} = install.ps1, {1} = folder path</comment>
+  </data>
+  <data name="Setup_OutdatedScript" xml:space="preserve">
+    <value>Das Setup-Skript in diesem Treiberpaket stammt von einer älteren WinPods-Version. Laden Sie das aktuelle Treiberpaket aus den WinPods-Releases herunter.</value>
+  </data>
+  <data name="Diag_Export" xml:space="preserve">
+    <value>Diagnose exportieren</value>
+    <comment>About → Diagnostics report: button (no ellipsis, nothing follows); toggles to Diag_Cancel while collecting</comment>
+  </data>
+  <data name="Diag_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Diag_NextStep" xml:space="preserve">
+    <value>Versuchen Sie es erneut. Schlägt es weiter fehl, hängen Sie stattdessen die Dateien aus „Protokolldateien › Ordner öffnen“ an.</value>
+  </data>
+  <data name="Diag_Idle" xml:space="preserve">
+    <value>Speichert einen Bericht über Bluetooth, Audio und den WinPods-Treiber für Fehlermeldungen. Dauert etwa {0} Sekunden, danach zeigt der Explorer die Datei an.</value>
+    <comment>{0} = seconds</comment>
+  </data>
+  <data name="Diag_HideDetails" xml:space="preserve">
+    <value>Details ausblenden</value>
+  </data>
+  <data name="Diag_ShowDetails" xml:space="preserve">
+    <value>Details anzeigen</value>
+  </data>
+  <data name="Diag_DisclosureRedacted" xml:space="preserve">
+    <value>Der Bericht enthält weiterhin Ihre Audiogeräte und Apps, die das Mikrofon verwendet haben. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diag_DisclosureFull" xml:space="preserve">
+    <value>Der Bericht enthält Bluetooth-Adressen, Namen gekoppelter und naher Geräte sowie Apps, die das Mikrofon verwendet haben. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diag_SavedRedacted" xml:space="preserve">
+    <value>{0} wurde mit ausgeblendeten Adressen und Gerätenamen gespeichert. Prüfen Sie den Bericht, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_SavedFull" xml:space="preserve">
+    <value>{0} wurde gespeichert. Der Bericht enthält Gerätenamen und Bluetooth-Adressen, prüfen Sie ihn daher, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Failed" xml:space="preserve">
+    <value>Der Bericht konnte nicht gespeichert werden.</value>
+    <comment>Followed by an optional reason and Diag_NextStep</comment>
+  </data>
+  <data name="Diag_Cancelled" xml:space="preserve">
+    <value>Export abgebrochen. Es wurde nichts gespeichert.</value>
+  </data>
+  <data name="Diag_Copied" xml:space="preserve">
+    <value>Der Pfad von {0} wurde kopiert. Prüfen Sie den Bericht, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_CopyFailed" xml:space="preserve">
+    <value>Der Pfad von {0} konnte nicht kopiert werden. Möglicherweise verwendet eine andere App die Zwischenablage. Versuchen Sie es erneut.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Reason_Access" xml:space="preserve">
+    <value>Windows hat WinPods nicht erlaubt, in seinen Ordner zu schreiben.</value>
+  </data>
+  <data name="Diag_Reason_DiskFull" xml:space="preserve">
+    <value>Der Datenträger ist voll.</value>
+  </data>
+  <data name="Diag_Progress" xml:space="preserve">
+    <value>Diagnose wird erstellt… noch etwa {0} Sekunden.</value>
+    <comment>{0} = seconds left (2 or more)</comment>
+  </data>
+  <data name="Diag_ProgressOne" xml:space="preserve">
+    <value>Diagnose wird erstellt… noch etwa {0} Sekunde.</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="Diag_Finishing" xml:space="preserve">
+    <value>Wird abgeschlossen…</value>
+  </data>
+</root>
