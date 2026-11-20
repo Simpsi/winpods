@@ -25,6 +25,15 @@ public sealed record NoiseModeOption(NoiseControlMode? Mode, string Name)
 }
 
 /// <summary>
+/// An entry of the "Language" pop-up: <see cref="Code"/> is <see cref="L.English"/>, <see cref="L.German"/>, or null
+/// for the Windows display language. Languages are named in their own language ("Deutsch"), as everywhere else.
+/// </summary>
+public sealed record LanguageOption(string? Code, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>
 /// Everything the settings window shows. Reads and writes <see cref="ISettingsService"/>; launch at startup goes
 /// through <see cref="IAutostartService"/> (the registry is the source of truth), the microphone list comes from
 /// <see cref="IAudioEndpointService"/>. Service events may fire on any thread and are marshalled to the UI
@@ -37,13 +46,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private const int MinLowBatteryThreshold = 5;
     private const int MaxLowBatteryThreshold = 50;
 
-    private static readonly MicrophoneOption WindowsDefaultMicrophone = new(null, "Windows default");
+    private static readonly MicrophoneOption WindowsDefaultMicrophone = new(null, L.Get("Audio_Mic_WindowsDefault"));
 
     private readonly IDeviceManager _deviceManager;
     private readonly ISettingsService _settings;
     private readonly IAutostartService _autostart;
     private readonly IAudioEndpointService _audio;
     private readonly INotificationService _notifications;
+    private readonly AppUiSettingsStore _uiSettings;
     private readonly Dispatcher _dispatcher;
 
     private IReadOnlyList<AudioEndpoint> _captureEndpoints = Array.Empty<AudioEndpoint>();
@@ -81,6 +91,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Index into System / Light / Dark (matches <see cref="ThemePreference"/>).</summary>
     [ObservableProperty]
     private int _themeIndex;
+
+    /// <summary>The stored UI language (app-ui.json); applies after a restart, so it may differ from the one shown.</summary>
+    [ObservableProperty]
+    private LanguageOption? _selectedLanguage;
 
     // ── Audio ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -120,10 +134,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private bool _autoResumeOnWear;
 
     [ObservableProperty]
-    private string _autoPauseTitle = "Pause media when you take them off";
+    private string _autoPauseTitle = L.Get("Wear_PauseHeadset");
 
     [ObservableProperty]
-    private string _autoResumeTitle = "Resume when you put them back on";
+    private string _autoResumeTitle = L.Get("Wear_ResumeHeadset");
 
     // ── Noise control ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -156,6 +170,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IDiagnosticsExporter diagnosticsExporter,
         IDriverSetupService driverSetup,
         INoiseControlHotkey? hotkey,
+        AppUiSettingsStore uiSettings,
         Dispatcher dispatcher)
     {
         _deviceManager = deviceManager;
@@ -163,6 +178,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _autostart = autostart;
         _audio = audio;
         _notifications = notifications;
+        _uiSettings = uiSettings;
         _dispatcher = dispatcher;
         Diagnostics = new DiagnosticsViewModel(diagnosticsExporter, dispatcher);
         Setup = new NoiseControlSetupViewModel(driverSetup);
@@ -170,15 +186,22 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         NoiseModeOptions = new NoiseModeOption[]
         {
-            new(null, "Don't change"),
-            new(NoiseControlMode.Off, "Off"),
-            new(NoiseControlMode.NoiseCancellation, "Noise Cancellation"),
-            new(NoiseControlMode.Transparency, "Transparency"),
-            new(NoiseControlMode.Adaptive, "Adaptive"),
+            new(null, L.Get("Noise_DefaultMode_DontChange")),
+            new(NoiseControlMode.Off, DeviceText.ModeName(NoiseControlMode.Off)),
+            new(NoiseControlMode.NoiseCancellation, DeviceText.ModeName(NoiseControlMode.NoiseCancellation)),
+            new(NoiseControlMode.Transparency, DeviceText.ModeName(NoiseControlMode.Transparency)),
+            new(NoiseControlMode.Adaptive, DeviceText.ModeName(NoiseControlMode.Adaptive)),
+        };
+        LanguageOptions = new LanguageOption[]
+        {
+            new(null, L.Format("General_Language_System", LanguageName(L.Supported(L.SystemCulture).TwoLetterISOLanguageName))),
+            new(L.English, LanguageName(L.English)),
+            new(L.German, LanguageName(L.German)),
         };
         VersionText = ReadVersion();
         LogFolder = ResolveLogFolder();
 
+        ApplyLanguage(uiSettings.Load().Language);
         ApplySettings(settings.Current);
         SyncLaunchAtStartup();
         ApplyState(deviceManager.State);
@@ -198,7 +221,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<NoiseModeOption> NoiseModeOptions { get; }
 
-    public string LowBatteryThresholdText => $"{(int)Math.Round(LowBatteryThreshold)}%";
+    /// <summary>System (with the language it resolves to), English, Deutsch.</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; }
+
+    public string LowBatteryThresholdText => L.Format("Battery_Percent", (int)Math.Round(LowBatteryThreshold));
 
     public string VersionText { get; }
 
@@ -274,16 +300,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         BatteryPercent = battery.Percent;
         IsCharging = battery.IsCharging;
 
-        AutoPauseTitle = isHeadset ? "Pause media when you take them off" : "Pause media when you take them out";
-        AutoResumeTitle = isHeadset ? "Resume when you put them back on" : "Resume when you put them back in";
+        AutoPauseTitle = isHeadset ? L.Get("Wear_PauseHeadset") : L.Get("Wear_PauseBuds");
+        AutoResumeTitle = isHeadset ? L.Get("Wear_ResumeHeadset") : L.Get("Wear_ResumeBuds");
 
         IsNoiseControlReady = state.IsConnected && state.NoiseControlAvailable;
         Setup.UpdateDevice(state.IsConnected, state.NoiseControlAvailable, state.NoiseControlUnavailableKind, _modelName);
         Shortcut?.UpdateModel(state.Model);
 
         DefaultNoiseModeHint = IsNoiseControlReady
-            ? $"Applied each time your {_modelName} connect."
-            : $"Applied each time your {_modelName} connect, once noise control is available.";
+            ? L.Format("Noise_DefaultMode_Hint", _modelName)
+            : L.Format("Noise_DefaultMode_HintLater", _modelName);
 
         UpdateMicrophoneHint();
     }
@@ -326,6 +352,35 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Selects the stored language without writing it back.</summary>
+    private void ApplyLanguage(string? code)
+    {
+        _syncing = true;
+        try
+        {
+            SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Code == code) ?? LanguageOptions[0];
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    /// <summary>A language's name in that language (endonym), the way language pickers list them.</summary>
+    private static string LanguageName(string code) => code == L.German ? "Deutsch" : "English";
+
+    /// <summary>Stored in app-ui.json (read-modify-write, so the shortcut stays); WinPods reads it at the next start.</summary>
+    partial void OnSelectedLanguageChanged(LanguageOption? value)
+    {
+        if (_syncing || value is null)
+            return;
+        var stored = _uiSettings.Load();
+        if (stored.Language == value.Code)
+            return;
+        stored.Language = value.Code;
+        _uiSettings.Save(stored);
+    }
+
     /// <summary>Reads the registry state; "launch at startup" mirrors it rather than the settings file.</summary>
     private void SyncLaunchAtStartup()
     {
@@ -355,7 +410,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        LaunchAtStartupError = "WinPods couldn't change this setting. The log in the About section has details.";
+        LaunchAtStartupError = L.Get("General_LaunchAtStartup_Error");
         // Flip the switch back once the binding has finished pushing the user's value.
         _dispatcher.InvokeAsync(() =>
         {
@@ -491,7 +546,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         if (selected is null)
         {
             // Keep the choice while that microphone is unplugged instead of silently resetting it.
-            selected = new MicrophoneOption(_fallbackMicrophoneId, "Saved microphone (not connected)");
+            selected = new MicrophoneOption(_fallbackMicrophoneId, L.Get("Audio_Mic_SavedNotConnected"));
             options.Add(selected);
         }
 
@@ -513,11 +568,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private void UpdateMicrophoneHint()
     {
         CanChooseMicrophone = !IsLoadingMicrophones && KeepHighQualityAudio && HasOtherMicrophones;
-        MicrophoneHint = IsLoadingMicrophones ? "Looking for microphones…"
-            : !HasOtherMicrophones && KeepHighQualityAudio ? "No other microphone found, so calls have no microphone while high-quality audio is on."
-            : !HasOtherMicrophones ? "No other microphone found."
-            : !KeepHighQualityAudio ? "Turn on Keep high-quality audio to choose one."
-            : $"Used for calls instead of the {_modelName} microphone.";
+        MicrophoneHint = IsLoadingMicrophones ? L.Get("Audio_Mic_Loading")
+            : !HasOtherMicrophones && KeepHighQualityAudio ? L.Get("Audio_Mic_NoneWhileHighQuality")
+            : !HasOtherMicrophones ? L.Get("Audio_Mic_None")
+            : !KeepHighQualityAudio ? L.Get("Audio_Mic_TurnOnHighQuality")
+            : L.Format("Audio_Mic_UsedInstead", _modelName);
     }
 
     // ── About ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -537,7 +592,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return commit.Length >= 7 ? $"{version} ({commit[..7]})" : version;
         }
 
-        return assembly.GetName().Version?.ToString(3) ?? "Unknown";
+        return assembly.GetName().Version?.ToString(3) ?? L.Get("About_VersionUnknown");
     }
 
     private static string ResolveLogFolder() =>

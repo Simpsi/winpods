@@ -417,4 +417,259 @@
   <data name="Key_Pause" xml:space="preserve">
     <value>Pause</value>
   </data>
+  <data name="Settings_WindowTitle" xml:space="preserve">
+    <value>WinPods Settings</value>
+  </data>
+  <data name="Settings_NotConnected" xml:space="preserve">
+    <value>Not connected</value>
+    <comment>Sidebar device summary while no AirPods are connected</comment>
+  </data>
+  <data name="Page_General" xml:space="preserve">
+    <value>General</value>
+    <comment>Settings sidebar pages (also the page titles)</comment>
+  </data>
+  <data name="Page_Audio" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="Page_WearDetection" xml:space="preserve">
+    <value>Wear Detection</value>
+  </data>
+  <data name="Page_Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Page_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="General_LaunchAtStartup" xml:space="preserve">
+    <value>Launch at startup</value>
+  </data>
+  <data name="General_LaunchAtStartup_Description" xml:space="preserve">
+    <value>Start WinPods in the notification area when you sign in to Windows.</value>
+  </data>
+  <data name="General_LaunchAtStartup_Error" xml:space="preserve">
+    <value>WinPods couldn't change this setting. The log in the About section has details.</value>
+  </data>
+  <data name="General_Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="General_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="General_Theme_Description" xml:space="preserve">
+    <value>System follows the Windows app mode.</value>
+  </data>
+  <data name="General_Theme_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="General_Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="General_Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="General_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="General_Language_Description" xml:space="preserve">
+    <value>Takes effect after restarting WinPods.</value>
+  </data>
+  <data name="General_Language_System" xml:space="preserve">
+    <value>System ({0})</value>
+    <comment>First entry of the Language pop-up; {0} = the language it resolves to, named in that language ("English", "Deutsch")</comment>
+  </data>
+  <data name="Audio_Output" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Audio_SwitchOutput" xml:space="preserve">
+    <value>Switch output automatically</value>
+  </data>
+  <data name="Audio_SwitchOutput_Description" xml:space="preserve">
+    <value>Makes your AirPods the default speaker as soon as they connect.</value>
+  </data>
+  <data name="Audio_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="Audio_ShowMicStatus" xml:space="preserve">
+    <value>Show microphone status</value>
+  </data>
+  <data name="Audio_ShowMicStatus_Description" xml:space="preserve">
+    <value>Shows which apps are using the microphone in the WinPods panel.</value>
+  </data>
+  <data name="Audio_CallMic" xml:space="preserve">
+    <value>Microphone for calls</value>
+  </data>
+  <data name="Audio_Mic_WindowsDefault" xml:space="preserve">
+    <value>Windows default</value>
+  </data>
+  <data name="Audio_Mic_SavedNotConnected" xml:space="preserve">
+    <value>Saved microphone (not connected)</value>
+  </data>
+  <data name="Audio_Mic_Loading" xml:space="preserve">
+    <value>Looking for microphones…</value>
+  </data>
+  <data name="Audio_Mic_NoneWhileHighQuality" xml:space="preserve">
+    <value>No other microphone found, so calls have no microphone while high-quality audio is on.</value>
+  </data>
+  <data name="Audio_Mic_None" xml:space="preserve">
+    <value>No other microphone found.</value>
+  </data>
+  <data name="Audio_Mic_TurnOnHighQuality" xml:space="preserve">
+    <value>Turn on Keep high-quality audio to choose one.</value>
+  </data>
+  <data name="Audio_Mic_UsedInstead" xml:space="preserve">
+    <value>Used for calls instead of the {0} microphone.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Wear_PauseHeadset" xml:space="preserve">
+    <value>Pause media when you take them off</value>
+  </data>
+  <data name="Wear_PauseBuds" xml:space="preserve">
+    <value>Pause media when you take them out</value>
+  </data>
+  <data name="Wear_ResumeHeadset" xml:space="preserve">
+    <value>Resume when you put them back on</value>
+  </data>
+  <data name="Wear_ResumeBuds" xml:space="preserve">
+    <value>Resume when you put them back in</value>
+  </data>
+  <data name="Wear_Resume_Description" xml:space="preserve">
+    <value>Only resumes media that WinPods paused.</value>
+  </data>
+  <data name="Wear_Footer" xml:space="preserve">
+    <value>Works with music and video apps that show up in the Windows media controls.</value>
+  </data>
+  <data name="Noise_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Noise_Driver" xml:space="preserve">
+    <value>WinPods driver</value>
+  </data>
+  <data name="Noise_TestMode" xml:space="preserve">
+    <value>Test mode</value>
+  </data>
+  <data name="Noise_Service" xml:space="preserve">
+    <value>AirPods noise-control service</value>
+  </data>
+  <data name="Noise_WhenConnect" xml:space="preserve">
+    <value>When your AirPods connect</value>
+  </data>
+  <data name="Noise_DefaultMode" xml:space="preserve">
+    <value>Noise control mode</value>
+  </data>
+  <data name="Noise_DefaultMode_Name" xml:space="preserve">
+    <value>Noise control mode when AirPods connect</value>
+    <comment>Automation name of the pop-up</comment>
+  </data>
+  <data name="Noise_DefaultMode_DontChange" xml:space="preserve">
+    <value>Don't change</value>
+  </data>
+  <data name="Noise_DefaultMode_Hint" xml:space="preserve">
+    <value>Applied each time your {0} connect.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Noise_DefaultMode_HintLater" xml:space="preserve">
+    <value>Applied each time your {0} connect, once noise control is available.</value>
+    <comment>{0} = model name</comment>
+  </data>
+  <data name="Noise_AdaptiveFooter" xml:space="preserve">
+    <value>Adaptive is only available on AirPods that support it, such as AirPods Pro 2.</value>
+  </data>
+  <data name="Noise_ShortcutHeader" xml:space="preserve">
+    <value>Keyboard shortcut</value>
+  </data>
+  <data name="Noise_ShortcutRow" xml:space="preserve">
+    <value>Switch noise control</value>
+  </data>
+  <data name="Noise_ShortcutName" xml:space="preserve">
+    <value>Noise control shortcut</value>
+    <comment>Automation name of the shortcut recorder</comment>
+  </data>
+  <data name="Noise_ShortcutFooter" xml:space="preserve">
+    <value>Click the shortcut and press the keys you want, including Ctrl, Alt or the Windows key. Esc cancels, Backspace turns the shortcut off.</value>
+  </data>
+  <data name="Common_Undo" xml:space="preserve">
+    <value>Undo</value>
+    <comment>Group header for removing the driver / turning off test mode (settings page and sheet)</comment>
+  </data>
+  <data name="Notif_LowBattery" xml:space="preserve">
+    <value>Low battery alert</value>
+  </data>
+  <data name="Notif_LowBattery_Description" xml:space="preserve">
+    <value>Get a notification when your AirPods are running low.</value>
+  </data>
+  <data name="Notif_AlertBelow" xml:space="preserve">
+    <value>Alert below</value>
+  </data>
+  <data name="Notif_Slider_Name" xml:space="preserve">
+    <value>Low battery alert level in percent</value>
+    <comment>Automation name of the slider</comment>
+  </data>
+  <data name="Notif_Footer" xml:space="preserve">
+    <value>WinPods alerts you once each time the battery drops below this level.</value>
+  </data>
+  <data name="Notif_Test" xml:space="preserve">
+    <value>Test notification</value>
+  </data>
+  <data name="Notif_Test_Description" xml:space="preserve">
+    <value>Check that Windows shows notifications from WinPods.</value>
+  </data>
+  <data name="Notif_SendTest" xml:space="preserve">
+    <value>Send test</value>
+  </data>
+  <data name="Notif_NothingShowed" xml:space="preserve">
+    <value>Nothing showed up? Do not disturb may be on, or notifications may be off for WinPods.</value>
+  </data>
+  <data name="Notif_OpenSettings" xml:space="preserve">
+    <value>Open notification settings</value>
+  </data>
+  <data name="About_Tagline" xml:space="preserve">
+    <value>Battery, wear detection and noise control for AirPods on Windows.</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="About_VersionUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="About_Source" xml:space="preserve">
+    <value>Source code</value>
+  </data>
+  <data name="About_ViewOnGitHub" xml:space="preserve">
+    <value>View on GitHub</value>
+  </data>
+  <data name="About_Troubleshooting" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="About_LogFiles" xml:space="preserve">
+    <value>Log files</value>
+  </data>
+  <data name="About_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="About_OpenFolder_Name" xml:space="preserve">
+    <value>Open log folder</value>
+    <comment>Automation name of the Open folder button</comment>
+  </data>
+  <data name="About_DiagReport" xml:space="preserve">
+    <value>Diagnostics report</value>
+  </data>
+  <data name="About_CopyPath" xml:space="preserve">
+    <value>Copy Path</value>
+  </data>
+  <data name="About_CopyPath_Help" xml:space="preserve">
+    <value>Puts the location of the saved report on the clipboard.</value>
+  </data>
+  <data name="About_Progress_Name" xml:space="preserve">
+    <value>Diagnostics progress</value>
+  </data>
+  <data name="About_Redact" xml:space="preserve">
+    <value>Hide addresses and device names</value>
+  </data>
+  <data name="About_Redact_Description" xml:space="preserve">
+    <value>Bluetooth addresses keep only their last byte, and paired devices become Device 1, Device 2 and so on.</value>
+    <comment>"Device 1" stays English: the report itself is English</comment>
+  </data>
+  <data name="About_Trademark" xml:space="preserve">
+    <value>WinPods is not affiliated with or endorsed by Apple Inc. AirPods is a trademark of Apple Inc., registered in the U.S. and other countries.</value>
+  </data>
 </root>
