@@ -398,32 +398,76 @@
                                                    Text="{Binding VersionText}" />
                                     </controls:SettingsRow>
                                     <Border Style="{StaticResource GroupedListSeparator}" />
-                                    <controls:SettingsRow Title="Log files" Description="{Binding LogFolder}">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Open folder"
-                                                AutomationProperties.Name="Open log folder"
-                                                Command="{Binding OpenLogFolderCommand}" />
-                                    </controls:SettingsRow>
-                                    <Border Style="{StaticResource GroupedListSeparator}" />
-                                    <!-- One button toggles Export / Cancel, so keyboard focus stays put while collecting. -->
-                                    <controls:SettingsRow Title="Diagnostics" Description="{Binding Diagnostics.StatusText}">
-                                        <Button Style="{StaticResource SecondaryButton}" MinWidth="148"
-                                                Content="{Binding Diagnostics.ButtonText}"
-                                                AutomationProperties.HelpText="{Binding Diagnostics.StatusText}"
-                                                Command="{Binding Diagnostics.ExportOrCancelCommand}" />
-                                    </controls:SettingsRow>
-                                    <ProgressBar Margin="16,0,16,12" AutomationProperties.Name="Diagnostics progress"
-                                                 Value="{Binding Diagnostics.Progress, Mode=OneWay}"
-                                                 Visibility="{Binding Diagnostics.IsExporting, Converter={StaticResource BoolToVisibility}}" />
-                                    <Border Style="{StaticResource GroupedListSeparator}" />
                                     <controls:SettingsRow Title="Source code" Description="github.com/Simpsi/winpods">
                                         <Button Style="{StaticResource SecondaryButton}" Content="View on GitHub"
                                                 Command="{Binding OpenRepositoryCommand}" />
                                     </controls:SettingsRow>
                                 </StackPanel>
                             </Border>
-                            <TextBlock Style="{StaticResource SectionFooterText}"
-                                       Text="WinPods is not affiliated with or endorsed by Apple Inc. AirPods is a trademark of Apple Inc., registered in the U.S. and other countries." />
                         </StackPanel>
+
+                        <!-- Troubleshooting: what a bug report needs. The footer says what the report reveals before
+                             anyone exports it; addresses and device names are hidden unless the user turns that off. -->
+                        <StackPanel Style="{StaticResource SettingsSection}">
+                            <TextBlock Style="{StaticResource SectionHeaderText}" Text="Troubleshooting" />
+                            <Border Style="{StaticResource GroupedList}">
+                                <StackPanel>
+                                    <controls:SettingsRow Title="Log files" Description="{Binding LogFolder}">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Open folder"
+                                                AutomationProperties.Name="Open log folder"
+                                                Command="{Binding OpenLogFolderCommand}" />
+                                    </controls:SettingsRow>
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <!-- One button toggles Export / Cancel, so keyboard focus stays put while collecting.
+                                         The countdown stays in the description (HelpText), not in a live region. -->
+                                    <controls:SettingsRow Title="Diagnostics report" Description="{Binding Diagnostics.StatusText}">
+                                        <Button Style="{StaticResource SecondaryButton}" MinWidth="148"
+                                                Content="{Binding Diagnostics.ButtonText}"
+                                                Command="{Binding Diagnostics.ExportOrCancelCommand}" />
+                                    </controls:SettingsRow>
+                                    <!-- Result of the last export (saved / cancelled / failed): a live region, so Narrator
+                                         announces it without moving focus. Its actions sit under it. -->
+                                    <StackPanel Margin="16,0,16,12"
+                                                Visibility="{Binding Diagnostics.HasOutcome, Converter={StaticResource BoolToVisibility}}">
+                                        <controls:StatusIndicator FontSize="12"
+                                                                  AutomationProperties.LiveSetting="Polite"
+                                                                  controls:LiveRegion.Announce="{Binding Diagnostics.OutcomeText}"
+                                                                  Level="{Binding Diagnostics.OutcomeLevel}"
+                                                                  Text="{Binding Diagnostics.OutcomeText}" />
+                                        <StackPanel Orientation="Horizontal" Margin="8,4,0,0"
+                                                    Visibility="{Binding Diagnostics.HasOutcomeActions, Converter={StaticResource BoolToVisibility}}">
+                                            <Button Style="{StaticResource LinkButton}" FontSize="12" Content="Copy Path"
+                                                    AutomationProperties.HelpText="Puts the location of the saved report on the clipboard."
+                                                    Command="{Binding Diagnostics.CopyPathCommand}"
+                                                    Visibility="{Binding Diagnostics.CanCopyPath, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Style="{StaticResource LinkButton}" FontSize="12"
+                                                    Content="{Binding Diagnostics.DetailsButtonText}"
+                                                    Command="{Binding Diagnostics.ToggleDetailsCommand}"
+                                                    Visibility="{Binding Diagnostics.HasErrorDetails, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource FootnoteText}" Margin="16,4,0,0"
+                                                   TextWrapping="Wrap" TextTrimming="None"
+                                                   Text="{Binding Diagnostics.ErrorDetails}"
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   controls:LiveRegion.Announce="{Binding Diagnostics.VisibleErrorDetails}"
+                                                   Visibility="{Binding Diagnostics.IsShowingDetails, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                    <ProgressBar Margin="16,0,16,12" AutomationProperties.Name="Diagnostics progress"
+                                                 Value="{Binding Diagnostics.Progress, Mode=OneWay}"
+                                                 Visibility="{Binding Diagnostics.IsExporting, Converter={StaticResource BoolToVisibility}}" />
+                                    <Border Style="{StaticResource GroupedListSeparator}" />
+                                    <controls:SettingsRow Title="Hide addresses and device names"
+                                                          Description="Bluetooth addresses keep only their last byte, and paired devices become Device 1, Device 2 and so on.">
+                                        <controls:ToggleSwitch AutomationProperties.Name="Hide addresses and device names"
+                                                               IsChecked="{Binding Diagnostics.RedactPersonalData}" />
+                                    </controls:SettingsRow>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource SectionFooterText}" Text="{Binding Diagnostics.DisclosureText}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource SectionFooterText}" Margin="16,0,16,24"
+                                   Text="WinPods is not affiliated with or endorsed by Apple Inc. AirPods is a trademark of Apple Inc., registered in the U.S. and other countries." />
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
