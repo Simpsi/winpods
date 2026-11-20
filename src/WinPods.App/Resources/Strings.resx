@@ -1102,4 +1102,70 @@
   <data name="Setup_OutdatedScript" xml:space="preserve">
     <value>The setup script in this driver package is from an older WinPods version. Download the current driver package from the WinPods releases.</value>
   </data>
+  <data name="Diag_Export" xml:space="preserve">
+    <value>Export Diagnostics</value>
+    <comment>About → Diagnostics report: button (no ellipsis, nothing follows); toggles to Diag_Cancel while collecting</comment>
+  </data>
+  <data name="Diag_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Diag_NextStep" xml:space="preserve">
+    <value>Try again. If it keeps failing, attach the files from Log files › Open folder instead.</value>
+  </data>
+  <data name="Diag_Idle" xml:space="preserve">
+    <value>Saves a report about Bluetooth, audio and the WinPods driver for bug reports. Takes about {0} seconds, then File Explorer shows the file.</value>
+    <comment>{0} = seconds</comment>
+  </data>
+  <data name="Diag_HideDetails" xml:space="preserve">
+    <value>Hide Details</value>
+  </data>
+  <data name="Diag_ShowDetails" xml:space="preserve">
+    <value>Show Details</value>
+  </data>
+  <data name="Diag_DisclosureRedacted" xml:space="preserve">
+    <value>The report still includes your audio devices and apps that used the microphone. Review it before sharing.</value>
+  </data>
+  <data name="Diag_DisclosureFull" xml:space="preserve">
+    <value>The report includes Bluetooth addresses, names of paired and nearby devices, and apps that used the microphone. Review it before sharing.</value>
+  </data>
+  <data name="Diag_SavedRedacted" xml:space="preserve">
+    <value>Saved {0} with addresses and device names hidden. Review it before sharing.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_SavedFull" xml:space="preserve">
+    <value>Saved {0}. It contains device names and Bluetooth addresses, so review it before sharing.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Failed" xml:space="preserve">
+    <value>Couldn't save the report.</value>
+    <comment>Followed by an optional reason and Diag_NextStep</comment>
+  </data>
+  <data name="Diag_Cancelled" xml:space="preserve">
+    <value>Export cancelled. Nothing was saved.</value>
+  </data>
+  <data name="Diag_Copied" xml:space="preserve">
+    <value>Copied the path of {0}. Review the report before sharing.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_CopyFailed" xml:space="preserve">
+    <value>Couldn't copy the path of {0}. Another app may be using the clipboard. Try again.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Reason_Access" xml:space="preserve">
+    <value>Windows didn't let WinPods write to its folder.</value>
+  </data>
+  <data name="Diag_Reason_DiskFull" xml:space="preserve">
+    <value>The disk is full.</value>
+  </data>
+  <data name="Diag_Progress" xml:space="preserve">
+    <value>Collecting diagnostics… about {0} seconds left.</value>
+    <comment>{0} = seconds left (2 or more)</comment>
+  </data>
+  <data name="Diag_ProgressOne" xml:space="preserve">
+    <value>Collecting diagnostics… about {0} second left.</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="Diag_Finishing" xml:space="preserve">
+    <value>Finishing up…</value>
+  </data>
 </root>

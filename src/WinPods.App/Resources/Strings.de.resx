@@ -1102,4 +1102,70 @@
   <data name="Setup_OutdatedScript" xml:space="preserve">
     <value>Das Setup-Skript in diesem Treiberpaket stammt von einer älteren WinPods-Version. Laden Sie das aktuelle Treiberpaket aus den WinPods-Releases herunter.</value>
   </data>
+  <data name="Diag_Export" xml:space="preserve">
+    <value>Diagnose exportieren</value>
+    <comment>About → Diagnostics report: button (no ellipsis, nothing follows); toggles to Diag_Cancel while collecting</comment>
+  </data>
+  <data name="Diag_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Diag_NextStep" xml:space="preserve">
+    <value>Versuchen Sie es erneut. Schlägt es weiter fehl, hängen Sie stattdessen die Dateien aus „Protokolldateien › Ordner öffnen“ an.</value>
+  </data>
+  <data name="Diag_Idle" xml:space="preserve">
+    <value>Speichert einen Bericht über Bluetooth, Audio und den WinPods-Treiber für Fehlermeldungen. Dauert etwa {0} Sekunden, danach zeigt der Explorer die Datei an.</value>
+    <comment>{0} = seconds</comment>
+  </data>
+  <data name="Diag_HideDetails" xml:space="preserve">
+    <value>Details ausblenden</value>
+  </data>
+  <data name="Diag_ShowDetails" xml:space="preserve">
+    <value>Details anzeigen</value>
+  </data>
+  <data name="Diag_DisclosureRedacted" xml:space="preserve">
+    <value>Der Bericht enthält weiterhin Ihre Audiogeräte und Apps, die das Mikrofon verwendet haben. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diag_DisclosureFull" xml:space="preserve">
+    <value>Der Bericht enthält Bluetooth-Adressen, Namen gekoppelter und naher Geräte sowie Apps, die das Mikrofon verwendet haben. Prüfen Sie ihn, bevor Sie ihn weitergeben.</value>
+  </data>
+  <data name="Diag_SavedRedacted" xml:space="preserve">
+    <value>{0} wurde mit ausgeblendeten Adressen und Gerätenamen gespeichert. Prüfen Sie den Bericht, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_SavedFull" xml:space="preserve">
+    <value>{0} wurde gespeichert. Der Bericht enthält Gerätenamen und Bluetooth-Adressen, prüfen Sie ihn daher, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Failed" xml:space="preserve">
+    <value>Der Bericht konnte nicht gespeichert werden.</value>
+    <comment>Followed by an optional reason and Diag_NextStep</comment>
+  </data>
+  <data name="Diag_Cancelled" xml:space="preserve">
+    <value>Export abgebrochen. Es wurde nichts gespeichert.</value>
+  </data>
+  <data name="Diag_Copied" xml:space="preserve">
+    <value>Der Pfad von {0} wurde kopiert. Prüfen Sie den Bericht, bevor Sie ihn weitergeben.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_CopyFailed" xml:space="preserve">
+    <value>Der Pfad von {0} konnte nicht kopiert werden. Möglicherweise verwendet eine andere App die Zwischenablage. Versuchen Sie es erneut.</value>
+    <comment>{0} = file name</comment>
+  </data>
+  <data name="Diag_Reason_Access" xml:space="preserve">
+    <value>Windows hat WinPods nicht erlaubt, in seinen Ordner zu schreiben.</value>
+  </data>
+  <data name="Diag_Reason_DiskFull" xml:space="preserve">
+    <value>Der Datenträger ist voll.</value>
+  </data>
+  <data name="Diag_Progress" xml:space="preserve">
+    <value>Diagnose wird erstellt… noch etwa {0} Sekunden.</value>
+    <comment>{0} = seconds left (2 or more)</comment>
+  </data>
+  <data name="Diag_ProgressOne" xml:space="preserve">
+    <value>Diagnose wird erstellt… noch etwa {0} Sekunde.</value>
+    <comment>{0} = 1</comment>
+  </data>
+  <data name="Diag_Finishing" xml:space="preserve">
+    <value>Wird abgeschlossen…</value>
+  </data>
 </root>
