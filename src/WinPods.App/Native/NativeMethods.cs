@@ -6,8 +6,25 @@ namespace WinPods.App.Native;
 internal static class NativeMethods
 {
     internal const int GWL_EXSTYLE = -20;
+    internal const long WS_EX_TRANSPARENT = 0x00000020;
     internal const long WS_EX_TOOLWINDOW = 0x00000080;
     internal const long WS_EX_APPWINDOW = 0x00040000;
+    internal const long WS_EX_NOACTIVATE = 0x08000000;
+
+    /// <summary>Parent of message-only windows (no UI, only messages such as WM_HOTKEY).</summary>
+    internal static readonly IntPtr HWND_MESSAGE = new(-3);
+    internal static readonly IntPtr HWND_TOPMOST = new(-1);
+
+    // RegisterHotKey
+    internal const int WM_HOTKEY = 0x0312;
+    internal const uint MOD_ALT = 0x0001;
+    internal const uint MOD_CONTROL = 0x0002;
+    internal const uint MOD_SHIFT = 0x0004;
+    internal const uint MOD_WIN = 0x0008;
+    internal const uint MOD_NOREPEAT = 0x4000;
+    internal const int ERROR_HOTKEY_ALREADY_REGISTERED = 1409;
+
+    internal const uint MAPVK_VK_TO_CHAR = 2;
 
     internal const uint SWP_NOSIZE = 0x0001;
     internal const uint SWP_NOZORDER = 0x0004;
@@ -72,6 +89,17 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [DllImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    internal static extern uint MapVirtualKey(uint code, uint mapType);
 
     [DllImport("user32.dll")]
     internal static extern IntPtr GetForegroundWindow();
