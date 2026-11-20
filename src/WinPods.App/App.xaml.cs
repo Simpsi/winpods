@@ -39,11 +39,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // --diagnose: save a diagnostics report without any other UI and exit. Runs before the single-instance check,
-        // so it works next to a running WinPods (the diagnostics use their own Platform instances).
-        if (e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase)))
+        // --diagnose [--no-redact]: save a diagnostics report without any other UI and exit. Runs before the
+        // single-instance check, so it works next to a running WinPods (the diagnostics use their own Platform instances).
+        if (HasArgument(e.Args, "--diagnose"))
         {
-            await RunDiagnoseAsync();
+            await RunDiagnoseAsync(redact: !HasArgument(e.Args, "--no-redact"));
             return;
         }
 
@@ -258,18 +258,23 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// <c>WinPods.exe --diagnose</c>: collects the report (about 15 s, no window meanwhile), saves it like the About
-    /// page does, copies the path to the clipboard and reports it in a message box, then exits (code 1 on failure).
-    /// Logs to the debugger only: the running instance owns winpods.log.
+    /// <c>WinPods.exe --diagnose [--no-redact]</c>: collects the report (about 15 s, no window meanwhile), hides
+    /// Bluetooth addresses and paired device names like the About page does by default (<see cref="DiagnosticsRedactor"/>;
+    /// <c>--no-redact</c> saves the full report), saves it, copies the path to the clipboard and reports it in a message
+    /// box that says which kind was saved, then exits (code 1 on failure). If redaction fails nothing is saved, never
+    /// the full text. Logs to the debugger only: the running instance owns winpods.log.
     /// </summary>
-    private async Task RunDiagnoseAsync()
+    private async Task RunDiagnoseAsync(bool redact)
     {
         string? path = null;
         Exception? failure = null;
         try
         {
             var exporter = new DiagnosticsExporter();
-            path = await exporter.SaveAsync(await exporter.CollectAsync(CancellationToken.None));
+            var report = await exporter.CollectAsync(CancellationToken.None);
+            if (redact)
+                report = await Task.Run(() => DiagnosticsRedactor.Redact(report));
+            path = await exporter.SaveAsync(report);
         }
         catch (Exception ex)
         {
@@ -279,7 +284,10 @@ public partial class App : Application
         if (path is not null)
         {
             var copied = DiagnosticsExporter.TryCopyToClipboard(path);
-            var message = $"Diagnostics saved to:\n{path}\n\n"
+            var kind = redact
+                ? "Bluetooth addresses and device names are hidden. To save the full report, run WinPods.exe --diagnose --no-redact."
+                : "This is the full report: it includes Bluetooth addresses and the names of paired and nearby devices. Review it before sharing.";
+            var message = $"Diagnostics saved to:\n{path}\n\n{kind}\n\n"
                           + (copied ? "The path is copied to the clipboard. " : string.Empty)
                           + "Show the file in File Explorer?";
             var answer = MessageBox.Show(message, "WinPods Diagnostics", MessageBoxButton.YesNo, MessageBoxImage.Information,
@@ -289,12 +297,15 @@ public partial class App : Application
         }
         else
         {
-            MessageBox.Show($"WinPods couldn't save the diagnostics report.\n\n{failure?.Message}", "WinPods Diagnostics",
+            MessageBox.Show($"WinPods couldn't save the diagnostics report. Nothing was saved.\n\n{failure?.Message}", "WinPods Diagnostics",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
         Shutdown(path is null ? 1 : 0);
     }
+
+    private static bool HasArgument(IEnumerable<string> args, string name) =>
+        args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private void Quit()
     {

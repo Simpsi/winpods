@@ -198,9 +198,10 @@ SF Pro is licensed for Apple platforms only, so use **Segoe UI Variable** (fallb
      ellipsis, no dialog follows) toggles to **Cancel** while collecting (same button, so focus stays), with a
      progress bar and "about N seconds left" in the description. Then "Hide addresses and device names" (on by
      default): an App-side pass over the report text keeps only the last byte of every Bluetooth address and turns
-     paired device names into "Device 1", "Device 2"; plain model names ("AirPods Pro") stay. The footer says what
-     the report reveals before anyone exports it. The result appears under the row as a live `StatusIndicator`
-     (saved / "Export cancelled. Nothing was saved." / "Couldn't save the report…" with the next step): on success
+     paired device names into "Device 1", "Device 2"; plain model names ("AirPods Pro") stay. `WinPods.exe --diagnose`
+     redacts the same way by default (`--no-redact` saves the full report) and its message box says which one was
+     saved; if redaction fails, nothing is saved. The footer says what the report reveals before anyone exports it.
+     The result appears under the row as a live `StatusIndicator` (saved / "Export cancelled. Nothing was saved." / "Couldn't save the report…" with the next step): on success
      File Explorer shows the file and **Copy Path** puts its path on the clipboard on request (never silently); a
      failure offers **Show Details** with the technical error.
 3. **Disconnected state** — hero greyed. For the first 6 s after start: ActivityIndicator + "Looking for your AirPods
