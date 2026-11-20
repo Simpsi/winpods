@@ -61,9 +61,11 @@
         <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
     </Style>
 
-    <!-- Inset grouped list section header (iOS Settings): Footnote, secondary, aligned with the row content. -->
+    <!-- Inset grouped list section header (iOS Settings): Footnote, secondary, aligned with the row content. A level 2
+         heading under the page title (level 1), so screen-reader users can jump between groups (Narrator: H). -->
     <Style x:Key="SectionHeaderText" TargetType="TextBlock" BasedOn="{StaticResource FootnoteText}">
         <Setter Property="Margin" Value="16,0,16,8" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
     </Style>
 
     <!-- Explanatory text under an inset grouped list. Wraps instead of trimming. -->
