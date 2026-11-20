@@ -108,7 +108,17 @@ public sealed class NoiseControlShortcut : IDisposable
         _hotkey.Pressed -= OnPressed;
     }
 
-    private void OnPressed(object? sender, EventArgs e) => _ = CycleAsync();
+    private async void OnPressed(object? sender, EventArgs e)
+    {
+        try
+        {
+            await CycleAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Noise control shortcut failed", ex);
+        }
+    }
 
     private async Task CycleAsync()
     {

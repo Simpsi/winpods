@@ -68,7 +68,7 @@ public class ShortcutRecorder : Control
         if (!IsEnabled || IsRecording)
             return;
         SetCurrentValue(IsRecordingProperty, true);
-        ShowHeld(Keyboard.Modifiers);
+        ShowHeld(CurrentModifiers());
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new ShortcutRecorderAutomationPeer(this);
@@ -93,7 +93,7 @@ public class ShortcutRecorder : Control
         if (e.Handled)
             return;
 
-        var modifiers = Keyboard.Modifiers;
+        var modifiers = CurrentModifiers();
         if (!IsRecording)
         {
             if (modifiers == ModifierKeys.None && e.Key is Key.Space or Key.Enter)
@@ -158,7 +158,7 @@ public class ShortcutRecorder : Control
             return;
 
         e.Handled = true;
-        var modifiers = Keyboard.Modifiers;
+        var modifiers = CurrentModifiers();
         if (!_showingHint || modifiers != ModifierKeys.None)
             ShowHeld(modifiers); // the hint stays until the next key, so it can be read
     }
@@ -196,6 +196,15 @@ public class ShortcutRecorder : Control
     {
         _showingHint = false;
         SetValue(DisplayTextPropertyKey, Gesture?.DisplayText ?? EmptyText);
+    }
+
+    /// <summary>The modifiers held now. <see cref="Keyboard.Modifiers"/> leaves out the Windows key, which shortcuts may use.</summary>
+    private static ModifierKeys CurrentModifiers()
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin))
+            modifiers |= ModifierKeys.Windows;
+        return modifiers;
     }
 
     /// <summary>The prompt, or the modifiers held so far ("Ctrl + Alt + …").</summary>
