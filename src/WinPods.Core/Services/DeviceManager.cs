@@ -1292,7 +1292,7 @@ public sealed class DeviceManager : IDeviceManager
         foreach (var (modelId, stats) in _broadcastStats.OrderByDescending(pair => pair.Value.Count).ThenBy(pair => pair.Key))
         {
             text.Append(CultureInfo.InvariantCulture,
-                $"; {DescribeModel(modelId)}: {stats.Count} messages, RSSI {stats.MinRssi}…{stats.MaxRssi} dBm, {DescribeRejections(stats.Rejections)}");
+                $"; {DescribeModel(modelId)}: count {stats.Count}, RSSI {stats.MinRssi}…{stats.MaxRssi} dBm, {DescribeRejections(stats.Rejections)}");
         }
         if (_unlistedMessages > 0)
             text.Append(CultureInfo.InvariantCulture, $"; {_unlistedMessages} messages of further model ids");
