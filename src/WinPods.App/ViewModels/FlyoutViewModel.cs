@@ -17,6 +17,8 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private const string BluetoothSettingsUri = "ms-settings:bluetooth";
     private static readonly TimeSpan SearchGracePeriod = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan NoiseControlErrorDuration = TimeSpan.FromSeconds(4);
+    private const string DriverMissingText = "Requires the WinPods driver";
+    private const string ServiceMissingText = "AirPods noise-control service not found";
 
     private readonly IDeviceManager _deviceManager;
     private readonly ISettingsService _settings;
@@ -30,11 +32,6 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private bool _syncingSettings;
     private bool _noiseControlPending;
     private int _noiseControlRequest;
-
-    // Stopgap until Core reports a reason kind: a missing transport (no driver) is the only reason Core also reports
-    // while nothing is connected, so it is remembered from disconnected states. Link states ("Connecting…") exist only
-    // while connected and keep the disabled mode buttons.
-    private string? _transportUnavailableReason;
     private bool _disposed;
 
     // ── Hero ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -84,12 +81,23 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
     private string _noiseControlUnavailableReason = string.Empty;
 
     /// <summary>
-    /// Noise control cannot work on this PC yet (the WinPods driver is missing): the tile collapses to one row with
-    /// "Set Up…" instead of showing mode buttons nobody can use.
+    /// Noise control cannot work on this PC until the user acts (the driver or the AirPods' AAP service is missing):
+    /// the tile collapses to one row with a button to the Noise Control page instead of mode buttons nobody can use.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowNoiseControlModes), nameof(ShowNoiseControlReason))]
     private bool _noiseControlNeedsSetup;
+
+    /// <summary>The compact row's one line: what is missing, in the user's words.</summary>
+    [ObservableProperty]
+    private string _noiseControlSetupText = DriverMissingText;
+
+    /// <summary>The compact row's button: "Set Up…" without a driver, "Learn More…" when only the service is missing.</summary>
+    [ObservableProperty]
+    private string _noiseControlSetupButtonText = "Set Up…";
+
+    [ObservableProperty]
+    private string _noiseControlSetupButtonName = "Set up noise control";
 
     /// <summary>Brief note after the device rejected a mode change; cleared after a few seconds or the next success.</summary>
     [ObservableProperty]
@@ -328,18 +336,25 @@ public sealed partial class FlyoutViewModel : ObservableObject, IDisposable
         };
         UpdateDisconnectedMessage();
 
-        // Noise control: unknown models show the tile and let the device manager decide availability.
-        ShowNoiseControl = state.IsConnected && (capabilities.SupportsNoiseCancellation || isUnknownModel);
+        // Noise control: unknown models show the tile and let the device manager decide availability. The kind tells
+        // setup problems (one compact row) from transient states (disabled buttons with the reason underneath).
+        var kind = state.NoiseControlAvailable ? NoiseControlUnavailableKind.None : state.NoiseControlUnavailableKind;
+        ShowNoiseControl = state.IsConnected && (capabilities.SupportsNoiseCancellation || isUnknownModel)
+            && kind != NoiseControlUnavailableKind.NotSupportedByModel;
         ShowAdaptive = capabilities.SupportsAdaptive;
         var reason = string.IsNullOrWhiteSpace(state.NoiseControlUnavailableReason)
             ? null
             : state.NoiseControlUnavailableReason.Trim();
-        if (!state.IsConnected)
-            _transportUnavailableReason = reason;
         IsNoiseControlAvailable = state.IsConnected && state.NoiseControlAvailable;
-        NoiseControlNeedsSetup = state.IsConnected && !state.NoiseControlAvailable && state.NoiseControl is null
-            && reason is not null && string.Equals(reason, _transportUnavailableReason, StringComparison.Ordinal);
-        NoiseControlUnavailableReason = reason ?? "Noise control isn't available right now.";
+        NoiseControlNeedsSetup = state.IsConnected && !state.NoiseControlAvailable
+            && kind is NoiseControlUnavailableKind.DriverNotInstalled or NoiseControlUnavailableKind.ServiceNotFound;
+        var serviceMissing = kind == NoiseControlUnavailableKind.ServiceNotFound;
+        NoiseControlSetupText = serviceMissing ? ServiceMissingText : DriverMissingText;
+        NoiseControlSetupButtonText = serviceMissing ? "Learn More…" : "Set Up…";
+        NoiseControlSetupButtonName = serviceMissing ? "Learn more about noise control" : "Set up noise control";
+        NoiseControlUnavailableReason = reason ?? (kind == NoiseControlUnavailableKind.Connecting
+            ? "Connecting to noise control…"
+            : "Noise control isn't available right now.");
         if (!IsNoiseControlAvailable)
             ClearNoiseControlError(); // the reason says it all now
         if (!_noiseControlPending)

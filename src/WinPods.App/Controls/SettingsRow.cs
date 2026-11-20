@@ -5,9 +5,10 @@ namespace WinPods.App.Controls;
 
 /// <summary>
 /// One row of an inset grouped list (iOS Settings): <see cref="Title"/> in Body, an optional <see cref="Description"/>
-/// in Footnote underneath, and the row's control (switch, pop-up, slider, button) as <c>Content</c> on the right.
-/// Min height 44, padding 16 × 10; place rows in a <c>GroupedList</c> border with <c>GroupedListSeparator</c>s
-/// between them. The row itself is not focusable — give the control inside an <c>AutomationProperties.Name</c>.
+/// in Footnote underneath, an optional <see cref="Note"/> under that (e.g. a Footnote with a link that belongs to this
+/// row), and the row's control (switch, pop-up, slider, button) as <c>Content</c> on the right. Min height 44, padding
+/// 16 × 10; place rows in a <c>GroupedList</c> border with <c>GroupedListSeparator</c>s between them. The row itself is
+/// not focusable — give the control inside an <c>AutomationProperties.Name</c>.
 /// </summary>
 public class SettingsRow : ContentControl
 {
@@ -16,6 +17,9 @@ public class SettingsRow : ContentControl
 
     public static readonly DependencyProperty DescriptionProperty = DependencyProperty.Register(
         nameof(Description), typeof(string), typeof(SettingsRow), new FrameworkPropertyMetadata(null));
+
+    public static readonly DependencyProperty NoteProperty = DependencyProperty.Register(
+        nameof(Note), typeof(object), typeof(SettingsRow), new FrameworkPropertyMetadata(null));
 
     static SettingsRow()
     {
@@ -34,5 +38,12 @@ public class SettingsRow : ContentControl
     {
         get => (string?)GetValue(DescriptionProperty);
         set => SetValue(DescriptionProperty, value);
+    }
+
+    /// <summary>Extra content under the description (typically a Footnote <c>TextBlock</c> with a link); hidden when null.</summary>
+    public object? Note
+    {
+        get => GetValue(NoteProperty);
+        set => SetValue(NoteProperty, value);
     }
 }

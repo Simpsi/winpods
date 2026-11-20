@@ -9,42 +9,59 @@ namespace WinPods.App.Services;
 
 /// <summary>
 /// Minimal App-side driver checks (Platform has no public helpers for them): the driver store / service key, the
-/// boot options and the Secure Boot state from the registry, and <see cref="IAapTransport.IsAvailable"/> for the AAP
-/// service. Runs <c>install.ps1</c> through ShellExecute "runas" with Windows PowerShell, so Windows shows its UAC
-/// prompt every time.
+/// boot options and the Secure Boot state from the registry, BitLocker from the shell (<see cref="BitLockerProbe"/>),
+/// and <see cref="IAapTransport.IsAvailable"/> for the AAP service. Runs install.ps1 through ShellExecute "runas" with
+/// Windows PowerShell, so Windows shows its UAC prompt every time, and reads the outcome from the transcript it asks
+/// the script to write (<see cref="InstallScript"/>).
 /// </summary>
 public sealed class WindowsDriverSetup : IDriverSetupService
 {
-    private const string InstallScript = "install.ps1";
     private const string ServiceKey = @"SYSTEM\CurrentControlSet\Services\WinPodsAap";
     private const string ControlKey = @"SYSTEM\CurrentControlSet\Control";
     private const string SecureBootKey = @"SYSTEM\CurrentControlSet\Control\SecureBoot\State";
     private const int ErrorCancelled = 1223; // the user declined the UAC prompt
 
-    private static readonly string[] PackageFiles = { InstallScript, "WinPodsAap.inf", "WinPodsAap.sys", "WinPodsAap.cat" };
+    private const string OutdatedScript =
+        "The setup script in this driver package is from an older WinPods version. Download the current driver package from the WinPods releases.";
+
+    private static readonly string[] PackageFiles = { "WinPodsAap.inf", "WinPodsAap.sys", "WinPodsAap.cat" };
 
     private readonly IAapTransport _transport;
+    private readonly string? _builtInScript;
 
-    public WindowsDriverSetup(IAapTransport transport) => _transport = transport;
-
-    public bool RestartPending { get; private set; }
-
-    public Task<DriverStatus> GetStatusAsync() => Task.Run(() =>
+    public WindowsDriverSetup(IAapTransport transport)
     {
-        var serviceFound = false;
-        string? reason = null;
-        try
-        {
-            serviceFound = _transport.IsAvailable;
-            reason = serviceFound ? null : _transport.UnavailableReason;
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"Reading the AAP transport state failed: {ex.Message}");
-        }
+        _transport = transport;
+        _builtInScript = FindBuiltInScript();
+    }
 
-        return new DriverStatus(IsDriverInstalled(), IsTestModeActive(), serviceFound, IsSecureBootEnabled(), reason);
-    });
+    public bool? PendingTestMode { get; private set; }
+
+    public bool HasBuiltInScript => _builtInScript is not null;
+
+    public async Task<DriverStatus> GetStatusAsync()
+    {
+        var bitLocker = BitLockerProbe.ReadAsync();
+        var facts = await Task.Run(() =>
+        {
+            var serviceFound = false;
+            string? reason = null;
+            try
+            {
+                serviceFound = _transport.IsAvailable;
+                reason = serviceFound ? null : _transport.UnavailableReason;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Reading the AAP transport state failed: {ex.Message}");
+            }
+
+            return (Installed: IsDriverInstalled(), TestMode: IsTestModeActive(), serviceFound, SecureBoot: IsSecureBootEnabled(), reason);
+        }).ConfigureAwait(false);
+
+        return new DriverStatus(facts.Installed, facts.TestMode, facts.serviceFound, facts.SecureBoot,
+            await bitLocker.ConfigureAwait(false), facts.reason);
+    }
 
     public string? FindBundledPackage()
     {
@@ -69,52 +86,44 @@ public sealed class WindowsDriverSetup : IDriverSetupService
         }
     }
 
-    public async Task<DriverActionResult> RunAsync(DriverAction action, string packageFolder)
+    public async Task<DriverActionResult> RunAsync(DriverAction action, string? packageFolder)
     {
-        // -EnableTestSigning installs the driver as well when test mode is already on; never do that by surprise.
-        if (action == DriverAction.EnableTestMode && IsTestModeActive())
-            return new DriverActionResult(DriverActionOutcome.Succeeded);
+        if (InstallScript.NeedsPackage(action) && packageFolder is null)
+            return new DriverActionResult(DriverActionOutcome.NotStarted, Message: "Choose the driver package first.");
 
-        // No trailing backslash inside the quotes ("C:\pkg\" would escape the closing quote); a drive root keeps
-        // its separator and gets a "." instead.
-        var folder = Path.TrimEndingDirectorySeparator(packageFolder);
-        if (Path.EndsInDirectorySeparator(folder))
-            folder += ".";
-        var script = Path.Combine(folder, InstallScript);
-        if (!File.Exists(script))
-            return new DriverActionResult(DriverActionOutcome.Failed, Error: $"{InstallScript} was not found in {folder}.");
+        var script = FindScript(packageFolder, out var problem);
+        if (script is null)
+            return new DriverActionResult(DriverActionOutcome.NotStarted, Message: problem);
 
-        var switches = action switch
-        {
-            DriverAction.EnableTestMode => " -EnableTestSigning",
-            DriverAction.RemoveDriver => " -Uninstall",
-            _ => string.Empty,
-        };
+        var logPath = NewLogPath();
         var start = new ProcessStartInfo
         {
             FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\" -PackageDir \"{folder}\"{switches}",
-            WorkingDirectory = folder,
+            Arguments = InstallScript.BuildArguments(script, action, packageFolder, logPath),
+            WorkingDirectory = Path.GetDirectoryName(script) ?? Environment.SystemDirectory,
             UseShellExecute = true,
             Verb = "runas",
         };
 
-        Log.Info($"Driver setup: running {InstallScript}{switches} from {folder} as administrator");
+        var commandLine = InstallScript.CommandLine(action);
+        Log.Info($"Driver setup: running {commandLine} ({script}) as administrator, log {logPath}");
         try
         {
             using var process = Process.Start(start);
             if (process is null)
-                return new DriverActionResult(DriverActionOutcome.Failed, Error: "PowerShell did not start.");
+                return new DriverActionResult(DriverActionOutcome.NotStarted, Message: "Windows PowerShell didn't start.");
 
             await process.WaitForExitAsync().ConfigureAwait(false);
             var exitCode = process.ExitCode;
-            Log.Info($"Driver setup: {InstallScript}{switches} exited with {exitCode}");
-            if (exitCode != 0)
-                return new DriverActionResult(DriverActionOutcome.Failed, exitCode);
+            var result = InstallScript.ReadResult(logPath);
+            var log = File.Exists(logPath) ? logPath : null;
+            Log.Info($"Driver setup: {commandLine} exited with {exitCode}: {result?.Message ?? "(no result line)"}");
 
-            if (action == DriverAction.EnableTestMode)
-                RestartPending = true;
-            return new DriverActionResult(DriverActionOutcome.Succeeded);
+            if (exitCode != (int)InstallExitCode.Success)
+                return new DriverActionResult(DriverActionOutcome.Failed, exitCode, result?.Message, log);
+
+            UpdatePendingTestMode(action);
+            return new DriverActionResult(DriverActionOutcome.Succeeded, exitCode, result?.Message, log);
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
@@ -123,9 +132,75 @@ public sealed class WindowsDriverSetup : IDriverSetupService
         }
         catch (Exception ex)
         {
-            Log.Error($"Driver setup: running {InstallScript} failed", ex);
-            return new DriverActionResult(DriverActionOutcome.Failed, Error: ex.Message);
+            Log.Error($"Driver setup: running {commandLine} failed", ex);
+            return new DriverActionResult(DriverActionOutcome.NotStarted, Message: ex.Message);
         }
+    }
+
+    /// <summary>The current boot is what the registry shows; a successful bcdedit change applies at the next one.</summary>
+    private void UpdatePendingTestMode(DriverAction action)
+    {
+        var active = IsTestModeActive();
+        PendingTestMode = action switch
+        {
+            DriverAction.EnableTestMode => active ? null : true,
+            DriverAction.DisableTestMode => active ? false : null,
+            _ => PendingTestMode,
+        };
+    }
+
+    /// <summary>
+    /// The app's own copy first: it matches <see cref="InstallScript"/> exactly and needs no package. Otherwise the
+    /// package's script, if it speaks the same interface.
+    /// </summary>
+    private string? FindScript(string? packageFolder, out string? problem)
+    {
+        problem = null;
+        if (_builtInScript is not null && File.Exists(_builtInScript))
+            return _builtInScript;
+
+        if (packageFolder is null)
+        {
+            problem = "Choose the driver package first; the setup script comes with it.";
+            return null;
+        }
+
+        var script = Path.Combine(packageFolder, InstallScript.FileName);
+        if (!File.Exists(script))
+        {
+            problem = $"{InstallScript.FileName} wasn't found in {packageFolder}. Download the driver package again.";
+            return null;
+        }
+
+        if (!InstallScript.IsCompatible(script))
+        {
+            problem = OutdatedScript;
+            return null;
+        }
+
+        return script;
+    }
+
+    private static string? FindBuiltInScript()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, InstallScript.BuiltInFolder, InstallScript.FileName);
+        if (!File.Exists(path))
+            return null;
+        if (InstallScript.IsCompatible(path))
+            return path;
+
+        Log.Warn($"Ignoring {path}: it doesn't speak the setup interface WinPods expects.");
+        return null;
+    }
+
+    /// <summary>
+    /// <c>%ProgramData%\WinPods\install-&lt;timestamp&gt;.log</c>, the script's default folder. Readable by users, writable
+    /// by the elevated script, which refuses to write through links.
+    /// </summary>
+    private static string NewLogPath()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "WinPods");
+        return Path.Combine(folder, $"install-{DateTime.Now:yyyyMMdd-HHmmss}.log");
     }
 
     private static bool IsPackage(string folder) =>

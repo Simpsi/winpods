@@ -16,43 +16,58 @@ public enum DemoScenario
 
     /// <summary>Connected at 12 % (below the default low-battery threshold), to exercise the low-battery alert.</summary>
     LowBattery,
+
+    /// <summary>Like <see cref="NoDriver"/>, but Secure Boot and BitLocker are on: the setup sheet's firmware path.</summary>
+    SecureBoot,
+
+    /// <summary>Like <see cref="NoDriver"/>, but no driver package or script ships with WinPods: the user picks a folder.</summary>
+    NoPackage,
 }
 
 /// <summary>
 /// Fake <see cref="IDeviceManager"/> for screenshots and UI work without hardware. Start the app with
-/// <c>--demo</c>, <c>--demo=nodriver</c>, <c>--demo=disconnected</c> or <c>--demo=lowbattery</c>. Raises noise-control changes on a
-/// thread-pool thread, like the real device manager, so the UI marshalling path gets exercised too. Like the real
-/// device manager it starts out disconnected (reporting the missing-driver reason in <c>nodriver</c>) and reports the
-/// device on <see cref="StartAsync"/>.
+/// <c>--demo</c>, <c>--demo=nodriver</c>, <c>--demo=secureboot</c>, <c>--demo=nopackage</c>, <c>--demo=disconnected</c>
+/// or <c>--demo=lowbattery</c>. Raises noise-control changes on a thread-pool thread, like the real device manager, so
+/// the UI marshalling path gets exercised too. Like the real device manager it starts out disconnected (reporting the
+/// missing driver in the driver scenarios) and reports the device on <see cref="StartAsync"/>.
 /// </summary>
 public sealed class DemoDeviceManager : IDeviceManager
 {
-    private const string NoDriverReason = "Noise control requires the WinPods Bluetooth driver (coming soon).";
+    private const string NoDriverReason = "WinPods Bluetooth driver not installed.";
 
     private readonly DeviceState _scenarioState;
 
     public DemoDeviceManager(DemoScenario scenario)
     {
+        var noDriver = HasNoDriver(scenario);
         State = DeviceState.Disconnected with
         {
-            NoiseControlUnavailableReason = scenario == DemoScenario.NoDriver ? NoDriverReason : null,
+            NoiseControlUnavailableReason = noDriver ? NoDriverReason : null,
+            NoiseControlUnavailableKind = noDriver
+                ? NoiseControlUnavailableKind.DriverNotInstalled
+                : NoiseControlUnavailableKind.NotConnected,
         };
         _scenarioState = scenario switch
         {
-            DemoScenario.Disconnected => DeviceState.Disconnected,
+            DemoScenario.Disconnected => State,
             DemoScenario.LowBattery => ConnectedState with
             {
                 Battery = new BatteryStatus { Headset = new BatteryLevel(12, IsCharging: false) },
             },
-            DemoScenario.NoDriver => ConnectedState with
+            _ when noDriver => ConnectedState with
             {
                 NoiseControl = null,
                 NoiseControlAvailable = false,
                 NoiseControlUnavailableReason = NoDriverReason,
+                NoiseControlUnavailableKind = NoiseControlUnavailableKind.DriverNotInstalled,
             },
             _ => ConnectedState,
         };
     }
+
+    /// <summary>The scenarios in which this PC has no WinPods driver (also used by the demo driver setup).</summary>
+    public static bool HasNoDriver(DemoScenario scenario) =>
+        scenario is DemoScenario.NoDriver or DemoScenario.SecureBoot or DemoScenario.NoPackage;
 
     public DeviceState State { get; private set; }
 
@@ -71,7 +86,9 @@ public sealed class DemoDeviceManager : IDeviceManager
         LastAdvertisement = DateTimeOffset.Now,
     };
 
-    /// <summary>Parses <c>--demo[=connected|nodriver|disconnected|lowbattery]</c>; null when the flag is absent.</summary>
+    /// <summary>
+    /// Parses <c>--demo[=connected|nodriver|secureboot|nopackage|disconnected|lowbattery]</c>; null when the flag is absent.
+    /// </summary>
     public static DemoScenario? ParseScenario(IEnumerable<string> args)
     {
         foreach (var arg in args)
@@ -83,6 +100,8 @@ public sealed class DemoDeviceManager : IDeviceManager
             return value.ToLowerInvariant() switch
             {
                 "nodriver" or "no-driver" or "unavailable" => DemoScenario.NoDriver,
+                "secureboot" or "secure-boot" => DemoScenario.SecureBoot,
+                "nopackage" or "no-package" => DemoScenario.NoPackage,
                 "disconnected" => DemoScenario.Disconnected,
                 "lowbattery" or "low-battery" => DemoScenario.LowBattery,
                 _ => DemoScenario.Connected,

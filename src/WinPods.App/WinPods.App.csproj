@@ -16,6 +16,12 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The driver's setup script ships next to WinPods.exe (Scripts\install.ps1, outside the single-file bundle), so
+         Remove Driver, Turn Off Test Mode and Suspend BitLocker work without the downloaded driver package. -->
+    <None Include="..\..\driver\WinPodsAap\install.ps1" Link="Scripts\install.ps1" Visible="false"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
   </ItemGroup>
   <ItemGroup>
