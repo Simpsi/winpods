@@ -95,6 +95,11 @@ function Invoke-InstallScript {
     if ($LogMustContain -and -not $logText.Contains($LogMustContain)) {
         Add-Failure ("{0}: the log does not contain '{1}'" -f $Name, $LogMustContain)
     }
+    # -WhatIf must not leak into the modules install.ps1 calls (a dry run has to read the machine like a real run),
+    # and no run on the runner may hit an unexpected error.
+    foreach ($forbidden in @('"Set Alias"', 'Get-BitLockerVolume failed', 'Unexpected error')) {
+        if ($logText.Contains($forbidden)) { Add-Failure ("{0}: the log contains '{1}'" -f $Name, $forbidden) }
+    }
     Write-Host ('  exit code {0}, log {1}' -f $code, $log)
     return $code
 }

@@ -270,7 +270,8 @@ function Close-InstallLog {
 }
 
 function Wait-ForEnter {
-    try { [void](Read-Host 'Press Enter to close this window') }
+    param([string]$Prompt)
+    try { [void](Read-Host $Prompt) }
     catch { Write-Verbose ('No interactive console: ' + $_.Exception.Message) }
 }
 
@@ -410,6 +411,7 @@ function Get-OsVolumeBitLocker {
 function Suspend-OsVolumeBitLocker {
     # Returns 'Suspended', 'WhatIf' or 'NoTool'. Throws when the tool fails.
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([string])]
     param()
     $target = "BitLocker on $SystemDrive"
     if (-not $PSCmdlet.ShouldProcess($target, "Suspend protection for the next $BitLockerRebootCount restarts")) {
@@ -441,14 +443,14 @@ function Assert-BootConfigChangeAllowed {
     # Windows would ask for the recovery key at the next start. Suspends it when -SuspendBitLocker is given.
     Write-Step "Checking BitLocker on $SystemDrive"
     $status = Get-OsVolumeBitLocker
-    Write-Host ('BitLocker on {0}: {1} (source: {2}; {3})' -f $SystemDrive, $status.State, $status.Source, $status.Detail)
+    Write-Host ('BitLocker ({0}): {1} (source: {2}; {3})' -f $SystemDrive, $status.State, $status.Source, $status.Detail)
 
     if ($status.State -eq 'Off') {
         if ($SuspendBitLocker -and $status.Encrypted -eq $true) {
             # Encrypted but not protected: suspended already. Suspend again so the restart count covers the
             # restarts ahead (an earlier suspension may have one restart left).
             try {
-                if ((Suspend-OsVolumeBitLocker) -eq 'Suspended') {
+                if ((Suspend-OsVolumeBitLocker -WhatIf:$script:DryRun) -eq 'Suspended') {
                     $script:BitLockerNote = "BitLocker stays suspended for the next $BitLockerRebootCount restarts."
                 }
             }
@@ -472,10 +474,10 @@ function Assert-BootConfigChangeAllowed {
                 (Get-RecoveryKeyHint))
         }
         try {
-            $outcome = Suspend-OsVolumeBitLocker
+            $outcome = Suspend-OsVolumeBitLocker -WhatIf:$script:DryRun
         }
         catch {
-            Exit-Install -Code $ExitBitLockerSuspendFailed -Message ("Could not suspend BitLocker on ${SystemDrive}: " +
+            Exit-Install -Code $ExitBitLockerSuspendFailed -Message ("Could not suspend BitLocker on $SystemDrive. " +
                 $_.Exception.Message + ' Nothing was changed.')
         }
         if ($outcome -eq 'NoTool') {
@@ -498,7 +500,7 @@ function Assert-BootConfigChangeAllowed {
     if ($SuspendBitLocker) {
         $outcome = $null
         $failure = $null
-        try { $outcome = Suspend-OsVolumeBitLocker }
+        try { $outcome = Suspend-OsVolumeBitLocker -WhatIf:$script:DryRun }
         catch { $failure = $_.Exception.Message }
         if ($outcome -eq 'Suspended') {
             $script:BitLockerNote = "BitLocker is suspended for the next $BitLockerRebootCount restarts and resumes by itself."
@@ -622,7 +624,9 @@ function Find-WinPodsCertificate {
 }
 
 function Remove-TrustedCertificate {
+    # Returns how many store entries were removed.
     [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([int])]
     param([object[]]$Certificate = @())
     $location = [System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine
     $removed = 0
@@ -723,8 +727,8 @@ function Invoke-EnableTestSigning {
             'settings (UEFI setup) and run this step again.')
     }
     Assert-BootConfigChangeAllowed
-    Set-TestSigning -Value 'on'
-    if ($WhatIfPreference) {
+    Set-TestSigning -Value 'on' -WhatIf:$script:DryRun
+    if ($script:DryRun) {
         $script:ResultMessage = 'Dry run: test mode would be turned on (bcdedit /set testsigning on). Nothing changed.'
         return
     }
@@ -751,8 +755,8 @@ function Invoke-DisableTestSigning {
         }
         Assert-BootConfigChangeAllowed
     }
-    Set-TestSigning -Value 'off'
-    if ($WhatIfPreference) {
+    Set-TestSigning -Value 'off' -WhatIf:$script:DryRun
+    if ($script:DryRun) {
         return 'Dry run: test mode would be turned off (bcdedit /set testsigning off).'
     }
     $message = 'Test mode is turned off. Restart Windows, then turn Secure Boot back on in the firmware settings.'
@@ -763,7 +767,7 @@ function Invoke-DisableTestSigning {
 function Invoke-SuspendBitLockerOnly {
     Write-Step "Suspending BitLocker on $SystemDrive"
     $status = Get-OsVolumeBitLocker
-    Write-Host ('BitLocker on {0}: {1} (source: {2}; {3})' -f $SystemDrive, $status.State, $status.Source, $status.Detail)
+    Write-Host ('BitLocker ({0}): {1} (source: {2}; {3})' -f $SystemDrive, $status.State, $status.Source, $status.Detail)
     if ($status.State -eq 'Off' -and $status.Encrypted -ne $true) {
         $script:ResultMessage = "BitLocker does not protect $SystemDrive. Nothing to suspend."
         if ($null -eq $status.Encrypted) {
@@ -772,17 +776,17 @@ function Invoke-SuspendBitLockerOnly {
         return
     }
     try {
-        $outcome = Suspend-OsVolumeBitLocker
+        $outcome = Suspend-OsVolumeBitLocker -WhatIf:$script:DryRun
     }
     catch {
-        Exit-Install -Code $ExitBitLockerSuspendFailed -Message ('Could not suspend BitLocker on {0}: {1}' -f $SystemDrive, $_.Exception.Message)
+        Exit-Install -Code $ExitBitLockerSuspendFailed -Message ('Could not suspend BitLocker on {0}. {1}' -f $SystemDrive, $_.Exception.Message)
     }
     if ($outcome -eq 'WhatIf') {
         $script:ResultMessage = "Dry run: BitLocker on $SystemDrive would be suspended for the next $BitLockerRebootCount restarts. Nothing changed."
         return
     }
     if ($outcome -eq 'NoTool') {
-        Exit-Install -Code $ExitBitLockerSuspendFailed -Message ("Could not suspend BitLocker on ${SystemDrive}: neither Suspend-BitLocker " +
+        Exit-Install -Code $ExitBitLockerSuspendFailed -Message ("Could not suspend BitLocker on $SystemDrive because neither Suspend-BitLocker " +
             'nor manage-bde is available. If BitLocker protects this PC, suspend it in Control Panel > BitLocker Drive Encryption.')
     }
     $after = Get-OsVolumeBitLocker
@@ -816,7 +820,7 @@ function Invoke-Uninstall {
     $restart = $false
     if ($packages.Count -eq 0) { Write-Host "No $InfName package in the driver store." }
     foreach ($package in $packages) {
-        $code = Uninstall-DriverPackage -PublishedName $package.Driver -OriginalFileName $package.OriginalFileName
+        $code = Uninstall-DriverPackage -PublishedName $package.Driver -OriginalFileName $package.OriginalFileName -WhatIf:$script:DryRun
         if ($null -eq $code) { continue }
         if ($code -eq 3010) { $restart = $true }
         elseif ($code -ne 0) { $failed.Add(('{0} (pnputil exit code {1})' -f $package.Driver, $code)) }
@@ -828,7 +832,7 @@ function Invoke-Uninstall {
     Write-CertificateTable -Certificate $certificates
     $certificateCount = @($certificates | ForEach-Object { $_.Thumbprint } | Sort-Object -Unique).Count
     $certificateError = $null
-    try { [void](Remove-TrustedCertificate -Certificate $certificates) }
+    try { [void](Remove-TrustedCertificate -Certificate $certificates -WhatIf:$script:DryRun) }
     catch { $certificateError = $_.Exception.Message }
 
     if ($failed.Count -gt 0) {
@@ -840,7 +844,7 @@ function Invoke-Uninstall {
         Exit-Install -Code $ExitCertificateStoreFailed -Message ('The driver was removed, but removing the WinPods test certificates failed: ' + $certificateError)
     }
 
-    if ($WhatIfPreference) {
+    if ($script:DryRun) {
         $message = 'Dry run: {0} driver package(s) and {1} WinPods test certificate(s) would be removed.' -f $packages.Count, $certificateCount
     }
     else {
@@ -850,7 +854,9 @@ function Invoke-Uninstall {
 
     if ($disableAfter) {
         if ($bootConfigChange) {
-            $message += ' ' + (Invoke-DisableTestSigning -BootConfigChecked)
+            $disableMessage = Invoke-DisableTestSigning -BootConfigChecked
+            if ($script:DryRun) { $message += ' Test mode would be turned off as well (bcdedit /set testsigning off).' }
+            else { $message += ' ' + $disableMessage }
         }
         else {
             $message += ' Test mode is off: Secure Boot is on, so Windows ignores test signing.'
@@ -911,15 +917,15 @@ function Invoke-Install {
     if ($stale.Count -eq 0) { Write-Host 'No older WinPods test certificates found.' }
     Write-CertificateTable -Certificate $stale
     try {
-        [void](Remove-TrustedCertificate -Certificate $stale)
-        Add-TrustedCertificate -Path $cerPath
+        [void](Remove-TrustedCertificate -Certificate $stale -WhatIf:$script:DryRun)
+        Add-TrustedCertificate -Path $cerPath -WhatIf:$script:DryRun
     }
     catch {
         Exit-Install -Code $ExitCertificateStoreFailed -Message ('Could not update the trusted certificates: ' + $_.Exception.Message)
     }
 
     Write-Step 'Installing the driver'
-    $code = Install-DriverPackage -InfPath (Join-Path $folder $InfName)
+    $code = Install-DriverPackage -InfPath (Join-Path $folder $InfName) -WhatIf:$script:DryRun
     $devices = @(Get-AapDevice)
     $drivers = @(Get-AapDeviceDriver -Device $devices)
     if ($drivers.Count -gt 0) {
@@ -972,7 +978,8 @@ function Invoke-Main {
     Write-Host ('WinPods install.ps1, {0}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
     Write-Host ('Parameters: {0}' -f $BoundParameters)
     Write-Host ('Windows {0}, PowerShell {1}' -f [Environment]::OSVersion.Version, $PSVersionTable.PSVersion)
-    if ($WhatIfPreference) { Write-Host 'Dry run (-WhatIf): nothing will be changed.' }
+    Write-Host ('Test mode active: {0}, Secure Boot on: {1}' -f (Test-TestModeActive), (Test-SecureBootOn))
+    if ($script:DryRun) { Write-Host 'Dry run (-WhatIf): nothing will be changed.' }
 
     if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
         Exit-Install -Code $ExitUnsupportedHost -Message ('This is 32-bit PowerShell on 64-bit Windows. Run the 64-bit Windows ' +
@@ -1003,6 +1010,11 @@ function Invoke-Main {
 # ---------------------------------------------------------------------------------------------------- main
 
 $script:BitLockerNote = $null
+# -WhatIf would otherwise leak into the modules the script calls (Get-BitLockerVolume then fails, module imports
+# print "What if: Set Alias"), so a dry run would read the machine differently than a real run. Keep the flag
+# here and pass it explicitly (-WhatIf:$script:DryRun) to the functions that change something.
+$script:DryRun = [bool]$WhatIfPreference
+$WhatIfPreference = $false
 $boundParameters = ($PSBoundParameters.GetEnumerator() | ForEach-Object { '-{0}:{1}' -f $_.Key, $_.Value }) -join ' '
 $exitCode = $ExitUnexpected
 $logFile = Open-InstallLog -Path $LogPath
@@ -1033,8 +1045,7 @@ if ($logFile) { Write-Host ('Log: ' + $logFile) }
 Write-Output ('WINPODS_RESULT={0};{1}' -f $exitCode, $resultLine)
 if ($logFile) { Close-InstallLog }
 if ($PauseOnError -and $exitCode -ne $ExitSuccess) {
-    Write-Host ''
-    Write-Host ('install.ps1 failed with exit code {0}.' -f $exitCode) -ForegroundColor Red
-    Wait-ForEnter
+    # Nothing is printed after the result line except this prompt (and only in an interactive window).
+    Wait-ForEnter -Prompt ('install.ps1 failed (exit code {0}). Press Enter to close this window' -f $exitCode)
 }
 exit $exitCode
