@@ -15,9 +15,12 @@ in a small tray app styled like Control Center.
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Deutsch-F2F2F7?style=for-the-badge&labelColor=1C1C1E)
 [![License](https://img.shields.io/badge/License-MIT-F2F2F7?style=for-the-badge&labelColor=1C1C1E)](LICENSE)
 
-<!-- Screenshot: run `WinPods.exe --demo` on Windows, capture the flyout, save it as docs/screenshot.png and
-     remove the comment markers around the next line. -->
-<!-- ![WinPods flyout](docs/screenshot.png) -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="WinPods flyout: AirPods Max at 76 %, Noise Cancellation on, Microsoft Teams using the microphone">
+</picture>
+
+<sub>The flyout in demo mode (<code>--demo</code>)</sub>
 
 **[⬇ Download for Windows](https://github.com/Simpsi/winpods/releases)** · [Features](#features) · [Installation](#installation) · [Noise control](#noise-control-experimental) · [Build from source](#build-from-source)
 
